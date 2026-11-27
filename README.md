@@ -43,6 +43,3 @@ Busque emojis, reutilize os recentes e escolha um tom de pele na lateral.
 Selecione uma área da tela para abrir a barra de captura e usar as ferramentas de anotação.
 
 ![Barra de ferramentas de captura do Clipora sobre uma tela de exemplo](docs/imagens/print-screen.png)
-
-## Licença
-Distribuído sob a licença [MIT](LICENSE).
