@@ -44,20 +44,5 @@ Selecione uma área da tela para abrir a barra de captura e usar as ferramentas 
 
 ![Barra de ferramentas de captura do Clipora sobre uma tela de exemplo](docs/imagens/print-screen.png)
 
-## Compilação Local (Windows)
-```powershell
-.\build.ps1
-.\Clipora.exe --selftest
-```
-Para gerar o instalador universal (Inno Setup 6):
-```powershell
-ISCC.exe Clipora.iss
-```
-
-## Créditos
-
-- Arte dos emojis no atlas adaptada de [Twemoji](https://github.com/twitter/twemoji), de Twitter, Inc. e colaboradores, sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- Nomes de emojis derivados de [Emojibase](https://github.com/milesj/emojibase), sob licença MIT.
-
 ## Licença
 Distribuído sob a licença [MIT](LICENSE).
