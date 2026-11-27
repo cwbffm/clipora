@@ -1,4 +1,4 @@
-# Clipora 1.0.3
+# Clipora
 
 Gerenciador de área de transferência moderno + captura de tela com anotações e **OCR 100% offline** para **Windows 10 e 11** (.NET Framework 4.8, zero dependências externas, sem telemetria).
 
