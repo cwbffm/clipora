@@ -1,0 +1,881 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace ClclModerno
+{
+    internal class SettingsForm : DarkForm
+    {
+        readonly Store _store;
+        readonly SideNav _nav = new SideNav();
+        readonly SplitterBar _navSplit = new SplitterBar();
+        int _navSplitStartW;
+        Panel _bar;
+        readonly List<Panel> _pages = new List<Panel>();
+        readonly List<ThemedScrollHost> _pageHosts = new List<ThemedScrollHost>();
+        readonly HotkeyBox _hotkey = new HotkeyBox();
+        readonly NumericUpDown _age = new NumericUpDown();
+        readonly ToggleSwitch _autoPaste = new ToggleSwitch(), _images = new ToggleSwitch(), _startup = new ToggleSwitch(), _preview = new ToggleSwitch();
+        readonly Segmented _theme = new Segmented(), _pos = new Segmented();
+        readonly ComboBox _lang = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.Ui };
+        readonly SwatchPicker _accent = new SwatchPicker(), _tone = new SwatchPicker();
+        readonly TextBox _ignore = MakeText(true);
+        readonly int _origTheme, _origAccent, _origPreset, _origCustomAccent;
+        readonly string _origLang;
+        Color _customAccent;
+        readonly PresetPicker _presets = new PresetPicker();
+        readonly Segmented _acrylic = new Segmented(), _density = new Segmented();
+        readonly ToggleSwitch _anims = new ToggleSwitch();
+        public bool ClearRequested, TemplatesImported;
+        /// <summary>Janela dona das caixas de diálogo (a janela principal, quando as Configurações estão embutidas).</summary>
+        public IWin32Window DlgOwner;
+        /// <summary>Terminou: true = Salvar, false = Cancelar.</summary>
+        public event Action<bool> Done;
+        bool _finished;
+        public bool Saved;
+        public bool BackupRestored;
+
+        public void Finish(bool ok)
+        {
+            if (_finished) return;
+            _finished = true;
+            if (ok && !BackupRestored) Apply();
+            Saved = ok;
+            if (!ok) { Theme.Mode = (ThemeMode)_origTheme; Theme.AccentChoice = _origAccent; Theme.Preset = _origPreset; Theme.CustomAccent = Color.FromArgb(_origCustomAccent); Theme.Apply(); I18n.SetLang(_origLang); }
+            if (Done != null) Done(ok);
+        }
+        public bool SyncChanged;
+        readonly HotkeyBox _snipKey = new HotkeyBox();
+        readonly ToggleSwitch _snipSave = new ToggleSwitch();
+        string _snipFolder;
+        readonly HotkeyBox _prevKey = new HotkeyBox(), _fullKey = new HotkeyBox(), _mHotkey = new HotkeyBox();
+        readonly Segmented _quickMode = new Segmented(), _mVisible = new Segmented(), _mHotPreset = new Segmented();
+        readonly NumericUpDown _mFont = new NumericUpDown(), _mW = new NumericUpDown(), _mH = new NumericUpDown(), _mItems = new NumericUpDown();
+        readonly ToggleSwitch _clickOut = new ToggleSwitch();
+        readonly ToggleSwitch _secrets = new ToggleSwitch(), _abbr = new ToggleSwitch();
+        readonly NumericUpDown _secretMin = new NumericUpDown();
+        string _syncFolder;
+        readonly ToggleSwitch _cleanLinks = new ToggleSwitch(), _autoHide = new ToggleSwitch(), _closeTray = new ToggleSwitch(), _onTop = new ToggleSwitch(), _winC = new ToggleSwitch();
+        readonly HotkeyBox _plainKey = new HotkeyBox();
+        readonly List<Action> _rebindLang = new List<Action>();
+
+        public SettingsForm(Store store)
+        {
+            _store = store;
+            var s = store.Settings;
+            _origTheme = s.ThemeMode; _origAccent = s.AccentChoice; _origPreset = s.ThemePreset; _origCustomAccent = s.CustomAccent;
+            _origLang = s.Language ?? "auto";
+            _customAccent = Color.FromArgb(s.CustomAccent);
+            Text = I18n.T("Configurações — Clipora");
+            ClientSize = new Size(Theme.S(860), Theme.S(640));
+            ShowInTaskbar = true;
+            TopMost = false;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = true;
+            MinimumSize = new Size(Theme.S(720), Theme.S(520));
+            SuspendLayout();
+
+
+            string activeHk = s.HotkeyText;
+            Action syncAboutClip = null;
+            _nav.VersionBadge = Updater.CurrentVersionText;
+            _nav.Items = new[] { I18n.T("Geral"), I18n.T("Aparência"), I18n.F("Menu rápido ({0})", activeHk), I18n.T("Histórico e privacidade"), I18n.T("Modelos e pastas"), I18n.T("Captura de tela"), I18n.T("Notas da versão"), I18n.T("Sobre") };
+            _nav.Glyphs = new[] { Theme.GSettings, "\uE790", "\uE8FD", Theme.GClock, Theme.GFolder, "\uE722", "\uE8A5", "\uE946" };
+            _nav.Groups = new[] { I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("SISTEMA"), I18n.T("SISTEMA") };
+            _nav.SetBounds(0, 0, Theme.S(226), ClientSize.Height);
+            _nav.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
+            Controls.Add(_nav);
+
+            int cx = _nav.Right, cw = ClientSize.Width - cx;
+            for (int i = 0; i < _nav.Items.Length; i++)
+            {
+                var host = new ThemedScrollHost
+                {
+                    Bounds = new Rectangle(cx, 0, cw, ClientSize.Height - Theme.S(66)),
+                    Visible = i == 0,
+                    Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+                };
+                host.Body.Width = Math.Max(1, cw - Theme.S(14));
+                _pageHosts.Add(host);
+                _pages.Add(host.Body);
+                Controls.Add(host);
+            }
+            _nav.Changed += i =>
+            {
+                for (int k = 0; k < _pageHosts.Count; k++)
+                {
+                    _pageHosts[k].Visible = k == i;
+                    if (k == i) _pageHosts[k].SyncContent();
+                }
+            };
+
+            // ---------- Geral ----------
+            var pg = _pages[0]; int y = PageTitle(pg, "Geral");
+            HeroBanner heroGeral;
+            y = Hero(pg, y, s.QuickMenu ? "Menu rápido ativo" : "Janela completa ativa",
+                I18n.F("Atalho principal: {0} · Janela completa: {1}", s.HotkeyText, Settings.HotkeyToText(s.FullMods, s.FullKey)),
+                s.HotkeyText, out heroGeral);
+            _lang.Items.AddRange(I18n.Labels);
+            _lang.SelectedIndex = I18n.IndexOf(s.Language);
+            _lang.SelectedIndexChanged += (o, e) =>
+            {
+                int i = _lang.SelectedIndex;
+                if (i >= 0 && i < I18n.Codes.Length)
+                {
+                    I18n.SetLang(I18n.Codes[i]);
+                    Text = I18n.T("Configurações — Clipora");
+                    _nav.Items = new[] { I18n.T("Geral"), I18n.T("Aparência"), I18n.F("Menu rápido ({0})", activeHk), I18n.T("Histórico e privacidade"), I18n.T("Modelos e pastas"), I18n.T("Captura de tela"), I18n.T("Notas da versão"), I18n.T("Sobre") };
+                    _nav.Groups = new[] { I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("SISTEMA"), I18n.T("SISTEMA") };
+                    foreach (var act in _rebindLang) act();
+                    _nav.Invalidate();
+                    Invalidate(true);
+                }
+            };
+            y = Row(pg, y, "Idioma", "Escolha o idioma do Clipora. Automático segue o idioma do Windows.", _lang, Theme.S(195));
+            y = SectionTitle(pg, y, "Atalhos");
+            _hotkey.SetValue(s.HotkeyMods, s.HotkeyKey);
+            y = Row(pg, y, "Atalho para abrir", "Clique no campo e pressione a combinação desejada.", _hotkey, Theme.S(170));
+            _quickMode.Options = I18n.TA(new[] { "Menu compacto (como no CLCL)", "Janela completa" });
+            _quickMode.Selected = s.QuickMenu ? 0 : 1;
+            _quickMode.Changed += i => heroGeral.Set(I18n.T(i == 0 ? "Menu rápido ativo" : "Janela completa ativa"), heroGeral.DescText, heroGeral.BadgeText);
+            y = Block(pg, y, "O atalho abre", "Menu compacto: lista numerada no cursor, com Modelos, Emojis e Símbolos em submenus. Escolheu, colou.", _quickMode);
+            _fullKey.SetValue(s.FullMods, s.FullKey);
+            y = Row(pg, y, "Abrir a janela completa", "Atalho para a janela grande (histórico com prévia, edição, pastas).", _fullKey, Theme.S(170));
+            _plainKey.SetValue(s.PlainMods, s.PlainKey);
+            y = Row(pg, y, "Colar como texto simples", "Em qualquer programa: cola o que está copiado sem formatação (negrito, cores, tabelas).", _plainKey, Theme.S(170));
+            _prevKey.SetValue(s.PrevMods, s.PrevKey);
+            y = Row(pg, y, "Colar o item anterior", "Em qualquer programa: cola o penúltimo item copiado. Aperte de novo para voltar mais um.", _prevKey, Theme.S(170));
+            _winC.Checked = s.WinCHotkey;
+            y = Row(pg, y, "Atalho extra Win + C", "Também abre o Clipora com Win+C (desligado por padrão para evitar conflito no Windows 11).", _winC, 0);
+            y = SectionTitle(pg, y, "Comportamento da janela");
+            _pos.Options = I18n.TA(new[] { "Mouse", "Cursor de texto", "Centro", "Onde deixei" });
+            _pos.Selected = s.PopupPos;
+            y = Block(pg, y, "Onde abrir a janela", "Perto do mouse, do cursor de texto, no centro, ou no último lugar para onde você arrastou a janela.", _pos);
+            _autoPaste.Checked = s.AutoPaste;
+            y = Row(pg, y, "Colar automaticamente", "Ao escolher um item, cola direto no programa em que você estava.", _autoPaste, 0);
+            _closeTray.Checked = s.CloseToTray;
+            y = Row(pg, y, "Botão fechar (X) manda para a bandeja", "Desligado: o X encerra o programa. Ligado: ele continua rodando perto do relógio.", _closeTray, 0);
+            _clickOut.Checked = s.HideOnClickOut;
+            y = Row(pg, y, "Clicar fora manda a janela para a bandeja", "Ao clicar em outro programa, a janela completa vai para perto do relógio. Escolher um emoji ou item não conta como clicar fora.", _clickOut, 0);
+            _autoHide.Checked = s.AutoHide;
+            y = Row(pg, y, "Fechar ao escolher um item", "Ligado: a janela some depois de colar. Desligado: continua aberta para escolher mais.", _autoHide, 0);
+            _onTop.Checked = s.AlwaysOnTop;
+            y = Row(pg, y, "Manter a janela sempre por cima", "Fica na frente das outras janelas.", _onTop, 0);
+            _startup.Checked = s.StartWithWindows;
+            y = Row(pg, y, "Iniciar com o Windows", "Abre o Clipora automaticamente ao ligar o PC.", _startup, 0);
+
+            y = SectionTitle(pg, y, "Backup completo");
+            var bkDesc = MakeLabel(I18n.T("Salve ou restaure todas as configurações, temas, atalhos, favoritos, pastas e modelos em um único arquivo."), Theme.Small, "sub");
+            _rebindLang.Add(() => bkDesc.Text = I18n.T("Salve ou restaure todas as configurações, temas, atalhos, favoritos, pastas e modelos em um único arquivo."));
+            bkDesc.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(36)); pg.Controls.Add(bkDesc); y += Theme.S(42);
+            var expBk = new DarkButton { Text = I18n.T("Exportar backup…"), Glyph = "\uE74E" };
+            var impBk = new DarkButton { Text = I18n.T("Importar backup…"), Glyph = "\uE8E5" };
+            _rebindLang.Add(() => { expBk.Text = I18n.T("Exportar backup…"); impBk.Text = I18n.T("Importar backup…"); });
+            expBk.SetBounds(Theme.S(28), y, Theme.S(185), Theme.S(34));
+            impBk.SetBounds(expBk.Right + Theme.S(10), y, Theme.S(185), Theme.S(34));
+            Action doExportBackup = () =>
+            {
+                Apply();
+                using (var d = new SaveFileDialog { Filter = "Clipora Backup|*.clipora;*.xml", FileName = "clipora-backup-" + DateTime.Now.ToString("yyyy-MM-dd") + ".clipora" })
+                    if (d.ShowDialog(DlgOwner) == DialogResult.OK)
+                    {
+                        try { store.ExportBackup(d.FileName); DarkDialog.Confirm(DlgOwner, I18n.T("Backup completo exportado com sucesso!"), true); }
+                        catch (Exception ex) { DarkDialog.Confirm(DlgOwner, I18n.F("Erro no backup: {0}", ex.Message), true); }
+                    }
+            };
+            Action doImportBackup = () =>
+            {
+                using (var d = new OpenFileDialog { Filter = "Clipora Backup|*.clipora;*.xml|*.*|*.*" })
+                    if (d.ShowDialog(DlgOwner) == DialogResult.OK)
+                    {
+                        if (!DarkDialog.Confirm(DlgOwner, I18n.T("Restaurar este backup? Suas configurações e modelos atuais serão substituídos."))) return;
+                        try
+                        {
+                            int n = store.ImportBackup(d.FileName);
+                            TemplatesImported = true;
+                            BackupRestored = true;
+                            var ns = store.Settings;
+                            Theme.Mode = (ThemeMode)ns.ThemeMode;
+                            Theme.Preset = ns.ThemePreset;
+                            Theme.AccentChoice = ns.AccentChoice;
+                            Theme.CustomAccent = Color.FromArgb(ns.CustomAccent);
+                            Theme.Compact = ns.Compact;
+                            Theme.Apply();
+                            I18n.SetLang(ns.Language);
+                            DarkDialog.Confirm(DlgOwner, I18n.F("Backup restaurado com sucesso! ({0} modelo(s) e todas as configurações aplicadas.)", n), true);
+                            Complete(true);
+                        }
+                        catch (Exception ex) { DarkDialog.Confirm(DlgOwner, I18n.F("Arquivo inválido: {0}", ex.Message), true); }
+                    }
+            };
+            expBk.Click += (o, e) => doExportBackup();
+            impBk.Click += (o, e) => doImportBackup();
+            pg.Controls.Add(expBk); pg.Controls.Add(impBk); y += Theme.S(46);
+
+            // ---------- Aparência ----------
+            pg = _pages[1]; y = PageTitle(pg, "Aparência");
+            HeroBanner heroLook;
+            Func<string> lookTitle = () => Theme.PresetNames[Math.Max(0, Math.Min(Theme.PresetNames.Length - 1, _presets.Selected))] + " · " + I18n.T(Theme.IsDark ? "Escuro" : "Claro");
+            y = Hero(pg, y, Theme.PresetNames[Math.Max(0, Math.Min(Theme.PresetNames.Length - 1, s.ThemePreset))] + " · " + I18n.T(Theme.IsDark ? "Escuro" : "Claro"),
+                "4 temas padronizados + cor de destaque aplicados em todas as janelas do Clipora.", "Ativo", out heroLook);
+            _theme.Options = I18n.TA(new[] { "Automático", "Claro", "Escuro" });
+            _theme.Selected = s.ThemeMode;
+            _theme.Enabled = Theme.PresetIsAdaptive(s.ThemePreset);
+            Action<int> syncThemeModeUi = presetIdx =>
+            {
+                bool adaptive = Theme.PresetIsAdaptive(presetIdx);
+                _theme.Enabled = adaptive;
+                _theme.Invalidate();
+                string desc = adaptive
+                    ? I18n.T("4 temas padronizados + cor de destaque aplicados em todas as janelas do Clipora.")
+                    : I18n.T(Theme.IsDark ? "Tema Preto fixo no modo escuro." : "Tema Branco fixo no modo claro.") + I18n.T(" Personalize a cor de destaque abaixo.");
+                heroLook.Set(lookTitle(), desc, I18n.T("Ativo"));
+            };
+            _theme.Changed += i => { Theme.Mode = (ThemeMode)i; Theme.Apply(); _presets.Invalidate(); _accent.Colors[0] = Theme.PresetPreviewAccent(_presets.Selected); _accent.Invalidate(); syncThemeModeUi(_presets.Selected); };
+            y = Block(pg, y, "Modo", "Automático acompanha o claro/escuro do Windows (ativo para Verde Menta e Cinza Fosco; Preto e Branco são fixos).", _theme);
+            _presets.Selected = s.ThemePreset;
+            _presets.Height = _presets.NeededHeight(Theme.S(500));
+            _presets.Changed += i => { Theme.Preset = i; Theme.Apply(); _accent.Colors[0] = Theme.PresetPreviewAccent(i); _accent.Invalidate(); syncThemeModeUi(i); };
+            syncThemeModeUi(s.ThemePreset);
+            y = Block(pg, y, "Tema", "Aplicado em todo o Clipora (janela principal, Alt+C, emojis, configurações e captura de tela).", _presets);
+            _density.Options = I18n.TA(new[] { "Cards ricos (2 linhas)", "Compacta (1 linha)" });
+            _density.Selected = s.Compact ? 1 : 0;
+            y = Block(pg, y, "Estilo do histórico", "Cards ricos mostram miniatura de imagem, swatch de cor, etiqueta de tipo e origem.", _density);
+            _acrylic.Options = I18n.TA(new[] { "Desligado", "Suave", "Forte" });
+            _acrylic.Selected = s.Acrylic;
+            y = Block(pg, y, "Fundo translúcido (acrílico)", "A janela mostra, desfocado, o que está atrás dela — como no Windows 11.", _acrylic);
+            _anims.Checked = s.Animations;
+            y = Row(pg, y, "Animações", "Abertura suave, rolagem suave e transições ao passar o mouse.", _anims, 0);
+            _accent.Colors = new[]
+            {
+                Theme.PresetPreviewAccent(s.ThemePreset), Color.Empty,
+                Color.FromArgb(0x34, 0xD3, 0x99), Color.FromArgb(0xF9, 0x73, 0x16),
+                Color.FromArgb(0x3B, 0x82, 0xF6), Color.FromArgb(0x8B, 0x5C, 0xF6),
+                Color.FromArgb(0xEC, 0x48, 0x99), _customAccent
+            };
+            _accent.Names = I18n.TA(Theme.AccentNames);
+            _accent.Width = Theme.S(8 * 36);
+            _accent.Selected = s.AccentChoice;
+            Action pickRgb = () =>
+            {
+                var picked = RgbColorDialog.Pick(DlgOwner ?? this, _customAccent);
+                if (picked.HasValue)
+                {
+                    _customAccent = picked.Value;
+                    Theme.CustomAccent = _customAccent;
+                    _accent.Colors[7] = _customAccent;
+                    _accent.Selected = 7;
+                    Theme.AccentChoice = 7;
+                    Theme.Apply();
+                    _accent.Invalidate();
+                }
+            };
+            _accent.Changed += i => { Theme.AccentChoice = i; Theme.CustomAccent = _customAccent; Theme.Apply(); };
+            _accent.Clicked += i => { if (i == 7) pickRgb(); };
+            var accentRow = new Panel { Height = Theme.S(34) };
+            _accent.Location = new Point(0, Theme.S(2));
+            var rgbBtn = new DarkButton { Text = I18n.T("Cor RGB…"), Glyph = "\uE790" };
+            rgbBtn.SetBounds(_accent.Right + Theme.S(10), 0, Theme.S(112), Theme.S(34));
+            rgbBtn.Click += (o, e) => pickRgb();
+            accentRow.Width = rgbBtn.Right;
+            accentRow.Controls.Add(_accent);
+            accentRow.Controls.Add(rgbBtn);
+            y = Block(pg, y, "Cor de destaque", "Escolha uma bolinha rápida ou clique em Cor RGB… para selecionar qualquer cor.", accentRow);
+            _preview.Checked = s.ShowPreview;
+            y = Row(pg, y, "Painel de prévia", "Mostra o conteúdo completo do item ao lado da lista (Ctrl+I).", _preview, 0);
+            _tone.Colors = EmojiData.ToneColors;
+            _tone.Names = I18n.TA(EmojiData.ToneNames);
+            _tone.Width = Theme.S(6 * 36);
+            _tone.Selected = s.SkinTone;
+            y = Block(pg, y, "Tom de pele dos emojis", "Aplicado aos emojis de pessoas e mãos.", _tone);
+
+            // ---------- Histórico ----------
+            pg = _pages[3]; y = PageTitle(pg, "Histórico e privacidade");
+            HeroBanner heroPriv;
+            y = Hero(pg, y, s.ProtectSecrets ? "Proteção de segredos ativa" : "Histórico criptografado",
+                "Salvo localmente com criptografia DPAPI vinculada à sua conta do Windows.", "DPAPI", out heroPriv);
+            _age.Minimum = 0; _age.Maximum = 3650; _age.Value = Math.Max(0, Math.Min(3650, s.MaxAgeDays));
+            StyleNum(_age);
+            y = Row(pg, y, "Apagar itens depois de (dias)", "0 = nunca. Itens fixados nunca são apagados.", _age, Theme.S(90));
+            y = SectionTitle(pg, y, "Cópias repetidas voltam ao topo automaticamente");
+            _cleanLinks.Checked = s.CleanLinks;
+            y = Row(pg, y, "Limpar links de rastreamento", "Ao copiar um link, remove utm_, fbclid, gclid e similares (também do que você cola).", _cleanLinks, 0);
+            _secrets.Checked = s.ProtectSecrets;
+            _secrets.CheckedChanged += (o, e) => heroPriv.Set(I18n.T(_secrets.Checked ? "Proteção de segredos ativa" : "Histórico criptografado"), heroPriv.DescText, heroPriv.BadgeText);
+            y = Row(pg, y, "Proteger senhas, tokens e códigos", "Ficam ocultos no histórico, não são gravados em disco e somem sozinhos.", _secrets, 0);
+            _secretMin.Minimum = 1; _secretMin.Maximum = 120; _secretMin.Value = Math.Max(1, Math.Min(120, s.SecretMinutes));
+            StyleNum(_secretMin);
+            y = Row(pg, y, "Apagar itens sensíveis depois de (min)", "Também limpa a área de transferência se ainda estiverem copiados.", _secretMin, Theme.S(90));
+            _images.Checked = s.SaveImages;
+            y = Row(pg, y, "Guardar imagens", "Inclui imagens e prints no histórico.", _images, 0);
+            _ignore.Text = string.Join("\r\n", (s.IgnoreApps ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries));
+            _ignore.Height = Theme.S(84);
+            y = Block(pg, y, "Programas ignorados", "Um por linha, nome do executável sem .exe (ex.: KeePass). Nada copiado neles entra no histórico.", _ignore);
+            var lock1 = MakeLabel(I18n.T("🔒  O histórico é salvo criptografado com a sua conta do Windows. Conteúdo marcado como privado por gerenciadores de senha é sempre ignorado."), Theme.Small, "sub");
+            lock1.SetBounds(Theme.S(28), y, Theme.S(480), Theme.S(40)); pg.Controls.Add(lock1); y += Theme.S(48);
+            var clear = new DarkButton { Text = I18n.T("Limpar histórico"), Danger = true };
+            clear.SetBounds(Theme.S(28), y, Theme.S(160), Theme.S(34));
+            clear.Click += (o, e) => { if (DarkDialog.Confirm(DlgOwner, I18n.T("Apagar todo o histórico, exceto os itens fixados?"))) { ClearRequested = true; clear.Text = I18n.T("Será limpo ✓"); } };
+            pg.Controls.Add(clear);
+
+            // ---------- Modelos ----------
+            pg = _pages[4]; y = PageTitle(pg, "Modelos e pastas");
+            HeroBanner heroTpl;
+            y = Hero(pg, y, I18n.F("{0} modelos em {1} pastas", store.Templates.Count, store.Folders.Count),
+                "Organize textos fixos em pastas com variáveis ({data}, {hora}, {area}) e abreviações.", s.Abbreviations ? "Abreviações" : "Modelos", out heroTpl);
+            var info = MakeLabel(I18n.T("Organize seus modelos em pastas e subpastas, como no CLCL. Na aba Modelos: “+ Pasta” cria uma pasta, Enter abre, Backspace volta, e o botão direito move modelos entre pastas.\n\nNo Histórico, Ctrl+S (ou botão direito › Salvar em Modelos) guarda o item em uma pasta."), Theme.Ui, "sub");
+            info.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(110)); pg.Controls.Add(info); y += Theme.S(118);
+            var stats = MakeLabel(I18n.F("{0} modelos em {1} pastas", store.Templates.Count, store.Folders.Count), Theme.UiBold);
+            stats.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(24)); pg.Controls.Add(stats); y += Theme.S(36);
+            var exp = new DarkButton { Text = I18n.T("Exportar modelos…") };
+            var imp = new DarkButton { Text = I18n.T("Importar modelos…") };
+            exp.SetBounds(Theme.S(28), y, Theme.S(170), Theme.S(34));
+            imp.SetBounds(Theme.S(208), y, Theme.S(170), Theme.S(34));
+            exp.Click += (o, e) =>
+            {
+                using (var d = new SaveFileDialog { Filter = "Clipora XML|*.xml", FileName = "modelos-clipora.xml" })
+                    if (d.ShowDialog(DlgOwner) == DialogResult.OK)
+                    {
+                        try { store.ExportTemplates(d.FileName); DarkDialog.Confirm(DlgOwner, I18n.T("Modelos exportados."), true); }
+                        catch (Exception ex) { DarkDialog.Confirm(DlgOwner, I18n.F("Erro ao exportar: {0}", ex.Message), true); }
+                    }
+            };
+            imp.Click += (o, e) =>
+            {
+                using (var d = new OpenFileDialog { Filter = "Clipora XML|*.xml|*.*|*.*" })
+                    if (d.ShowDialog(DlgOwner) == DialogResult.OK)
+                    {
+                        try
+                        {
+                            int n = store.ImportTemplates(d.FileName);
+                            TemplatesImported = true;
+                            stats.Text = I18n.F("{0} modelos em {1} pastas", store.Templates.Count, store.Folders.Count);
+                            DarkDialog.Confirm(DlgOwner, I18n.F("{0} modelo(s) importado(s).", n), true);
+                        }
+                        catch (Exception ex) { DarkDialog.Confirm(DlgOwner, I18n.F("Arquivo inválido: {0}", ex.Message), true); }
+                    }
+            };
+            pg.Controls.Add(exp); pg.Controls.Add(imp); y += Theme.S(52);
+            var vars = MakeLabel(I18n.T("Variáveis nos modelos:\n{data} 23/11/2026   {hora} 14:30   {datahora}   {diasemana} segunda-feira\n{area} o texto que está copiado no momento"), Theme.Small, "faint");
+            vars.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(60)); pg.Controls.Add(vars);
+            y += Theme.S(74);
+            _abbr.Checked = s.Abbreviations;
+            y = Row(pg, y, "Abreviações", "Digite a abreviação de um modelo (ex.: ;ass) em qualquer programa e ela vira o texto. Defina no editor do modelo.", _abbr, 0);
+            _syncFolder = s.SyncFolder ?? "";
+            var syncT = MakeLabel(I18n.T("Sincronizar modelos com uma pasta"), Theme.UiBold);
+            syncT.SetBounds(Theme.S(28), y, Theme.S(480), Theme.S(22)); pg.Controls.Add(syncT);
+            var syncD = MakeLabel(I18n.T("Use uma pasta do OneDrive/Google Drive para ter os mesmos modelos em outro PC."), Theme.Small, "sub");
+            syncD.SetBounds(Theme.S(28), y + Theme.S(22), Theme.S(490), Theme.S(20)); pg.Controls.Add(syncD);
+            var syncL = MakeLabel(_syncFolder.Length > 0 ? _syncFolder : I18n.T("(desligado)"), Theme.Small, "faint");
+            syncL.SetBounds(Theme.S(28), y + Theme.S(44), Theme.S(490), Theme.S(20)); pg.Controls.Add(syncL);
+            y += Theme.S(68);
+            var pickSync = new DarkButton { Text = I18n.T("Escolher pasta…") };
+            var offSync = new DarkButton { Text = I18n.T("Desligar") };
+            var backup = new DarkButton { Text = I18n.T("Exportar backup…") };
+            _rebindLang.Add(() => { pickSync.Text = I18n.T("Escolher pasta…"); offSync.Text = I18n.T("Desligar"); backup.Text = I18n.T("Exportar backup…"); });
+            pickSync.SetBounds(Theme.S(28), y, Theme.S(150), Theme.S(34));
+            offSync.SetBounds(Theme.S(186), y, Theme.S(100), Theme.S(34));
+            backup.SetBounds(Theme.S(294), y, Theme.S(180), Theme.S(34));
+            pickSync.Click += (o, e) =>
+            {
+                using (var d = new FolderBrowserDialog { Description = I18n.T("Sincronizar modelos com uma pasta"), SelectedPath = _syncFolder })
+                    if (d.ShowDialog(DlgOwner) == DialogResult.OK) { _syncFolder = d.SelectedPath; syncL.Text = _syncFolder; SyncChanged = true; }
+            };
+            offSync.Click += (o, e) => { _syncFolder = ""; syncL.Text = I18n.T("(desligado)"); SyncChanged = true; };
+            backup.Click += (o, e) => doExportBackup();
+            pg.Controls.Add(pickSync); pg.Controls.Add(offSync); pg.Controls.Add(backup);
+
+            // ---------- Captura de tela ----------
+            pg = _pages[5]; y = PageTitle(pg, "Captura de tela");
+            HeroBanner heroSnip;
+            y = Hero(pg, y, I18n.F("{0} configurado", Settings.HotkeyToText(s.SnipMods, s.SnipKey)),
+                "Um clique captura a janela; arraste para área livre com anotações no estilo Lightshot.", "Lightshot", out heroSnip);
+            _snipKey.SetValue(s.SnipMods, s.SnipKey);
+            y = Row(pg, y, "Atalho de captura", "Clique no campo e pressione a tecla desejada.", _snipKey, Theme.S(170));
+            var usePrt = new DarkButton { Text = I18n.T("Usar Print Screen"), Font = Theme.Small };
+            usePrt.SetBounds(Theme.S(28), y, Theme.S(150), Theme.S(32));
+            usePrt.Click += (o, e) => _snipKey.SetValue(0, 0x2C);
+            pg.Controls.Add(usePrt);
+            var restorePrt = new DarkButton { Text = I18n.T("Restaurar Print Screen do Windows"), Font = Theme.Small };
+            restorePrt.SetBounds(usePrt.Right + Theme.S(10), y, Theme.S(230), Theme.S(32));
+            restorePrt.Click += (o, e) =>
+            {
+                try
+                {
+                    using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Keyboard", true))
+                    {
+                        if (k != null) k.SetValue("PrintScreenKeyForSnippingEnabled", 1, Microsoft.Win32.RegistryValueKind.DWord);
+                    }
+                    _store.Settings.WinPrtScnSaved = false;
+                    DarkDialog.Confirm(DlgOwner, I18n.T("Configuração do Print Screen no Windows restaurada."), true);
+                }
+                catch (Exception ex) { DarkDialog.Confirm(DlgOwner, I18n.F("Não foi possível restaurar: {0}", ex.Message), true); }
+            };
+            pg.Controls.Add(restorePrt);
+            y += Theme.S(48);
+            _snipSave.Checked = s.SnipAutoSave;
+            y = Row(pg, y, "Salvar automaticamente", "Além de copiar, guarda cada captura como PNG na pasta abaixo.", _snipSave, 0);
+            _snipFolder = string.IsNullOrEmpty(s.CaptureFolder) ? SnipService.DefaultFolder : s.CaptureFolder;
+            var sfl = MakeLabel(_snipFolder, Theme.Small, "sub");
+            sfl.SetBounds(Theme.S(28), y - Theme.S(8), Theme.S(330), Theme.S(34)); pg.Controls.Add(sfl);
+            var sfb = new DarkButton { Text = I18n.T("Escolher pasta…") };
+            sfb.SetBounds(Theme.S(370), y - Theme.S(10), Theme.S(150), Theme.S(32));
+            sfb.Click += (o, e) =>
+            {
+                using (var d = new FolderBrowserDialog { SelectedPath = _snipFolder, Description = I18n.T("Captura de tela") })
+                    if (d.ShowDialog(DlgOwner) == DialogResult.OK) { _snipFolder = d.SelectedPath; sfl.Text = _snipFolder; }
+            };
+            pg.Controls.Add(sfb); y += Theme.S(40);
+            var how = MakeLabel(I18n.T("Na captura: arraste para selecionar · um clique captura a janela realçada · F = tela inteira · C = copiar a cor · alças movem e redimensionam · ferramentas ao lado da seleção (lápis, linha, seta, retângulo, elipse, marca-texto, texto, numeração, pixelar, borracha, cores) · roda do mouse = espessura · Ctrl+Z desfaz · Ctrl+Y refaz · Enter/Ctrl+C copia · Ctrl+S salva · P fixa na tela · Esc cancela.\n\nCom o Print Screen como atalho, o Clipora assume a tecla no lugar do Windows (mesmo minimizado na bandeja). Ao sair do Clipora, o Print Screen volta para o Windows."), Theme.Small, "faint");
+            how.SetBounds(Theme.S(28), y, Theme.S(500), Theme.S(140)); how.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; pg.Controls.Add(how);
+
+            // ---------- Menu rápido ----------
+            pg = _pages[2]; y = PageTitle(pg, "Menu rápido (Alt+C)");
+            HeroBanner heroQuick;
+            y = Hero(pg, y, I18n.F("{0} visíveis · até {1} itens", QuickMenu.VisibleOf(s), QuickMenu.ItemsOf(s)),
+                "Itens extras entram automaticamente no submenu lateral “Mais histórico ›”.", s.HotkeyText, out heroQuick);
+
+            y = SectionTitle(pg, y, "Atalho de abertura");
+            _mHotPreset.Options = I18n.TA(new[] { "Alt + C (padrão)", "Ctrl + Shift + V", "Alt + V", "Personalizado" });
+            var hotPresets = new[]
+            {
+                new[] { Native.MOD_ALT, 0x43 },
+                new[] { Native.MOD_CONTROL | Native.MOD_SHIFT, 0x56 },
+                new[] { Native.MOD_ALT, 0x56 }
+            };
+            Func<int, int, int> matchHotPreset = (mods, key) =>
+            {
+                for (int pi = 0; pi < hotPresets.Length; pi++)
+                    if (hotPresets[pi][0] == mods && hotPresets[pi][1] == key) return pi;
+                return 3;
+            };
+            _mHotkey.SetValue(s.HotkeyMods, s.HotkeyKey);
+            _mHotPreset.Selected = matchHotPreset(s.HotkeyMods, s.HotkeyKey);
+            var hotStatus = MakeLabel("", Theme.Small, "sub");
+            bool syncingHot = false;
+            Action<int, int> syncAllHotkeys = (mods, key) =>
+            {
+                if (syncingHot) return;
+                syncingHot = true;
+                try
+                {
+                    if (_hotkey.Mods != mods || _hotkey.Key != key) _hotkey.SetValue(mods, key);
+                    if (_mHotkey.Mods != mods || _mHotkey.Key != key) _mHotkey.SetValue(mods, key);
+                    _mHotPreset.Selected = matchHotPreset(mods, key);
+                    string hkTxt = Settings.HotkeyToText(mods, key);
+                    activeHk = hkTxt;
+                    if (_nav.Items.Length > 2) { _nav.Items[2] = I18n.F("Menu rápido ({0})", hkTxt); _nav.Invalidate(); }
+                    if (syncAboutClip != null) syncAboutClip();
+                    heroQuick.Set(heroQuick.TitleText, heroQuick.DescText, hkTxt);
+                    heroGeral.Set(heroGeral.TitleText, I18n.F("Atalho principal: {0} · Janela completa: {1}", hkTxt, Settings.HotkeyToText(_fullKey.Mods, _fullKey.Key)), hkTxt);
+                    string conflict = HotkeyConflict(mods, key);
+                    if (conflict != null) { hotStatus.Tag = "statusErr"; hotStatus.Text = I18n.F("⚠ Conflito com: {0}. Escolha outra combinação.", conflict); hotStatus.ForeColor = Theme.Danger; }
+                    else { hotStatus.Tag = "statusOk"; hotStatus.Text = I18n.F("✓ Atalho “{0}” livre (sem conflito com outros comandos do Clipora).", hkTxt); hotStatus.ForeColor = Theme.AccentText; }
+                }
+                finally { syncingHot = false; }
+            };
+            _mHotPreset.Changed += i =>
+            {
+                if (syncingHot) return;
+                if (i >= 0 && i < hotPresets.Length) syncAllHotkeys(hotPresets[i][0], hotPresets[i][1]);
+                else _mHotkey.Focus();
+            };
+            _mHotkey.ValueChanged += (o, e) => syncAllHotkeys(_mHotkey.Mods, _mHotkey.Key);
+            _hotkey.ValueChanged += (o, e) => syncAllHotkeys(_hotkey.Mods, _hotkey.Key);
+            _fullKey.ValueChanged += (o, e) => syncAllHotkeys(_hotkey.Mods, _hotkey.Key);
+            _plainKey.ValueChanged += (o, e) => syncAllHotkeys(_hotkey.Mods, _hotkey.Key);
+            _prevKey.ValueChanged += (o, e) => syncAllHotkeys(_hotkey.Mods, _hotkey.Key);
+            _snipKey.ValueChanged += (o, e) => syncAllHotkeys(_hotkey.Mods, _hotkey.Key);
+            y = Block(pg, y, "Estilo de atalho para abrir", "O padrão é Alt + C. Escolha um atalho rápido ou defina o seu sem conflitar com outros comandos.", _mHotPreset);
+            y = Row(pg, y, "Tecla personalizada", "Clique no campo e pressione a combinação desejada (ex.: Alt + C, Ctrl + Q…).", _mHotkey, Theme.S(170));
+            hotStatus.SetBounds(Theme.S(28), y - Theme.S(6), pg.Width - Theme.S(76), Theme.S(22));
+            hotStatus.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pg.Controls.Add(hotStatus); y += Theme.S(24);
+            syncAllHotkeys(s.HotkeyMods, s.HotkeyKey);
+
+            y = SectionTitle(pg, y, "Itens exibidos");
+            _mVisible.Options = new[] { "10", "20" };
+            _mVisible.Selected = QuickMenu.VisibleOf(s) >= 20 ? 1 : 0;
+            _mVisible.AccessibleName = I18n.T("Itens visíveis na tela inicial");
+            Action syncQuickHero = () => heroQuick.Set(I18n.F("{0} visíveis · até {1} itens", _mVisible.Selected == 1 ? 20 : 10, (int)_mItems.Value), heroQuick.DescText, heroQuick.BadgeText);
+            _mVisible.Changed += i => syncQuickHero();
+            y = Block(pg, y, "Itens visíveis na tela inicial", "Escolha se a tela inicial do Alt+C mostra 10 ou 20 itens. O restante entra no submenu lateral (›).", _mVisible);
+            _mItems.Minimum = 1; _mItems.Maximum = 50; _mItems.Value = QuickMenu.ItemsOf(s);
+            _mItems.ValueChanged += (o, e) => syncQuickHero();
+            StyleNum(_mItems);
+            y = Row(pg, y, "Quantidade máxima no Alt+C", "Total de itens no Alt+C (1 a 50). Acima do limite inicial (10 ou 20), os itens mais antigos vão para “Mais histórico ›”.", _mItems, Theme.S(110));
+
+            y = SectionTitle(pg, y, "Tamanho e leitura");
+            _mW.Minimum = 0; _mW.Maximum = 4000; _mW.Value = s.MenuWidthPx; StyleNum(_mW);
+            y = Row(pg, y, "Largura (px)", "0 = automática. Você também pode arrastar a alça no canto do menu.", _mW, Theme.S(110));
+            _mH.Minimum = 0; _mH.Maximum = 4000; _mH.Value = s.MenuHeightPx; StyleNum(_mH);
+            y = Row(pg, y, "Altura máxima (px)", "0 = livre. O menu cresce para acomodar os itens escolhidos e usa rolagem quando faltar espaço na tela.", _mH, Theme.S(110));
+            _mFont.Minimum = 0; _mFont.Maximum = 64; _mFont.Value = s.MenuFontPx; StyleNum(_mFont);
+            y = Row(pg, y, "Tamanho do texto (px)", "0 = automático, adaptado à escala do monitor.", _mFont, Theme.S(110));
+
+            // ---------- Notas da versão ----------
+            pg = _pages[6]; y = PageTitle(pg, "Notas da versão");
+            int nw = pg.Width - Theme.S(56) - Theme.S(20);
+            HeroBanner heroNotes;
+            y = Hero(pg, y, "Clipora " + Updater.CurrentVersionText,
+                "Histórico de novidades e melhorias de cada versão.", "v" + Updater.CurrentVersionText, out heroNotes);
+
+            Action<string, string, string, int> addNoteCard = (glyph, verTitle, bodyText, cardH) =>
+            {
+                var c = new AboutCard(glyph, verTitle, bodyText);
+                c.SetBounds(Theme.S(28), y, nw, Theme.S(cardH));
+                c.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                pg.Controls.Add(c);
+                y = c.Bottom + Theme.S(12);
+            };
+            addNoteCard("\uE74E", "v1.0.3",
+                "• A gravação do histórico tenta novamente se o arquivo estiver bloqueado temporariamente.\n" +
+                "• Arquivo temporário exclusivo a cada gravação e código de diagnóstico em caso de falha.", 110);
+            addNoteCard("\uE895", "v1.0.2",
+                "• Verificação de atualizações sob demanda em Configurações.\n" +
+                "• Aba Notas da versão disponível offline.", 100);
+            addNoteCard("\uE70F", "v1.0.1",
+                "• Edição rápida de texto no Histórico e no Alt+C, com contador de caracteres e linhas.\n" +
+                "• Opção Salvar e colar (Ctrl+Enter) no editor.", 110);
+            addNoteCard("\uE734", "v1.0.0",
+                "• Área de transferência ágil (menu rápido configurável + janela completa com cards ricos, modelos em pastas, variáveis, abreviações e 30 transformações).\n" +
+                "• Captura de tela (Lightshot) com 10 ferramentas, conta-gotas, fixar na tela e OCR 100% offline.\n" +
+                "• 3.786 emojis com Trilho Direito Inteligente, favoritos ★, 13 categorias de símbolos, 4 temas + RGB, 10 idiomas, DPAPI e backup completo (.clipora).", 148);
+
+            // ---------- Sobre ----------
+            pg = _pages[7]; y = PageTitle(pg, "Sobre");
+            EmojiData.Load();
+            int aw = pg.Width - Theme.S(56) - Theme.S(20);
+            HeroBanner heroAbout;
+            y = Hero(pg, y, "Clipora 1.0.3 — Fork moderno do CLCL + Lightshot",
+                "100% local e offline · área de transferência ágil + captura de tela com anotações.", "v" + Updater.CurrentVersionText, out heroAbout);
+
+            var abIntro = MakeLabel(
+                I18n.T("Aplicativo leve e 100% offline para Windows que reúne, em um único lugar, o fluxo ágil de área de transferência do CLCL (Nakka) e a captura de tela com anotações instantâneas no estilo Lightshot."),
+                Theme.Ui);
+            abIntro.SetBounds(Theme.S(28), y, aw, Theme.S(46));
+            abIntro.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _rebindLang.Add(() => abIntro.Text = I18n.T("Aplicativo leve e 100% offline para Windows que reúne, em um único lugar, o fluxo ágil de área de transferência do CLCL (Nakka) e a captura de tela com anotações instantâneas no estilo Lightshot."));
+            pg.Controls.Add(abIntro); y += Theme.S(54);
+
+            y = SectionTitle(pg, y, "O que está incluído");
+            Func<string, string, Func<string>, AboutCard> addAboutCard = (glyph, titleKey, descFn) =>
+            {
+                var card = new AboutCard(glyph, I18n.T(titleKey), descFn());
+                card.SetBounds(Theme.S(28), y, aw, Theme.S(76));
+                card.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                _rebindLang.Add(() => card.Set(I18n.T(titleKey), descFn()));
+                pg.Controls.Add(card);
+                y = card.Bottom + Theme.S(10);
+                return card;
+            };
+            var abClipCard = addAboutCard(Theme.GClock, "Área de transferência (CLCL)",
+                () => I18n.F("Menu rápido ({0}), janela completa com cards ricos, busca instantânea, modelos em pastas, variáveis e abreviações.", activeHk));
+            syncAboutClip = () => abClipCard.Set(I18n.T("Área de transferência (CLCL)"),
+                I18n.F("Menu rápido ({0}), janela completa com cards ricos, busca instantânea, modelos em pastas, variáveis e abreviações.", activeHk));
+            addAboutCard("\uE722", "Captura de tela e OCR offline", () => I18n.T("Seleção livre ou de janela, 10 ferramentas de anotação, conta-gotas, fixar na tela e extração de texto (OCR) 100% offline."));
+            addAboutCard("\uE899", "Emojis e símbolos", () => I18n.F("{0} itens com busca em português/inglês, tons de pele em 1 clique, favoritos ★ e 13 categorias de símbolos.", EmojiData.TotalCount.ToString("N0")));
+            addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado (DPAPI), proteção de senhas/tokens, backup completo (.clipora), 4 temas + RGB e 10 idiomas."));
+            y += Theme.S(6);
+
+            var abCredCard = new AboutCard("\uE946", I18n.T("Execução 100% local e privada"),
+                I18n.T("Funciona 100% offline no seu computador, sem telemetria, sem envio de dados e sem dependências externas."));
+            abCredCard.SetBounds(Theme.S(28), y, aw, Theme.S(76));
+            abCredCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _rebindLang.Add(() => abCredCard.Set(I18n.T("Execução 100% local e privada"),
+                I18n.T("Funciona 100% offline no seu computador, sem telemetria, sem envio de dados e sem dependências externas.")));
+            pg.Controls.Add(abCredCard); y = abCredCard.Bottom + Theme.S(16);
+
+            var data = new DarkButton { Text = I18n.T("Abrir pasta de dados") };
+            data.SetBounds(Theme.S(28), y, Theme.S(200), Theme.S(36));
+            data.Click += (o, e) => { try { Process.Start(store.Dir); } catch { } };
+            _rebindLang.Add(() => data.Text = I18n.T("Abrir pasta de dados"));
+            pg.Controls.Add(data);
+
+            var checkUpd = new DarkButton { Text = I18n.T("Verificar atualizações"), Glyph = "\uE72C", Primary = true };
+            checkUpd.SetBounds(data.Right + Theme.S(12), y, Theme.S(220), Theme.S(36));
+            bool checkingUpd = false;
+            checkUpd.Click += (o, e) =>
+            {
+                if (checkingUpd) return;
+                checkingUpd = true;
+                checkUpd.Text = I18n.T("Verificando…");
+                System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    var res = Updater.CheckLatest();
+                    try
+                    {
+                        if (!IsDisposed) BeginInvoke((Action)(() =>
+                        {
+                            checkingUpd = false;
+                            checkUpd.Text = I18n.T("Verificar atualizações");
+                            if (!res.Ok)
+                                DarkDialog.Confirm(DlgOwner ?? this, I18n.T("Não foi possível verificar atualizações agora. Verifique sua conexão ou tente novamente mais tarde."), true);
+                            else if (res.HasUpdate)
+                            {
+                                if (DarkDialog.Confirm(DlgOwner ?? this, I18n.F("Nova versão disponível: {0}! Deseja abrir a página de download no GitHub?", res.LatestTag)))
+                                    try { Process.Start(res.DownloadUrl); } catch { }
+                            }
+                            else
+                                DarkDialog.Confirm(DlgOwner ?? this, I18n.F("Você já está usando a versão mais recente ({0}).", Updater.CurrentVersionText), true);
+                        }));
+                    }
+                    catch { checkingUpd = false; }
+                });
+            };
+            _rebindLang.Add(() => { if (!checkingUpd) checkUpd.Text = I18n.T("Verificar atualizações"); });
+            pg.Controls.Add(checkUpd);
+
+            // ---------- Botões ----------
+            _bar = new Panel { Bounds = new Rectangle(cx, ClientSize.Height - Theme.S(66), cw, Theme.S(66)), Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
+            _bar.Paint += (o, e) => e.Graphics.DrawLine(Theme.PenOf(Theme.Border), 0, 0, _bar.Width, 0);
+            var ok = new DarkButton { Text = I18n.T("Salvar"), Primary = true };
+            var cancel = new DarkButton { Text = I18n.T("Cancelar") };
+            ok.SetBounds(cw - Theme.S(24) - Theme.S(110), Theme.S(14), Theme.S(110), Theme.S(36));
+            cancel.SetBounds(ok.Left - Theme.S(120), Theme.S(14), Theme.S(110), Theme.S(36));
+            ok.Click += (o, e) => Complete(true);
+            cancel.Click += (o, e) => Complete(false);
+            ok.Anchor = cancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _bar.Controls.Add(ok); _bar.Controls.Add(cancel);
+            Controls.Add(_bar);
+
+            _navSplit.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
+            _navSplit.Dragged += dx =>
+            {
+                var host = _nav.Parent ?? (Control)this;
+                if (_navSplitStartW == 0) _navSplitStartW = NavWidth;
+                int maxN = Math.Max(MinNavTextWidth, Math.Min(Theme.S(300), host.ClientSize.Width - Theme.S(360)));
+                _store.Settings.SidebarW = Math.Max(SlimNavWidth, Math.Min(maxN, _navSplitStartW + dx));
+                LayoutNav();
+                host.Update();
+            };
+            _navSplit.DragEnded += () => { _navSplitStartW = 0; };
+            _navSplit.Reset += () => { _store.Settings.SidebarW = 0; LayoutNav(); };
+            Controls.Add(_navSplit);
+            Resize += (o, e) => LayoutNav();
+            ResumeLayout(false);
+            LayoutNav();
+
+            KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape && !(ActiveControl is HotkeyBox)) { Complete(false); } };
+        }
+
+        int SlimNavWidth { get { return Theme.S(58); } }
+        int MinNavTextWidth { get { return Theme.S(172); } }
+        int NavWidth
+        {
+            get
+            {
+                var host = _nav.Parent ?? (Control)this;
+                int slim = SlimNavWidth, textMin = MinNavTextWidth;
+                int maxN = Math.Max(slim, Math.Min(Theme.S(300), host.ClientSize.Width - Theme.S(360)));
+                if (maxN < textMin) return slim;
+                int pref = _store.Settings.SidebarW > 0 ? _store.Settings.SidebarW : Theme.S(226);
+                if (pref < (slim + textMin) / 2) return slim;
+                return Math.Max(textMin, Math.Min(maxN, pref));
+            }
+        }
+
+        internal void LayoutNav()
+        {
+            if (_bar == null || _nav.IsDisposed) return;
+            var host = _nav.Parent ?? (Control)this;
+            int hostW = host.ClientSize.Width, hostH = host.ClientSize.Height;
+            if (hostW <= 0 || hostH <= 0) return;
+            int navW = NavWidth;
+            bool slim = navW <= SlimNavWidth + Theme.S(4);
+            if (_nav.CompactIcons != slim) { _nav.CompactIcons = slim; _nav.Invalidate(); }
+            _nav.SetBounds(0, 0, navW, hostH);
+            _navSplit.SetBounds(navW - Theme.S(3), 0, _navSplit.Width, hostH);
+            _navSplit.BringToFront();
+            int cw = Math.Max(1, hostW - navW);
+            int ph = Math.Max(1, hostH - Theme.S(66));
+            for (int i = 0; i < _pageHosts.Count; i++)
+            {
+                _pageHosts[i].SetBounds(navW, 0, cw, ph);
+                _pageHosts[i].SyncContent();
+            }
+            _bar.SetBounds(navW, ph, cw, Theme.S(66));
+        }
+
+        string HotkeyConflict(int mods, int key)
+        {
+            if (key == 0) return null;
+            if (_fullKey.Key == key && _fullKey.Mods == mods) return I18n.T("Abrir janela completa");
+            if (_plainKey.Key == key && _plainKey.Mods == mods) return I18n.T("Colar texto simples");
+            if (_prevKey.Key == key && _prevKey.Mods == mods) return I18n.T("Colar item anterior");
+            if (_snipKey.Key == key && _snipKey.Mods == mods) return I18n.T("Captura de tela");
+            var tpl = _store.Templates.FirstOrDefault(t => t.HotKey == key && t.HotMods == mods);
+            if (tpl != null) return I18n.T("Modelo") + " “" + tpl.Name + "”";
+            return null;
+        }
+
+        void Complete(bool save)
+        {
+            if (save)
+            {
+                string conflict = HotkeyConflict(_hotkey.Mods, _hotkey.Key);
+                if (conflict != null)
+                {
+                    DarkDialog.Confirm(DlgOwner ?? this, I18n.F("O atalho principal conflita com “{0}”. Escolha outra combinação antes de salvar.", conflict), true);
+                    return;
+                }
+            }
+            Finish(save);
+            if (DlgOwner != null) return;
+            DialogResult = save ? DialogResult.OK : DialogResult.Cancel;
+            Close();
+        }
+
+        static void StyleNum(NumericUpDown n) { n.BorderStyle = BorderStyle.FixedSingle; n.Font = Theme.Ui; n.TextAlign = HorizontalAlignment.Center; }
+
+        int PageTitle(Panel p, string title)
+        {
+            var t = MakeLabel(I18n.T(title), Theme.Title);
+            _rebindLang.Add(() => t.Text = I18n.T(title));
+            t.SetBounds(Theme.S(28), Theme.S(20), p.ClientSize.Width - Theme.S(76), Theme.S(32));
+            t.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            p.Controls.Add(t);
+            return Theme.S(62);
+        }
+
+        int Hero(Panel p, int y, string title, string desc, string badge, out HeroBanner hero)
+        {
+            int w = p.Width - Theme.S(56) - Theme.S(20);
+            var h = new HeroBanner { TitleText = I18n.T(title), DescText = I18n.T(desc), BadgeText = I18n.T(badge) };
+            hero = h;
+            _rebindLang.Add(() => h.Set(I18n.T(title), I18n.T(desc), I18n.T(badge)));
+            h.SetBounds(Theme.S(28), y, w, Theme.S(62));
+            h.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            p.Controls.Add(h);
+            return h.Bottom + Theme.S(18);
+        }
+
+        void AddDivider(Panel p, int y)
+        {
+            int w = p.Width - Theme.S(56) - Theme.S(20);
+            var div = new SettingsDivider();
+            div.SetBounds(Theme.S(28), y, w, 1);
+            div.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            p.Controls.Add(div);
+        }
+
+        int SectionTitle(Panel page, int y, string title)
+        {
+            var label = MakeLabel(I18n.T(title).ToUpperInvariant(), Theme.BadgeFont, "faint");
+            _rebindLang.Add(() => label.Text = I18n.T(title).ToUpperInvariant());
+            label.SetBounds(Theme.S(28), y + Theme.S(4), page.ClientSize.Width - Theme.S(76), Theme.S(20));
+            label.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            page.Controls.Add(label);
+            return label.Bottom + Theme.S(6);
+        }
+
+        /// <summary>Título + descrição à esquerda, controle à direita (com divisor limpo).</summary>
+        int Row(Panel p, int y, string title, string desc, Control ctl, int ctlWidth)
+        {
+            int w = p.Width - Theme.S(56) - Theme.S(20);
+            var t = MakeLabel(I18n.T(title), Theme.UiBold);
+            var d = MakeLabel(I18n.T(desc), Theme.Small, "sub");
+            _rebindLang.Add(() => { t.Text = I18n.T(title); d.Text = I18n.T(desc); });
+            if (ctlWidth > 0) ctl.Width = ctlWidth;
+            int textWidth = Math.Max(1, w - ctl.Width - Theme.S(20));
+            t.SetBounds(Theme.S(28), y, textWidth, Theme.S(22));
+            d.SetBounds(Theme.S(28), y + Theme.S(22), textWidth, Theme.S(36));
+            int h = ctl is TextBoxBase || ctl is NumericUpDown ? ctl.PreferredSize.Height : ctl.Height;
+            ctl.SetBounds(Theme.S(28) + w - ctl.Width, y + Theme.S(6), ctl.Width, h);
+            t.Anchor = d.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            ctl.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            p.Controls.Add(t); p.Controls.Add(d); p.Controls.Add(ctl);
+            int divY = y + Theme.S(64);
+            AddDivider(p, divY);
+            return divY + Theme.S(12);
+        }
+
+        /// <summary>Título + descrição, controle embaixo ocupando a largura (com divisor limpo).</summary>
+        int Block(Panel p, int y, string title, string desc, Control ctl)
+        {
+            int w = p.Width - Theme.S(56) - Theme.S(20);
+            var t = MakeLabel(I18n.T(title), Theme.UiBold);
+            var d = MakeLabel(I18n.T(desc), Theme.Small, "sub");
+            _rebindLang.Add(() => { t.Text = I18n.T(title); d.Text = I18n.T(desc); });
+            t.SetBounds(Theme.S(28), y, w, Theme.S(22));
+            d.SetBounds(Theme.S(28), y + Theme.S(22), w, Theme.S(34));
+            int cw = ctl is Segmented || ctl is TextBoxBase || ctl is PresetPicker ? w : ctl.Width;
+            ctl.SetBounds(Theme.S(28), y + Theme.S(56), cw, ctl.Height);
+            t.Anchor = d.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            ctl.Anchor = ctl is Segmented || ctl is TextBoxBase || ctl is PresetPicker ? AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right : AnchorStyles.Top | AnchorStyles.Left;
+            p.Controls.Add(t); p.Controls.Add(d); p.Controls.Add(ctl);
+            int divY = ctl.Bottom + Theme.S(14);
+            AddDivider(p, divY);
+            return divY + Theme.S(12);
+        }
+
+        void Apply()
+        {
+            var s = _store.Settings;
+            if (_hotkey.Key != 0) { s.HotkeyMods = _hotkey.Mods; s.HotkeyKey = _hotkey.Key; }
+            s.MaxAgeDays = (int)_age.Value;
+            s.AutoPaste = _autoPaste.Checked;
+            s.SaveImages = _images.Checked;
+            s.StartWithWindows = _startup.Checked;
+            s.ShowPreview = _preview.Checked;
+            s.ThemeMode = _theme.Selected;
+            s.Language = _lang.SelectedIndex >= 0 && _lang.SelectedIndex < I18n.Codes.Length ? I18n.Codes[_lang.SelectedIndex] : "auto";
+            s.ThemePreset = _presets.Selected;
+            s.Compact = _density.Selected == 1;
+            s.Acrylic = _acrylic.Selected;
+            s.Animations = _anims.Checked;
+            s.AccentChoice = _accent.Selected;
+            s.CustomAccent = _customAccent.ToArgb();
+            s.SkinTone = _tone.Selected;
+            s.PopupPos = _pos.Selected;
+            s.CloseToTray = _closeTray.Checked;
+            s.AutoHide = _autoHide.Checked;
+            s.QuickMenu = _quickMode.Selected == 0;
+            s.FullMods = _fullKey.Mods; s.FullKey = _fullKey.Key;
+            s.WinCHotkey = _winC.Checked;
+            s.MenuWidthPx = _mW.Value == 0 ? 0 : Math.Max(200, (int)_mW.Value); s.MenuHeightPx = _mH.Value == 0 ? 0 : Math.Max(200, (int)_mH.Value); s.MenuFontPx = _mFont.Value == 0 ? 0 : Math.Max(9, (int)_mFont.Value); s.MenuItems = (int)_mItems.Value; s.MenuVisibleItems = _mVisible.Selected == 1 ? 20 : 10;
+            s.HideOnClickOut = _clickOut.Checked;
+            s.AlwaysOnTop = _onTop.Checked;
+            s.CleanLinks = _cleanLinks.Checked;
+            if (_prevKey.Key != 0) { s.PrevMods = _prevKey.Mods; s.PrevKey = _prevKey.Key; }
+            s.ProtectSecrets = _secrets.Checked;
+            s.SecretMinutes = (int)_secretMin.Value;
+            s.Abbreviations = _abbr.Checked;
+            if (_snipKey.Key != 0) { s.SnipMods = _snipKey.Mods; s.SnipKey = _snipKey.Key; }
+            s.SnipAutoSave = _snipSave.Checked;
+            s.CaptureFolder = _snipFolder == SnipService.DefaultFolder ? "" : _snipFolder;
+            if (SyncChanged) { s.SyncFolder = _syncFolder; s.SyncStamp = 0; }
+            if (_plainKey.Key != 0) { s.PlainMods = _plainKey.Mods; s.PlainKey = _plainKey.Key; }
+            s.IgnoreApps = string.Join(";", _ignore.Lines.Select(l => l.Trim().Replace(".exe", "")).Where(l => l.Length > 0));
+        }
+
+        sealed class AboutCard : PaintedControl
+        {
+            readonly string _glyph;
+            string _title, _desc;
+            public AboutCard(string glyph, string title, string desc) { _glyph = glyph; _title = title; _desc = desc; }
+            public void Set(string title, string desc) { _title = title; _desc = desc; Invalidate(); }
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var g = e.Graphics;
+                g.Clear(Theme.Bg);
+                Theme.Smooth(g);
+                var r = new RectangleF(0.5f, 0.5f, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
+                Theme.FillAndDrawRound(g, Theme.Surface, Theme.Border, r, Theme.Sf(10));
+                int tileSz = Theme.S(36);
+                var tile = new Rectangle(Theme.S(14), Theme.S(14), tileSz, tileSz);
+                Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 38 : 24, Theme.Accent), tile, Theme.Sf(9));
+                Theme.Glyph(g, _glyph, tile, Theme.AccentText);
+                int tx = tile.Right + Theme.S(14);
+                int tw = Math.Max(1, Width - tx - Theme.S(16));
+                Theme.Text1(g, _title, Theme.UiBold, Theme.Text, new Rectangle(tx, Theme.S(11), tw, Theme.S(22)));
+                var dr = new Rectangle(tx, Theme.S(34), tw, Math.Max(1, Height - Theme.S(42)));
+                TextRenderer.DrawText(g, _desc, Theme.Ui, dr, Theme.SubText,
+                    TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            }
+        }
+    }
+}

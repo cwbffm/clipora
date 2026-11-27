@@ -1,0 +1,477 @@
+﻿using System;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Windows.Forms;
+
+namespace ClclModerno
+{
+    internal class FolderRef
+    {
+        public string Path;
+        public FolderRef(string p) { Path = p; }
+        public override bool Equals(object o) { var f = o as FolderRef; return f != null && f.Path == Path; }
+        public override int GetHashCode() { return Path.GetHashCode(); }
+    }
+
+    internal class MultiSel
+    {
+        public List<ClipItem> Items;
+        public MultiSel(List<ClipItem> i) { Items = i; }
+    }
+
+    /// <summary>Painel lateral que mostra o conteúdo completo do item selecionado.</summary>
+    internal class PreviewPane : PaintedControl
+    {
+        public event Action<int> ToneChanged;
+        public event Action<string> ActionClicked;
+        public event Action<ClipItem> ImageOpen;
+        Rectangle _imageRect;
+        readonly List<DarkButton> _buttons = new List<DarkButton>();
+        readonly Segmented _sep = new Segmented();
+        public event Action SeparatorChanged;
+        readonly SwatchPicker _tones = new SwatchPicker();
+        object _item;
+        Store _store;
+        Image _full;
+        ClipItem _fullFor;
+
+        public PreviewPane(Store store)
+        {
+            _store = store;
+            _tones.Colors = EmojiData.ToneColors;
+            _tones.Names = I18n.TA(EmojiData.ToneNames);
+            _tones.Height = Theme.S(28);
+            _tones.Width = Theme.S(28 * 6 + 6 * 5);
+            _tones.Tag = "surface";
+            _tones.Changed += i => { if (ToneChanged != null) ToneChanged(i); };
+            Controls.Add(_tones);
+            _sep.Options = I18n.TA(new[] { "Linha", "2 linhas", "Espaço", ",", ";" });
+            _sep.Tag = "surface";
+            _sep.Visible = false;
+            _sep.Changed += i => { _store.Settings.JoinSep = i; Invalidate(); if (SeparatorChanged != null) SeparatorChanged(); };
+            Controls.Add(_sep);
+            BackColor = Theme.Bg;
+            I18n.Changed += OnLanguageChanged;
+        }
+
+        void OnLanguageChanged()
+        {
+            if (IsDisposed) return;
+            _tones.Names = I18n.TA(EmojiData.ToneNames);
+            _sep.Options = I18n.TA(new[] { "Linha", "2 linhas", "Espaço", ",", ";" });
+            BuildActions(true);
+            Invalidate();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                I18n.Changed -= OnLanguageChanged;
+                if (_full != null) { _full.Dispose(); _full = null; }
+            }
+            base.Dispose(disposing);
+        }
+
+        string _actionSig = "";
+
+        public object Item
+        {
+            get { return _item; }
+            set
+            {
+                bool same = ReferenceEquals(_item, value);
+                _item = value;
+                bool emoji = value is EmojiEntry && !((EmojiEntry)value).IsText;
+                if (_tones.Visible != emoji) _tones.Visible = emoji;
+                bool isMulti = value is MultiSel;
+                if (_sep.Visible != isMulti) _sep.Visible = isMulti;
+                if (isMulti) _sep.Selected = _store.Settings.JoinSep;
+                if (emoji) _tones.Selected = _store.Settings.SkinTone;
+                BuildActions(false);
+                if (!same || value is ClipItem || value is MultiSel) Invalidate();
+            }
+        }
+
+        bool SingleActionRow { get { return _item is ClipItem && !((ClipItem)_item).Sensitive; } }
+
+        int ActionsHeight { get { return _buttons.Count == 0 ? 0 : (_buttons.Count > 1 && !SingleActionRow ? Theme.S(34) * 2 + Theme.S(8) : Theme.S(34)) + Theme.S(16); } }
+
+        public void Rescale()
+        {
+            _tones.Height = Theme.S(28); _tones.Width = Theme.S(28 * 6 + 6 * 5);
+            _bigIcon = null; _symBig = null; _symWide = null;
+            BuildActions(true);
+            Invalidate();
+        }
+
+        void BuildActions(bool force)
+        {
+            var spec = new List<string[]>();
+            if (_item is MultiSel)
+            {
+                spec.Add(new[] { "paste", "Colar juntos", "p" });
+                spec.Add(new[] { "copy", "Copiar juntos" });
+                spec.Add(new[] { "pin", "Fixar" });
+                spec.Add(new[] { "clearsel", "Limpar seleção" });
+                spec.Add(new[] { "delete", "Excluir", "d" });
+            }
+            else if (SingleActionRow)
+            {
+                spec.Add(new[] { "paste", "Colar", "p" });
+                spec.Add(new[] { "copy", "Copiar" });
+                spec.Add(new[] { "more", "⋯" });
+            }
+            else if (_item is ClipItem)
+            {
+                var it = (ClipItem)_item;
+                spec.Add(new[] { "paste", "Colar", "p" });
+                spec.Add(new[] { "copy", "Copiar" });
+                if (it.Sensitive) spec.Add(new[] { "reveal", it.Reveal ? "Ocultar" : "Mostrar" });
+                spec.Add(new[] { "pin", it.Pinned ? "Desafixar" : "Fixar" });
+                if (it.Kind == ClipKind.Text && !it.Sensitive) spec.Add(new[] { "edit", "Editar" });
+                if (it.Kind == ClipKind.Image) spec.Add(new[] { "view", "Ampliar" });
+                spec.Add(new[] { "more", "Mais…" });
+                spec.Add(new[] { "delete", "Excluir", "d" });
+            }
+            else if (_item is Template)
+            {
+                spec.Add(new[] { "paste", "Colar", "p" });
+                spec.Add(new[] { "copy", "Copiar" });
+                spec.Add(new[] { "edit", "Editar" });
+                spec.Add(new[] { "move", "Mover…" });
+                spec.Add(new[] { "delete", "Excluir", "d" });
+            }
+            else if (_item is FolderRef)
+            {
+                spec.Add(new[] { "open", "Abrir pasta", "p" });
+                spec.Add(new[] { "edit", "Renomear" });
+                spec.Add(new[] { "move", "Mover…" });
+                spec.Add(new[] { "delete", "Excluir", "d" });
+            }
+            else if (_item is EmojiEntry)
+            {
+                var em = (EmojiEntry)_item;
+                spec.Add(new[] { "paste", "Inserir", "p" });
+                spec.Add(new[] { "copy", "Copiar" });
+                if (!em.IsText)
+                {
+                    var key = (em.Parent ?? em).Char;
+                    bool isFav = (_store.Settings.FavEmojis ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).Contains(key);
+                    spec.Add(new[] { "fav", isFav ? "Remover favorito" : "Fixar favorito" });
+                }
+            }
+
+            string sig = (SingleActionRow ? "1|" : "0|") + string.Join(";", spec.Select(s => s[0] + ":" + s[1]));
+            if (!force && sig == _actionSig)
+            {
+                LayoutActions();
+                return;
+            }
+            _actionSig = sig;
+            SuspendLayout();
+            foreach (var b in _buttons) { Controls.Remove(b); b.Dispose(); }
+            _buttons.Clear();
+            foreach (var sp in spec)
+            {
+                var b = new DarkButton { Text = I18n.T(sp[1]), Primary = sp.Length > 2 && sp[2] == "p", Danger = sp.Length > 2 && sp[2] == "d", Font = Theme.Small, Tag = "surface" };
+                string id = sp[0];
+                if (id == "more") b.AccessibleName = I18n.T("Mais opções do item");
+                b.Click += (s, e) => { if (ActionClicked != null) ActionClicked(id); };
+                _buttons.Add(b);
+                Controls.Add(b);
+            }
+            LayoutActions();
+            ResumeLayout(false);
+        }
+
+        Rectangle CardRect()
+        {
+            int padR = Theme.S(10), padL = Theme.S(6);
+            return new Rectangle(padL, 0, Math.Max(1, Width - padL - padR), Math.Max(1, Height - Theme.S(8)));
+        }
+
+        void LayoutActions()
+        {
+            var card = CardRect();
+            int pad = Theme.S(16), mLeft = card.Left + pad, w = Math.Max(1, card.Width - pad * 2), h = Theme.S(34), gap = Theme.S(6);
+            if (_buttons.Count == 0) { _tones.Location = new Point(mLeft, card.Bottom - pad - Theme.S(28)); return; }
+            int y2 = card.Bottom - pad - h;
+            if (SingleActionRow && _buttons.Count == 3)
+            {
+                int more = Theme.S(34), action = Math.Max(1, (w - more - gap * 2) / 2);
+                _buttons[0].SetBounds(mLeft, y2, action, h);
+                _buttons[1].SetBounds(_buttons[0].Right + gap, y2, action, h);
+                _buttons[2].SetBounds(card.Right - pad - more, y2, more, h);
+            }
+            else if (_buttons.Count == 1) { _buttons[0].SetBounds(mLeft, y2, w, h); }
+            else
+            {
+                int y1 = y2 - h - Theme.S(8);
+                // linha 1: ação principal; linha 2: as demais
+                _buttons[0].SetBounds(mLeft, y1, w, h);
+                var rest = _buttons.Skip(1).ToList();
+                int bw = (w - gap * (rest.Count - 1)) / rest.Count;
+                for (int i = 0; i < rest.Count; i++) rest[i].SetBounds(mLeft + i * (bw + gap), y2, i == rest.Count - 1 ? w - i * (bw + gap) : bw, h);
+            }
+            _tones.Location = new Point(mLeft, card.Bottom - pad - ActionsHeight - Theme.S(28) - Theme.S(4));
+            _sep.SetBounds(mLeft, card.Bottom - pad - ActionsHeight - Theme.S(34) - Theme.S(6), w, Theme.S(32));
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            LayoutActions();
+            Invalidate();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            Cursor = _item is ClipItem && ((ClipItem)_item).Kind == ClipKind.Image && _imageRect.Contains(e.Location) ? Cursors.Hand : Cursors.Default;
+        }
+
+        protected override void OnMouseDoubleClick(MouseEventArgs e)
+        {
+            var it = _item as ClipItem;
+            if (it != null && it.Kind == ClipKind.Image && _imageRect.Contains(e.Location) && ImageOpen != null) ImageOpen(it);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Fill.Bg(this, g, Theme.Bg);
+            Theme.Smooth(g);
+            var card = CardRect();
+            Theme.FillAndDrawRound(g, Theme.Surface, Theme.Border, card, Theme.Sf(11), 1f);
+            int pad = Theme.S(16);
+            int divGap = _buttons.Count > 0 ? Theme.S(10) : 0;
+            var area = new Rectangle(card.Left + pad, card.Top + pad, Math.Max(1, card.Width - pad * 2),
+                Math.Max(1, card.Height - pad * 2 - ActionsHeight - divGap - (_tones.Visible ? Theme.S(60) : 0) - (_sep.Visible ? Theme.S(66) : 0)));
+            if (_buttons.Count > 0)
+            {
+                int divY = card.Bottom - pad - ActionsHeight + Theme.S(6);
+                g.DrawLine(Theme.PenOf(Theme.Border), card.Left + pad, divY, card.Right - pad, divY);
+            }
+
+            if (_item == null)
+            {
+                int icSz = Theme.S(28);
+                Theme.Glyph(g, "\uE890", new Rectangle(area.X, area.Y + area.Height / 2 - icSz - Theme.S(6), area.Width, icSz), Theme.Faint);
+                TextRenderer.DrawText(g, I18n.T("Selecione um item para visualizar"), Theme.Small,
+                    new Rectangle(area.X, area.Y + area.Height / 2 + Theme.S(2), area.Width, Theme.S(34)),
+                    Theme.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak);
+                return;
+            }
+            if (_item is MultiSel) DrawMulti(g, (MultiSel)_item, area);
+            else if (_item is ClipItem) DrawClip(g, (ClipItem)_item, area);
+            else if (_item is Template) DrawTemplate(g, (Template)_item, area);
+            else if (_item is FolderRef) DrawFolder(g, ((FolderRef)_item).Path, area);
+            else if (_item is EmojiEntry)
+            {
+                DrawEmoji(g, (EmojiEntry)_item, area);
+                if (_tones.Visible) Theme.Text1(g, "TOM DE PELE", Theme.BadgeFont, Theme.Faint, new Rectangle(_tones.Left, _tones.Top - Theme.S(22), card.Width - pad * 2, Theme.S(18)));
+            }
+        }
+
+        int Heading(Graphics g, string kicker, string title, Rectangle a)
+        {
+            string kText = kicker.ToUpperInvariant();
+            var ksz = TextRenderer.MeasureText(g, kText, Theme.BadgeFont, Size.Empty, TextFormatFlags.NoPadding);
+            int kw = Math.Min(a.Width, ksz.Width + Theme.S(14));
+            int kh = Theme.S(20);
+            var kr = new Rectangle(a.X, a.Y, kw, kh);
+            Theme.FillAndDrawRound(g, Theme.Selected, Color.FromArgb(130, Theme.Accent), kr, kh / 2f, 1f);
+            TextRenderer.DrawText(g, kText, Theme.BadgeFont, kr, Theme.AccentText,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+            int y = kr.Bottom + Theme.S(8);
+            if (!string.IsNullOrEmpty(title))
+            {
+                TextRenderer.DrawText(g, title, Theme.UiBold, new Rectangle(a.X, y, a.Width, Theme.S(40)), Theme.Text,
+                    TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                y += Math.Min(Theme.S(40), TextRenderer.MeasureText(g, title, Theme.UiBold, new Size(a.Width, 0), TextFormatFlags.WordBreak).Height) + Theme.S(4);
+            }
+            return y + Theme.S(6);
+        }
+
+        void Body(Graphics g, string text, Rectangle r, bool mono)
+        {
+            if (r.Height < Theme.S(20)) return;
+            Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, r, Theme.Sf(9), 1f);
+            var inner = Rectangle.Inflate(r, -Theme.S(11), -Theme.S(9));
+            TextRenderer.DrawText(g, text, mono ? Theme.Mono : Theme.Ui, inner, Theme.Text,
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.TextBoxControl | TextFormatFlags.ExpandTabs);
+        }
+
+        static bool LooksLikeCode(string s)
+        {
+            if (s == null) return false;
+            int sym = s.Count(c => c == '{' || c == '}' || c == ';' || c == '<' || c == '>' || c == '=' || c == '(');
+            return sym > 3 && sym > s.Length / 40;
+        }
+
+        void Meta(Graphics g, string text, Rectangle a)
+        {
+            TextRenderer.DrawText(g, text, Theme.Small, new Rectangle(a.X, a.Bottom - Theme.S(36), a.Width, Theme.S(36)), Theme.SubText,
+                TextFormatFlags.WordBreak | TextFormatFlags.Bottom | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+
+        void DrawClip(Graphics g, ClipItem it, Rectangle a)
+        {
+            _imageRect = Rectangle.Empty;
+            string when = PopupForm.TimeAgo(it.Time) + " (" + it.Time.ToString("dd/MM/yyyy HH:mm") + ")";
+            string meta = "Copiado " + when + (string.IsNullOrEmpty(it.Source) ? "" : "\nde " + it.Source);
+            if (it.Kind == ClipKind.Image)
+            {
+                int y = Heading(g, "Imagem", it.ImageW + " × " + it.ImageH + " pixels", a);
+                if (_fullFor != it) { if (_full != null) _full.Dispose(); _full = it.FullImage(); _fullFor = it; }
+                if (_full != null)
+                {
+                    int boxH = a.Bottom - Theme.S(58) - y;
+                    if (boxH >= Theme.S(36))
+                    {
+                        var box = new Rectangle(a.X, y, a.Width, boxH);
+                        Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, box, Theme.Sf(9), 1f);
+                        int innerW = Math.Max(1, box.Width - Theme.S(16)), innerH = Math.Max(1, box.Height - Theme.S(16));
+                        float k = Math.Min((float)innerW / _full.Width, (float)innerH / _full.Height);
+                        k = Math.Min(k, 1f);
+                        int w = Math.Max(1, (int)(_full.Width * k)), h = Math.Max(1, (int)(_full.Height * k));
+                        _imageRect = new Rectangle(box.X + (box.Width - w) / 2, box.Y + (box.Height - h) / 2, w, h);
+                        g.DrawImage(_full, _imageRect);
+                        if (box.Bottom + Theme.S(18) <= a.Bottom - Theme.S(36))
+                            Theme.Text1(g, "Duplo clique para ampliar", Theme.Small, Theme.Faint, new Rectangle(box.X, box.Bottom + Theme.S(4), box.Width, Theme.S(16)), TextFormatFlags.HorizontalCenter);
+                    }
+                }
+                Meta(g, meta, a);
+                return;
+            }
+            if (it.Kind == ClipKind.Files)
+            {
+                var files = it.Text.Split('\n');
+                if (files.Length == 1)
+                {
+                    var file = files[0];
+                    int iconSize = Theme.S(40);
+                    ClipTypes.DrawIcon(g, it, it.Type, new Rectangle(a.X, a.Y, iconSize, iconSize));
+                    int tx = a.X + iconSize + Theme.S(10), tw = Math.Max(1, a.Width - iconSize - Theme.S(10));
+                    Theme.Text1(g, Path.GetFileName(file.TrimEnd('\\', '/')), Theme.UiBold, Theme.Text, new Rectangle(tx, a.Y + Theme.S(2), tw, Theme.S(20)));
+                    ClipTypes.DrawBadge(g, it.Type, tx, a.Y + Theme.S(31));
+                    int fieldY = a.Y + iconSize + Theme.S(14);
+                    var infoBox = new Rectangle(a.X, fieldY, a.Width, Math.Max(Theme.S(60), a.Bottom - Theme.S(44) - fieldY));
+                    Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, infoBox, Theme.Sf(9), 1f);
+                    int iy = infoBox.Y + Theme.S(10), ix = infoBox.X + Theme.S(12), iw = Math.Max(1, infoBox.Width - Theme.S(24));
+                    foreach (var field in new[] { new[] { "LOCAL", Path.GetDirectoryName(file) ?? file }, new[] { "TIPO", it.Type.Label + (Path.HasExtension(file) ? "  (" + Path.GetExtension(file) + ")" : "") } })
+                    {
+                        if (iy + Theme.S(40) > infoBox.Bottom) break;
+                        Theme.Text1(g, field[0], Theme.BadgeFont, Theme.Faint, new Rectangle(ix, iy, iw, Theme.S(16)));
+                        TextRenderer.DrawText(g, field[1], Theme.Small, new Rectangle(ix, iy + Theme.S(18), iw, Theme.S(34)), Theme.SubText, TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                        iy += Theme.S(56);
+                    }
+                    Meta(g, meta, a);
+                    return;
+                }
+                int y = Heading(g, files.Length == 1 ? it.Type.Label : I18n.F("{0} arquivos", files.Length), null, a);
+                foreach (var f in files.Take(12))
+                {
+                    var ft = ClipTypes.OfFile(f);
+                    var ic = ClipTypes.FileIcon(f);
+                    if (ic != null) g.DrawImage(ic, a.X, y + Theme.S(4), Theme.S(20), Theme.S(20));
+                    else Theme.Glyph(g, ft.Glyph, new Rectangle(a.X, y, Theme.S(20), Theme.S(28)), ft.Color);
+                    Theme.Text1(g, Path.GetFileName(f.TrimEnd('\\')), Theme.Ui, Theme.Text, new Rectangle(a.X + Theme.S(26), y, a.Width - Theme.S(26), Theme.S(20)));
+                    int bw = ClipTypes.DrawBadge(g, ft, a.X + Theme.S(26), y + Theme.S(27));
+                    Theme.Text1(g, Path.GetDirectoryName(f) ?? "", Theme.Small, Theme.SubText, new Rectangle(a.X + Theme.S(32) + bw, y + Theme.S(18), a.Width - Theme.S(32) - bw, Theme.S(18)), TextFormatFlags.PathEllipsis);
+                    y += Theme.S(42);
+                    if (y > a.Bottom - Theme.S(80)) break;
+                }
+                Meta(g, meta, a);
+                return;
+            }
+            var t = it.Text ?? "";
+            if (it.Sensitive)
+            {
+                int mins = Math.Max(0, (int)Math.Ceiling((it.Expires - DateTime.Now).TotalMinutes));
+                int ys = Heading(g, it.Pinned ? I18n.T("Sensível · fixado (não some)") : I18n.F("Sensível · some em {0} min", mins), I18n.T("Senha, token ou código"), a);
+                Body(g, it.Reveal ? t : new string('•', Math.Min(24, Math.Max(8, t.Length))), new Rectangle(a.X, ys, a.Width, Theme.S(60)), true);
+                Meta(g, I18n.T("Não é gravado em disco. Clique em Mostrar para ver."), a);
+                return;
+            }
+            int lines = t.Split('\n').Length;
+            var ty = it.Type;
+            if (!ty.Swatch.IsEmpty)
+            {
+                int y0 = Heading(g, I18n.T("Cor"), t.Trim(), a);
+                var sw = new Rectangle(a.X, y0, a.Width, Theme.S(120));
+                Theme.FillRound(g, ty.Swatch, sw, Theme.Sf(10));
+                Theme.DrawRound(g, Theme.Border, sw, Theme.Sf(10));
+                var c = ty.Swatch;
+                TextRenderer.DrawText(g, string.Format("HEX  #{0:X2}{1:X2}{2:X2}\nRGB  {0}, {1}, {2}", c.R, c.G, c.B), Theme.Mono, new Rectangle(a.X, sw.Bottom + Theme.S(12), a.Width, Theme.S(50)), Theme.Text, TextFormatFlags.NoPrefix);
+                Meta(g, meta, a);
+                return;
+            }
+            int top = Heading(g, ty.Label + " · " + t.Length.ToString("N0") + " ch" + (lines > 1 ? " · " + lines + " ln" : ""), null, a);
+            Body(g, t.Length > 6000 ? t.Substring(0, 6000) : t, new Rectangle(a.X, top, a.Width, a.Bottom - Theme.S(48) - top), ty.Filter == "codigo");
+            Meta(g, meta, a);
+        }
+
+        void DrawMulti(Graphics g, MultiSel ms, Rectangle a)
+        {
+            int imgs = ms.Items.Count(i => i.Kind == ClipKind.Image);
+            int y = Heading(g, I18n.F("{0} itens selecionados", ms.Items.Count), I18n.T("Juntos, na ordem em que você selecionou"), a);
+            string joined = _store.Join(ms.Items);
+            Body(g, joined.Length > 6000 ? joined.Substring(0, 6000) : joined, new Rectangle(a.X, y, a.Width, a.Bottom - Theme.S(30) - y), false);
+            Meta(g, (imgs > 0 ? imgs + " img · " : "") + I18n.T("Ctrl/Shift+clique ajusta a seleção"), a);
+            if (_sep.Visible) Theme.Text1(g, I18n.T("SEPARADOR"), Theme.Small, Theme.SubText, new Rectangle(_sep.Left, _sep.Top - Theme.S(22), Width, Theme.S(20)));
+        }
+
+        void DrawTemplate(Graphics g, Template t, Rectangle a)
+        {
+            int y = Heading(g, I18n.T("Modelo") + (string.IsNullOrEmpty(t.Folder) ? "" : " · " + t.Folder.Replace("/", " › ")), t.Name, a);
+            Body(g, t.Text ?? "", new Rectangle(a.X, y, a.Width, a.Bottom - Theme.S(48) - y), LooksLikeCode(t.Text));
+            bool vars = (t.Text ?? "").Contains("{");
+            Meta(g, I18n.T(vars ? "Variáveis como {data}, {hora} e {area} são trocadas na hora de colar." : "Arraste o modelo até uma pasta, ou use Mover…"), a);
+        }
+
+        void DrawFolder(Graphics g, string path, Rectangle a)
+        {
+            int y = Heading(g, I18n.T("Pasta"), Store.LeafName(path), a);
+            var big = new Rectangle(a.X, y + Theme.S(10), a.Width, Theme.S(90));
+            if (_bigIcon == null) _bigIcon = new Font(Theme.Icon.FontFamily, Theme.Sf(64), GraphicsUnit.Pixel);
+            TextRenderer.DrawText(g, Theme.GFolder, _bigIcon, big, Theme.Pin, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            int sub = _store.ChildFolders(path).Count, n = _store.CountIn(path);
+            string txt = n + " " + I18n.T("Modelos").ToLowerInvariant() + (sub > 0 ? " · " + sub + " " + I18n.T("Pastas").ToLowerInvariant() : "");
+            TextRenderer.DrawText(g, txt, Theme.Ui, new Rectangle(a.X, big.Bottom + Theme.S(8), a.Width, Theme.S(24)), Theme.SubText, TextFormatFlags.HorizontalCenter);
+            var preview = _store.Templates.Where(t => t.Folder == path).Take(6).Select(t => "• " + t.Name);
+            TextRenderer.DrawText(g, string.Join("\n", preview), Theme.Small, new Rectangle(a.X, big.Bottom + Theme.S(44), a.Width, Theme.S(120)), Theme.SubText, TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            Meta(g, I18n.T("Duplo clique abre · solte modelos aqui para mover"), a);
+        }
+
+        void DrawEmoji(Graphics g, EmojiEntry e, Rectangle a)
+        {
+            int size = Math.Min(Math.Min(Theme.S(112), EmojiData.Tile * 2), a.Width); // não amplia demais (fica borrado)
+            var r = new RectangleF(a.X + (a.Width - size) / 2f, a.Y + Theme.S(16), size, size);
+            if (e.IsText)
+            {
+                bool wide = e.Char.Length > 2;
+                if (_symBig == null) { _symBig = new Font("Segoe UI Symbol", Theme.Sf(72), GraphicsUnit.Pixel); _symWide = new Font("Segoe UI Symbol", Theme.Sf(26), GraphicsUnit.Pixel); }
+                var f = wide ? _symWide : _symBig;
+                TextRenderer.DrawText(g, e.Char, f, new Rectangle(a.X, (int)r.Y, a.Width, size), Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak);
+            }
+            else EmojiData.Draw(g, e, r);
+            int y = (int)r.Bottom + Theme.S(16);
+            TextRenderer.DrawText(g, Capital(e.Label), Theme.UiBold, new Rectangle(a.X, y, a.Width, Theme.S(44)), Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            y += Theme.S(46);
+            TextRenderer.DrawText(g, e.CodePoints, Theme.Small, new Rectangle(a.X, y, a.Width, Theme.S(18)), Theme.Faint, TextFormatFlags.HorizontalCenter);
+            y += Theme.S(24);
+            var baseE = e.Parent ?? e;
+            if (!e.IsText && !string.IsNullOrEmpty(baseE.Tags))
+                TextRenderer.DrawText(g, baseE.Tags, Theme.Small, new Rectangle(a.X, y, a.Width, Theme.S(54)), Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+            if (!e.IsText && baseE.Skins != null)
+                TextRenderer.DrawText(g, I18n.F("Clique com o botão direito para ver as {0} variações", baseE.Skins.Count + 1), Theme.Small, new Rectangle(a.X, y + Theme.S(58), a.Width, Theme.S(36)), Theme.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
+        }
+
+        static Font _bigIcon, _symBig, _symWide;
+
+        static string Capital(string s) { return string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1); }
+    }
+}

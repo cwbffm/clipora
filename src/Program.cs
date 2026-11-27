@@ -1,0 +1,590 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Reflection;
+using System.Threading;
+using System.Windows.Forms;
+using System.Linq;
+
+[assembly: AssemblyTitle("Clipora")]
+[assembly: AssemblyProduct("Clipora")]
+[assembly: AssemblyCompany("Clipora")]
+[assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
+[assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
+[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyFileVersion("1.0.3.0")]
+[assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
+
+namespace ClclModerno
+{
+    internal static class Program
+    {
+        static int SelfTest()
+        {
+            int passed = 0, failed = 0;
+            Action<string, bool> check = (name, ok) =>
+            {
+                if (ok) { passed++; Console.WriteLine("[OK] " + name); }
+                else { failed++; Console.WriteLine("[FAIL] " + name); }
+            };
+            Func<string, string, string> tx = (n, input) => Transforms.All.First(t => t.Key == n).Value(input);
+
+            // Transforms
+            check("CleanUrl utm/fbclid", Transforms.CleanUrl("https://loja.com/p/123?utm_source=x&cor=azul&fbclid=abc#top") == "https://loja.com/p/123?cor=azul#top");
+            check("CleanUrl youtu.be si", Transforms.CleanUrl("https://youtu.be/abc?si=XYZ&t=30") == "https://youtu.be/abc?t=30");
+            check("CleanUrl sem mudança", Transforms.CleanUrl("https://site.com/a?b=1") == null);
+            check("Formatar JSON", tx("Formatar JSON", "{\"a\":1,\"d\":{}}").Contains("\r\n  \"a\": 1"));
+            check("Compactar JSON", tx("Compactar JSON", "{ \"a\" : 1,\n \"b\": [ 1, 2 ] }") == "{\"a\":1,\"b\":[1,2]}");
+            check("camelCase", tx("camelCase", "Nome do Cliente Ativo") == "nomeDoClienteAtivo");
+            check("snake_case", tx("snake_case", "nomeDoCliente ativo") == "nome_do_cliente_ativo");
+            check("kebab-case", tx("kebab-case", "Relatório Mensal 2026") == "relatorio-mensal-2026");
+            check("Cor HEX->RGB", tx("Cor: HEX ⇄ RGB", "#7C6CF6") == "rgb(124, 108, 246)");
+            check("Cor RGB->HEX", tx("Cor: HEX ⇄ RGB", "rgb(124, 108, 246)") == "#7C6CF6");
+            check("Base64 roundtrip", tx("Decodificar Base64", tx("Codificar Base64", "Olá Clipora!")) == "Olá Clipora!");
+            check("TextKey normaliza trailing", ClipItem.TextKey("abc  \r\n\r\n") == ClipItem.TextKey("abc"));
+
+            // ClipTypes + UNC safety
+            check("Tipo arquivos mistos doc", new ClipItem { Kind = ClipKind.Files, Text = @"C:\D\orcamento.xlsx" + "\n" + @"C:\D\contrato.pdf" }.Type.Filter == "documento");
+            check("Tipo audio", new ClipItem { Kind = ClipKind.Files, Text = @"C:\D\a.mp3" }.Type.Filter == "midia");
+            check("Tipo zip", new ClipItem { Kind = ClipKind.Files, Text = @"C:\D\b.zip" }.Type.Filter == "compactado");
+            check("Tipo caminho txt", new ClipItem { Text = @"C:\D\notas.txt" }.Type.Filter == "documento");
+            check("UNC não trava FileIcon", ClipTypes.FileIcon(@"\\servidor-inexistente-clipora\comp\teste.pdf") == null);
+
+            // Secrets
+            check("Segredo senha forte", Secrets.IsSecret("Abc!2345xyz", ""));
+            check("Segredo OTP com espaço", Secrets.IsSecret("123 456", ""));
+            check("Segredo OTP 6 dígitos no navegador", Secrets.IsSecret("123456", "Google Chrome"));
+            check("Não-segredo 6 dígitos sem contexto", !Secrets.IsSecret("123456", "Excel"));
+            check("Segredo JWT", Secrets.IsSecret("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U", ""));
+            check("Segredo GitHub PAT", Secrets.IsSecret("ghp_" + new string('A', 32), ""));
+            check("Segredo AWS Key", Secrets.IsSecret("AKIAIOSFODNN7EXAMPLE", ""));
+            check("Não-segredo frase comum", !Secrets.IsSecret("Olá, tudo bem?", ""));
+            check("Não-segredo GUID", !Secrets.IsSecret("550e8400-e29b-41d4-a716-446655440000", ""));
+            check("Não-segredo URL", !Secrets.IsSecret("https://a.com/?x=Ab1!", ""));
+
+            // ExpandTemplate + {cursor}
+            int back;
+            string exp = Store.ExpandTemplate("Olá {cursor}, bem-vindo!", "", out back);
+            check("ExpandTemplate {cursor} texto", exp == "Olá , bem-vindo!");
+            check("ExpandTemplate {cursor} offset", back == ", bem-vindo!".Length);
+            string exp2 = Store.ExpandTemplate("Item: {area}{|} fim", "Café", out back);
+            check("ExpandTemplate {area} + {|}", exp2 == "Item: Café fim" && back == 4);
+
+            // Store: pastas, templates, histórico DPAPI, quarentena e XML seguro
+            var tempDir = Path.Combine(Path.GetTempPath(), "clipora_selftest_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var st = new Store(tempDir);
+                st.EnsureFolder("A/B"); st.EnsureFolder("C");
+                st.Templates.Add(new Template { Name = "t", Text = "x", Folder = "A/B", Abbrev = ";ass", HotMods = 3, HotKey = 0x31 });
+                check("MoveFolder B->C", st.MoveFolder("A/B", "C") == "C/B" && st.Templates[0].Folder == "C/B");
+                check("MoveFolder ciclo rejeitado", st.MoveFolder("C", "C/B") == null);
+                st.Settings.JoinSep = 3;
+                check("Join vírgula", st.Join(new[] { new ClipItem { Text = "A" }, new ClipItem { Text = "B\r\n" }, new ClipItem { Text = "C" } }) == "A, B, C");
+                st.Add(new ClipItem { Text = "Histórico persistido" });
+                st.Add(new ClipItem { Text = "Abc!2345xyz", Sensitive = true, Expires = DateTime.Now.AddMinutes(5) });
+                st.PrepareHistorySave()();
+                st.SaveTemplates();
+                st.SaveSettings();
+
+                var st2 = new Store(tempDir);
+                st2.Load();
+                check("DPAPI history roundtrip sem segredos", st2.History.Count == 1 && st2.History[0].Text == "Histórico persistido");
+                var t2 = st2.Templates.FirstOrDefault(x => x.Name == "t");
+                check("Templates v3 roundtrip", t2 != null && t2.Abbrev == ";ass" && t2.Folder == "C/B");
+
+                // XML DTD/XXE deve ser rejeitado
+                var badXml = Path.Combine(tempDir, "xxe.xml");
+                File.WriteAllText(badXml, "<!DOCTYPE foo [<!ENTITY x \"bar\">]><clipora><modelo nome=\"a\" pasta=\"\">&x;</modelo></clipora>");
+                bool xmlBlocked = false;
+                try { st2.ImportTemplates(badXml); } catch (System.Xml.XmlException) { xmlBlocked = true; }
+                check("ImportTemplates bloqueia DTD/XXE", xmlBlocked);
+
+                // Quarentena de histórico corrompido
+                File.WriteAllBytes(Path.Combine(tempDir, "historico.dat"), new byte[] { 1, 2, 3, 4, 5, 6 });
+                var st3 = new Store(tempDir);
+                st3.Load();
+                check("Histórico corrompido vai para quarentena", st3.HistoryQuarantine != null && File.Exists(st3.HistoryQuarantine));
+            }
+            finally
+            {
+                try { if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true); } catch { }
+            }
+
+            // Emojis & 5 Temas adaptativos
+            EmojiData.Load();
+            check("EmojiData carregado", EmojiData.All.Count > 1000 && EmojiData.Search("coração", 0).Count > 0);
+            check("4 temas padronizados", Theme.PresetNames.Length == 4);
+            Theme.Preset = 0; Theme.AccentChoice = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply();
+            var darkMint = Theme.Bg;
+            Theme.Mode = ThemeMode.Light; Theme.Apply();
+            var lightMint = Theme.Bg;
+            check("Verde Menta adapta escuro/claro", darkMint != lightMint && !Theme.IsDark);
+            Theme.Preset = 1; Theme.Mode = ThemeMode.Dark; Theme.Apply();
+            check("Cinza Fosco com laranja aplicado", Theme.IsDark && Theme.Accent == Color.FromArgb(0xF9, 0x73, 0x16));
+            Theme.Preset = 2; Theme.Mode = ThemeMode.Light; Theme.Apply();
+            check("Preto sempre escuro", Theme.IsDark && Theme.Bg == Color.FromArgb(0x08, 0x08, 0x0A));
+            Theme.Preset = 3; Theme.Mode = ThemeMode.Dark; Theme.Apply();
+            check("Branco sempre claro", !Theme.IsDark && Theme.Surface.ToArgb() == Color.White.ToArgb());
+            Theme.CustomAccent = Color.FromArgb(0x12, 0xAB, 0x34); Theme.AccentChoice = 7; Theme.Apply();
+            check("Cor RGB personalizada aplicada", Theme.Accent == Color.FromArgb(0x12, 0xAB, 0x34));
+            Theme.AccentChoice = 0; Theme.Preset = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply();
+
+            // Smoke test QuickMenu (Alt+C) sem exceções
+            bool qmOk = false;
+            try
+            {
+                var qmStore = new Store(Path.Combine(Path.GetTempPath(), "clipora_qm_" + Guid.NewGuid().ToString("N")));
+                qmStore.Add(new ClipItem { Text = "Teste Alt+C" });
+                var qm = new QuickMenu(qmStore);
+                qm.BuildForTest();
+                qmOk = qm.MenuForTest != null && qm.MenuForTest.Items.Count >= 4;
+                qm.DisposeForTest();
+                try { Directory.Delete(qmStore.Dir, true); } catch { }
+            }
+            catch { qmOk = false; }
+            check("QuickMenu (Alt+C) monta sem erro", qmOk);
+
+            I18n.SetLang("pt-PT");
+            check("I18n PT-PT traduz UI", I18n.T("Configurações") == "Definições" && I18n.T("Salvar") == "Guardar");
+            I18n.SetLang("en");
+            check("I18n inglês traduz UI", I18n.T("Histórico") == "History" && I18n.T("Configurações") == "Settings");
+            I18n.SetLang("es");
+            check("I18n espanhol traduz UI", I18n.T("Histórico") == "Historial" && I18n.T("Salvar") == "Guardar");
+            I18n.SetLang("fr");
+            check("I18n francês traduz UI", I18n.T("Histórico") == "Historique" && I18n.T("Salvar") == "Enregistrer");
+            I18n.SetLang("de");
+            check("I18n alemão traduz UI", I18n.T("Histórico") == "Verlauf" && I18n.T("Salvar") == "Speichern");
+            I18n.SetLang("zh");
+            check("I18n chinês traduz UI", I18n.T("Histórico") == "历史记录" && I18n.T("Salvar") == "保存");
+            I18n.SetLang("ja");
+            check("I18n japonês traduz UI", I18n.T("Histórico") == "履歴" && I18n.T("Salvar") == "保存");
+            I18n.SetLang("pt-BR");
+            check("I18n PT-BR fallback seguro", I18n.T("Histórico") == "Histórico" && I18n.T("Texto inexistente") == "Texto inexistente");
+            int enKeys = I18n.KeyCount("en");
+            bool allSame = enKeys >= 200;
+            for (int li = 2; li < I18n.Codes.Length; li++) if (I18n.KeyCount(I18n.Codes[li]) != enKeys) allSame = false;
+            check("I18n cobertura completa nos 10 idiomas (" + enKeys + " chaves)", allSame);
+            I18n.SetLang("en");
+            check("I18n.F e I18n.TA traduzem", I18n.F("{0} segundos", 5) == "5 seconds" && I18n.TA(new[] { "Claro", "Escuro" })[0] == "Light");
+            I18n.SetLang("pt-BR");
+            check("Busca de emojis em inglês", EmojiData.Search("heart", 0).Count > 0 && EmojiData.Search("fire", 0).Count > 0);
+            check("Busca de símbolos em inglês", SymbolData.Search("arrow").Count > 0 && SymbolData.Search("degree").Count > 0);
+            check("Emojis sem glifos quebrados (Index >= 0)", EmojiData.All.All(e => e.Index >= 0));
+            check("Símbolos expandidos (13 categorias)", SymbolData.Sections.Count >= 13);
+            {
+                string bkDir1 = Path.Combine(Path.GetTempPath(), "clipora_bk1_" + Guid.NewGuid().ToString("N"));
+                string bkDir2 = Path.Combine(Path.GetTempPath(), "clipora_bk2_" + Guid.NewGuid().ToString("N"));
+                string bkFile = Path.Combine(Path.GetTempPath(), "clipora_bk_" + Guid.NewGuid().ToString("N") + ".clipora");
+                try
+                {
+                    var st1 = new Store(bkDir1);
+                    st1.Settings.ThemePreset = 1;
+                    st1.Settings.Language = "en";
+                    st1.Settings.FavEmojis = "🔥|❤️";
+                    st1.EnsureFolder("Trabalho/VIP");
+                    st1.Templates.Add(new Template { Name = "Assinatura", Text = "Atenciosamente", Folder = "Trabalho/VIP", Abbrev = ";ass" });
+                    st1.ExportBackup(bkFile);
+
+                    var st2 = new Store(bkDir2);
+                    int impN = st2.ImportBackup(bkFile);
+                    check("Backup completo export/import roundtrip",
+                        impN == 1 && st2.Settings.ThemePreset == 1 && st2.Settings.Language == "en"
+                        && st2.Settings.FavEmojis == "🔥|❤️" && st2.Folders.Contains("Trabalho/VIP")
+                        && st2.Templates.Count == 1 && st2.Templates[0].Abbrev == ";ass");
+
+                    // Backup com XML de modelos corrompido/XXE deve falhar sem perder os modelos atuais
+                    string badBk = Path.Combine(Path.GetTempPath(), "clipora_badbk_" + Guid.NewGuid().ToString("N") + ".clipora");
+                    try
+                    {
+                        File.WriteAllText(badBk, "<clipora-backup version=\"5\"><config>ThemePreset=3</config><templates>&lt;!DOCTYPE x [&lt;!ENTITY e \"a\"&gt;]&gt;&lt;clipora/&gt;</templates></clipora-backup>", System.Text.Encoding.UTF8);
+                        bool badThrew = false;
+                        try { st2.ImportBackup(badBk); } catch { badThrew = true; }
+                        check("Backup corrompido faz rollback sem perder modelos",
+                            badThrew && st2.Templates.Count == 1 && st2.Folders.Contains("Trabalho/VIP") && st2.Settings.ThemePreset == 1);
+                    }
+                    finally { try { if (File.Exists(badBk)) File.Delete(badBk); } catch { } }
+
+                    // Backup com caminhos UNC em SyncFolder/CaptureFolder deve rejeitar UNC
+                    string uncBk = Path.Combine(Path.GetTempPath(), "clipora_uncbk_" + Guid.NewGuid().ToString("N") + ".clipora");
+                    try
+                    {
+                        File.WriteAllText(uncBk, "<clipora-backup version=\"5\"><config>SyncFolder=\\\\attacker\\share\r\nCaptureFolder=\\\\attacker\\cap</config><templates>&lt;clipora versao=\"1\"/&gt;</templates></clipora-backup>", System.Text.Encoding.UTF8);
+                        st2.ImportBackup(uncBk);
+                        check("Backup rejeita SyncFolder/CaptureFolder UNC", st2.Settings.SyncFolder == "" && st2.Settings.CaptureFolder == "");
+                    }
+                    finally { try { if (File.Exists(uncBk)) File.Delete(uncBk); } catch { } }
+                    check("ImageKey usa SHA-256 (FIPS)", ClipItem.ImageKey(new byte[] { 1, 2, 3 }).Length == 4 + 44);
+                    check("Segredo detecta Bearer / npm_ / hf_",
+                        Secrets.IsSecret("Bearer abcdefghijklmnop123456", "")
+                        && Secrets.IsSecret("npm_1234567890abcdefghij1234", "")
+                        && Secrets.IsSecret("hf_1234567890abcdefghij1234", ""));
+                    check("SafeLocalDir aceita local e rejeita UNC/traversal",
+                        Store.SafeLocalDir(@"C:\Clipora\Capturas").Length > 0
+                        && Store.SafeLocalDir(@"\\srv\share") == ""
+                        && Store.SafeLocalDir(@"C:\Clipora\..\Windows") == ""
+                        && Store.SafeLocalDir(@"relativo\pasta") == "");
+                    var tplCache = new Template { Name = "Saudação", Text = "Bom dia", Folder = "Geral" };
+                    bool cacheHit1 = tplCache.SearchText.Contains("saudacao");
+                    tplCache.Name = "Despedida";
+                    check("Template.SearchText invalida ao editar", cacheHit1 && tplCache.SearchText.Contains("despedida") && !tplCache.SearchText.Contains("saudacao"));
+                    check("LooksLikeCode detecta código e lida com texto > 4KB",
+                        ClipTypes.LooksLikeCode("public class Demo { return 1; }")
+                        && !ClipTypes.LooksLikeCode(new string('a', 6000)));
+                    string badTplDir = Path.Combine(Path.GetTempPath(), "clipora_badtpl_" + Guid.NewGuid().ToString("N"));
+                    try
+                    {
+                        Directory.CreateDirectory(badTplDir);
+                        using (var bw = new BinaryWriter(File.Create(Path.Combine(badTplDir, "modelos.dat"))))
+                        {
+                            bw.Write(0x544C434D); bw.Write(3); bw.Write(999999);
+                        }
+                        var stBad = new Store(badTplDir);
+                        stBad.Load();
+                        check("LoadTemplates rejeita contagem corrompida", stBad.Templates.Count == 0 && stBad.Folders.Count == 0);
+                    }
+                    finally { try { if (Directory.Exists(badTplDir)) Directory.Delete(badTplDir, true); } catch { } }
+                    string portDir = Path.Combine(Path.GetTempPath(), "clipora_port_" + Guid.NewGuid().ToString("N"));
+                    try
+                    {
+                        Directory.CreateDirectory(portDir);
+                        bool pFlag1, pFlag2;
+                        string d1 = Store.ResolveDefaultDir(portDir, out pFlag1);
+                        File.WriteAllText(Path.Combine(portDir, "portable.flag"), "1");
+                        string d2 = Store.ResolveDefaultDir(portDir, out pFlag2);
+                        check("Modo portátil detecta portable.flag e usa pasta Dados",
+                            !pFlag1 && pFlag2 && d2 == Path.Combine(portDir, "Dados") && d1 != d2);
+                    }
+                    finally { try { if (Directory.Exists(portDir)) Directory.Delete(portDir, true); } catch { } }
+                    check("Updater compara versões corretamente",
+                        Updater.IsNewerVersion("v1.2.0", new Version(1, 1, 0))
+                        && !Updater.IsNewerVersion("v1.1.0", new Version(1, 1, 0))
+                        && !Updater.IsNewerVersion("v1.0.0", new Version(1, 1, 0)));
+                    var editClip = new ClipItem { Kind = ClipKind.Text, Text = "Texto antigo" };
+                    string oldKey = editClip.Key;
+                    editClip.SetText("https://github.com/cwbffm/clipora");
+                    check("ClipItem.SetText recalcula Key, Preview, SearchText e Type",
+                        editClip.Key != oldKey && editClip.Preview.Contains("github.com")
+                        && editClip.SearchText.Contains("cwbffm") && editClip.Type.Filter == "link");
+                }
+                finally
+                {
+                    try { if (File.Exists(bkFile)) File.Delete(bkFile); } catch { }
+                    try { if (Directory.Exists(bkDir1)) Directory.Delete(bkDir1, true); } catch { }
+                    try { if (Directory.Exists(bkDir2)) Directory.Delete(bkDir2, true); } catch { }
+                }
+            }
+            if (OcrService.IsAvailable)
+            {
+                using (var ob = new Bitmap(420, 100))
+                {
+                    using (var og = Graphics.FromImage(ob))
+                    {
+                        og.Clear(Color.White);
+                        og.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                        using (var of = new Font("Segoe UI", 30, FontStyle.Regular, GraphicsUnit.Pixel))
+                            og.DrawString("TESTE OCR 2026", of, Brushes.Black, 20, 30);
+                    }
+                    string ocrOut = OcrService.ExtractText(ob) ?? "";
+                    check("OCR offline extrai texto de imagem", ocrOut.IndexOf("TESTE", StringComparison.OrdinalIgnoreCase) >= 0 && ocrOut.Contains("2026"));
+                }
+            }
+
+            Console.WriteLine("Resultado: " + passed + " passou, " + failed + " falhou.");
+            return failed == 0 ? 0 : 1;
+        }
+
+        [STAThread]
+        static int Main(string[] args)
+        {
+            if (args.Length >= 2 && args[0] == "--preview") { Preview.Run(args[1]); return 0; }
+            if (args.Length >= 1 && args[0] == "--selftest") return SelfTest();
+
+            bool created;
+            using (var mutex = new Mutex(true, "Clipora_SingleInstance", out created))
+            {
+                if (!created)
+                {
+                    MessageBox.Show("O Clipora já está aberto. Procure o ícone perto do relógio ou use o atalho.", "Clipora",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return 0;
+                }
+                Native.EnableDpiAwareness();
+                Theme.Init();
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.ThreadException += (s, e) =>
+                {
+                    try
+                    {
+                        var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Clipora", "erros.log");
+                        File.AppendAllText(log, DateTime.Now + "  " + e.Exception + Environment.NewLine);
+                    }
+                    catch { }
+                };
+                Application.Run(new App());
+            }
+            return 0;
+        }
+    }
+
+    internal static class SelfTestHost { }
+
+    /// <summary>Gera imagens da interface com dados de exemplo (usado para conferência).</summary>
+    internal static class Preview
+    {
+        static void Shot(Rectangle r, string file)
+        {
+            using (var b = new Bitmap(r.Width, r.Height))
+            {
+                using (var g = Graphics.FromImage(b)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
+                b.Save(file, ImageFormat.Png);
+            }
+        }
+
+        static void QuickMenuShots(Store store, string outDir)
+        {
+            var qm = new QuickMenu(store);
+            for (int sz = 0; sz < 4; sz += 2)
+            {
+                store.Settings.MenuWidthPx = sz == 0 ? 360 : 560; store.Settings.MenuHeightPx = sz == 0 ? 0 : 700; store.Settings.MenuFontPx = sz == 0 ? 13 : 18; store.Settings.MenuItems = sz == 0 ? 5 : 20;
+                qm.Show(new Point(40, 30));
+                for (int i = 0; i < 5; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(40); }
+                var m = qm.MenuForTest;
+                Console.WriteLine("menu " + sz + ": " + m.Bounds + " itens=" + m.Items.Count);
+                var grow = m.Bounds; grow.Inflate(4, 4);
+                // abre Modelos › Trabalho e Emojis › Smileys para a foto
+                var tm = m.Items.OfType<ToolStripMenuItem>().FirstOrDefault(x => (x.Tag as string) == (sz == 0 ? "Modelos" : "Emojis"));
+                Rectangle all = grow;
+                if (tm != null)
+                {
+                    tm.Select(); tm.ShowDropDown();
+                    for (int i = 0; i < 5; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(40); }
+                    all = Rectangle.Union(all, tm.DropDown.Bounds);
+                    var sub = tm.DropDownItems.OfType<ToolStripMenuItem>().FirstOrDefault(x => x.HasDropDownItems);
+                    if (sub != null)
+                    {
+                        sub.Select(); sub.ShowDropDown();
+                        for (int i = 0; i < 8; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(40); }
+                        all = Rectangle.Union(all, sub.DropDown.Bounds);
+                    }
+                }
+                all.Inflate(6, 6); all.Intersect(new Rectangle(0, 0, 1600, 1000));
+                Shot(all, Path.Combine(outDir, "menu_" + sz + ".png"));
+                var pnl = typeof(QuickMenu).GetField("_panel", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(qm) as EmojiPanel;
+                if (pnl != null)
+                {
+                    pnl.SetQuery("coração");
+                    for (int i = 0; i < 6; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(40); }
+                    Shot(all, Path.Combine(outDir, "menu_busca.png"));
+                    pnl.SetQuery("");
+                    for (int i = 0; i < 4; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                    Shot(all, Path.Combine(outDir, "tom_antes.png"));
+                    pnl.SelectTone(5);
+                    for (int i = 0; i < 6; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(40); }
+                    Shot(all, Path.Combine(outDir, "tom_depois.png"));
+                    Console.WriteLine("tom salvo=" + store.Settings.SkinTone);
+                }
+                qm.Close();
+                for (int i = 0; i < 5; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+            }
+            // validação: soltar o Alt / troca de foco não podem fechar o menu; Esc e clicar fora fecham
+            qm.Show(new Point(40, 30));
+            for (int i = 0; i < 5; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+            var mm = (QuickMenu.DarkMenu)qm.MenuForTest;
+            mm.Close(ToolStripDropDownCloseReason.Keyboard); Application.DoEvents();
+            Console.WriteLine("após Alt (teclado): aberto=" + mm.Visible);
+            mm.Close(ToolStripDropDownCloseReason.AppFocusChange); Application.DoEvents();
+            Console.WriteLine("após troca de foco ao abrir: aberto=" + mm.Visible);
+            mm.EscPressed = true; mm.Close(ToolStripDropDownCloseReason.Keyboard); Application.DoEvents();
+            Console.WriteLine("após Esc: aberto=" + mm.Visible);
+            qm.Show(new Point(40, 30)); Application.DoEvents();
+            mm = (QuickMenu.DarkMenu)qm.MenuForTest;
+            mm.Close(ToolStripDropDownCloseReason.AppClicked); Application.DoEvents();
+            Console.WriteLine("após clicar fora: aberto=" + mm.Visible);
+            store.Settings.MenuWidthPx = 0; store.Settings.MenuHeightPx = 0; store.Settings.MenuFontPx = 0;
+        }
+
+        public static void Run(string outDir)
+        {
+            Theme.Scale = 1.25f;
+            Application.EnableVisualStyles();
+            Directory.CreateDirectory(outDir);
+            var dir = Path.Combine(Path.GetTempPath(), "clcl_preview");
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            var store = new Store(dir);
+            store.Load();
+            var now = DateTime.Now;
+            var img = new Bitmap(320, 200);
+            using (var g = Graphics.FromImage(img))
+            using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0, 0, 320, 200), Color.SteelBlue, Color.MediumPurple, 30f))
+                g.FillRectangle(br, 0, 0, 320, 200);
+            store.History.Add(new ClipItem { Text = "SELECT * FROM clientes WHERE ativo = 1\nORDER BY nome;\n\n-- revisar índices { id; nome; }", Time = now.AddMinutes(-50), Source = "Visual Studio Code", Pinned = true });
+            store.History.Add(new ClipItem { Text = "Reunião confirmada para quinta às 15h — sala 2. Levar o orçamento revisado e o contrato assinado.", Time = now.AddSeconds(-20), Source = "WhatsApp" });
+            store.History.Add(new ClipItem { Text = "https://exemplo.com.br/relatorio-2026", Time = now.AddMinutes(-4), Source = "Google Chrome" });
+            store.History.Add(new ClipItem { Kind = ClipKind.Image, ImagePng = Store.ToPng(img), ImageW = 1920, ImageH = 1080, Time = now.AddMinutes(-12), Source = "Ferramenta de Captura" });
+            store.History.Add(new ClipItem { Kind = ClipKind.Files, Text = @"C:\Users\Voce\Documents\orcamento.xlsx" + "\n" + @"C:\Users\Voce\Documents\contrato.pdf", Time = now.AddHours(-3), Source = "Explorador de Arquivos" });
+            store.History.Add(new ClipItem { Text = "Abc!2345xyz", Time = now.AddMinutes(-1), Source = "Navegador", Sensitive = true, Expires = now.AddMinutes(4) });
+            store.History.Add(new ClipItem { Text = "#7C6CF6", Time = now.AddHours(-5), Source = "Figma" });
+            store.History.Add(new ClipItem { Text = "contato@exemplo.com.br", Time = now.AddHours(-6), Source = "Outlook" });
+            store.History.Add(new ClipItem { Kind = ClipKind.Files, Text = @"C:\Users\Voce\Videos\apresentacao.mp4", Time = now.AddHours(-7), Source = "Explorador de Arquivos" });
+            store.History.Add(new ClipItem { Kind = ClipKind.Files, Text = @"C:\Users\Voce\Documents\relatorio.pdf", Time = now.AddHours(-8), Source = "Explorador de Arquivos" });
+            store.History.Add(new ClipItem { Text = "R$ 1.250,90", Time = now.AddHours(-9), Source = "Excel" });
+            store.History.Add(new ClipItem { Kind = ClipKind.Files, Text = @"C:\Users\Voce\Documents\proposta.docx" + "\n" + @"C:\Users\Voce\Documents\custos.xlsx", Time = now.AddHours(-10), Source = "Explorador de Arquivos" });
+            store.History.Add(new ClipItem { Text = @"C:\Users\Voce\Documents\notas da reuniao.txt", Time = now.AddHours(-11), Source = "Explorador de Arquivos" });
+            store.History.Add(new ClipItem { Kind = ClipKind.Files, Text = @"C:\Users\Voce\Downloads\fotos.zip", Time = now.AddHours(-12), Source = "Explorador de Arquivos" });
+            store.History.Add(new ClipItem { Kind = ClipKind.Files, Text = @"C:\Users\Voce\Music\podcast.mp3", Time = now.AddHours(-13), Source = "Explorador de Arquivos" });
+            store.History.Add(new ClipItem { Text = "Maria Souza — Financeiro", Time = now.AddDays(-1), Source = "Outlook" });
+            store.EnsureFolder("Trabalho/E-mails");
+            store.EnsureFolder("Pessoal");
+            store.Templates.Add(new Template { Name = "Bom dia, equipe", Text = "Bom dia, pessoal!\r\nSegue a pauta de {diasemana}:", Folder = "", Abbrev = ";bd", HotMods = 3, HotKey = 0x31 });
+            store.Templates.Add(new Template { Name = "Endereço de entrega", Text = "Rua Exemplo, 123 — São Paulo/SP", Folder = "" });
+            store.Templates.Add(new Template { Name = "Resposta padrão", Text = "Olá! Recebi sua mensagem e retorno até {hora}.", Folder = "Trabalho/E-mails" });
+            store.Settings.RecentEmojis = "👍|😂|❤️|🔥|🙏|😊|🎉|✅";
+            store.Settings.SkinTone = 3;
+
+            foreach (var mode in new[] { ThemeMode.Dark, ThemeMode.Light })
+            {
+                Theme.Mode = mode; Theme.Apply();
+                string tag = mode == ThemeMode.Dark ? "escuro" : "claro";
+                var pop = new PopupForm(store);
+                for (int tab = 0; tab < 4; tab++)
+                {
+                    store.Settings.LastTab = tab;
+                    pop.ShowAt(new Point(200, 100), false);
+                    Application.DoEvents();
+                    Save(pop, Path.Combine(outDir, tag + "_aba" + tab + ".png"));
+                }
+                // seleção múltipla
+                store.Settings.LastTab = 0;
+                pop.ShowAt(new Point(200, 100), false);
+                var hl = (ItemList)typeof(PopupForm).GetField("_history", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(pop);
+                hl.Multi.Clear(); hl.Multi.Add(hl.Items[3]); hl.Multi.Add(hl.Items[2]); hl.Multi.Add(hl.Items[7]);
+                typeof(PopupForm).GetMethod("SyncPreview", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(pop, null);
+                hl.Invalidate(); Application.DoEvents();
+                Save(pop, Path.Combine(outDir, tag + "_multi.png"));
+                pop.Hide();
+                // captura estilo Lightshot
+                var fake = new Bitmap(1280, 760);
+                using (var g = Graphics.FromImage(fake))
+                {
+                    using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0, 0, 1280, 760), Color.FromArgb(0x1E, 0x3A, 0x8A), Color.FromArgb(0x0F, 0x76, 0x6E), 35f)) g.FillRectangle(br, 0, 0, 1280, 760);
+                    g.FillRectangle(Brushes.White, 160, 90, 760, 520);
+                    g.FillRectangle(new SolidBrush(Color.FromArgb(0xF1, 0xF3, 0xF5)), 160, 90, 760, 44);
+                    using (var f = new Font("DejaVu Sans", 22)) g.DrawString("Relatório de vendas — Novembro", f, Brushes.Black, 190, 160);
+                    for (int i = 0; i < 6; i++) g.FillRectangle(new SolidBrush(Color.FromArgb(0x2F + i * 25, 0x80, 0xED)), 220 + i * 100, 520 - i * 45, 64, 60 + i * 45);
+                }
+                var ov0 = new SnipOverlay(fake, new Rectangle(0, 0, 1280, 760), store, new List<Rectangle> { new Rectangle(160, 90, 760, 520) });
+                ov0.Bounds = new Rectangle(0, 0, 1280, 760);
+                ov0.DemoHover(new Point(430, 300));
+                ov0.Show(); Application.DoEvents(); ov0.Invalidate(); Application.DoEvents();
+                Save(ov0, Path.Combine(outDir, tag + "_captura_selecao.png"));
+                ov0.Hide();
+                var ov = new SnipOverlay(fake, new Rectangle(0, 0, 1280, 760), store);
+                ov.Bounds = new Rectangle(0, 0, 1280, 760);
+                ov.DemoState(new Rectangle(180, 120, 700, 450));
+                ov.Show(); Application.DoEvents(); ov.Invalidate(); Application.DoEvents();
+                Save(ov, Path.Combine(outDir, tag + "_captura.png"));
+                ov.Hide();
+                var sf = new SettingsForm(store);
+                sf.Show(); Application.DoEvents();
+                Save(sf, Path.Combine(outDir, tag + "_config.png"));
+                sf.Hide();
+            }
+            // acrílico + temas prontos
+            var wall = new Bitmap(1600, 1000);
+            using (var g = Graphics.FromImage(wall))
+            {
+                using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0, 0, 1600, 1000), Color.FromArgb(0xFF, 0x7A, 0x59), Color.FromArgb(0x2B, 0x59, 0xC3), 35f)) g.FillRectangle(br, 0, 0, 1600, 1000);
+                g.FillEllipse(new SolidBrush(Color.FromArgb(0x34, 0xD3, 0x99)), 150, 120, 420, 420);
+                g.FillEllipse(new SolidBrush(Color.FromArgb(0xFB, 0xBF, 0x24)), 520, 380, 300, 300);
+                g.FillRectangle(Brushes.White, 60, 620, 500, 260);
+            }
+            store.Settings.LastTab = 0;
+            for (int preset = 0; preset < Theme.PresetNames.Length; preset++)
+            {
+                Theme.Mode = ThemeMode.Dark; Theme.Preset = preset; Theme.AccentChoice = 0; Theme.Apply();
+                var pp = new PopupForm(store);
+                pp.ShowAt(new Point(200, 100), false);
+                using (var crop = wall.Clone(new Rectangle(100, 100, pp.Width, pp.Height), wall.PixelFormat)) pp.PreviewBackdrop(crop, 1);
+                Application.DoEvents();
+                Save(pp, Path.Combine(outDir, "tema_" + preset + ".png"));
+                pp.Hide();
+            }
+            Theme.Preset = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply(); store.Settings.Acrylic = 1;
+            QuickMenuShots(store, outDir);
+            if (Environment.GetEnvironmentVariable("ONLY_MENU") == "1") return;
+            // configurações dentro da janela + filtros em janela estreita e larga
+            foreach (int pw in new[] { 900, 1300 })
+            {
+                store.Settings.PopupW = pw; store.Settings.PopupH = 680; store.Settings.LastTab = 0;
+                var pe = new PopupForm(store);
+                pe.ShowAt(new Point(100, 60), false);
+                using (var crop = wall.Clone(new Rectangle(0, 0, Math.Min(1600, pe.Width), Math.Min(1000, pe.Height)), wall.PixelFormat)) pe.PreviewBackdrop(crop, 1);
+                Application.DoEvents();
+                Save(pe, Path.Combine(outDir, "janela_" + pw + ".png"));
+                if (pw == 900)
+                {
+                    var swT = System.Diagnostics.Stopwatch.StartNew();
+                    var sfe = new SettingsForm(store);
+                    Console.WriteLine("tempo: criar configurações " + swT.ElapsedMilliseconds + " ms"); swT.Restart();
+                    bool closedEvt = false;
+                    pe.SettingsClosed += x => closedEvt = true;
+                    pe.ShowEmbedded(sfe);
+                    Application.DoEvents();
+                    Console.WriteLine("tempo: embutir e desenhar " + swT.ElapsedMilliseconds + " ms");
+                    Save(pe, Path.Combine(outDir, "opcoes_embutidas.png"));
+                    // valida: trocar de página, salvar e voltar ao histórico
+                    var navE = (SideNav)typeof(SettingsForm).GetField("_nav", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(sfe);
+                    for (int pg = 0; pg < 6; pg++) { navE.Selected = pg; Application.DoEvents(); Save(pe, Path.Combine(outDir, "opcoes_pagina" + pg + ".png")); }
+                    sfe.Finish(true);
+                    Application.DoEvents(); Application.DoEvents();
+                    Console.WriteLine("configurações fecharam: " + closedEvt + " · embutido ainda? " + pe.HasEmbedded);
+                    Save(pe, Path.Combine(outDir, "apos_salvar.png"));
+                    // reabrir e cancelar com Esc
+                    var sfe2 = new SettingsForm(store);
+                    pe.ShowEmbedded(sfe2); Application.DoEvents();
+                    sfe2.Finish(false); Application.DoEvents();
+                    Console.WriteLine("reabriu e cancelou · embutido ainda? " + pe.HasEmbedded);
+                }
+                pe.Hide();
+            }
+            store.Settings.PopupW = 0; store.Settings.PopupH = 0;
+            var cfg = new SettingsForm(store);
+            cfg.Show(); Application.DoEvents();
+            var nav = (SideNav)typeof(SettingsForm).GetField("_nav", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(cfg);
+            nav.Selected = 1; Application.DoEvents();
+            Save(cfg, Path.Combine(outDir, "config_aparencia.png"));
+            cfg.Hide();
+            Theme.Mode = ThemeMode.Dark; Theme.Apply();
+            using (var b = Theme.AppBitmap(256)) b.Save(Path.Combine(outDir, "icon.png"), ImageFormat.Png);
+            foreach (int sz in new[] { 16, 20, 24, 32, 48 }) using (var b = Theme.AppBitmap(sz)) b.Save(Path.Combine(outDir, "icon" + sz + ".png"), ImageFormat.Png);
+        }
+
+        static void Save(Control c, string path)
+        {
+            var b = Render(c);
+            b.Save(path, ImageFormat.Png);
+        }
+
+        // Mono não desenha os filhos no DrawToBitmap: compõe manualmente
+        static Bitmap Render(Control c)
+        {
+            var b = new Bitmap(Math.Max(1, c.Width), Math.Max(1, c.Height));
+            c.DrawToBitmap(b, new Rectangle(0, 0, c.Width, c.Height));
+            using (var g = Graphics.FromImage(b))
+            {
+                var off = c is Form && ((Form)c).TopLevel ? c.PointToScreen(Point.Empty) - (Size)c.Location : Point.Empty;
+                for (int i = c.Controls.Count - 1; i >= 0; i--)
+                {
+                    var ch = c.Controls[i];
+                    if (!ch.Visible || ch.Width <= 0 || ch.Height <= 0) continue;
+                    using (var cb = Render(ch)) g.DrawImage(cb, ch.Left + off.X, ch.Top + off.Y);
+                }
+            }
+            return b;
+        }
+    }
+}

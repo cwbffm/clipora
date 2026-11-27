@@ -1,0 +1,25 @@
+# Binários compilados e saídas de instalador (publicados na aba Releases)
+Clipora.exe
+Output/
+dist/
+publish/
+Dados/
+*.tmp
+*.log
+
+# Build .NET / Avalonia / IDE
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+*.dmg
+*.deb
+*.tar.gz
+*.zip
+
+/portable.flag
+/Clipora.portable
+*.clipora
+Clipora-*-em-uso*.exe

@@ -1,0 +1,35 @@
+﻿CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
+=====================================
+
+Versão 1.0.3
+------------
+• A gravação do histórico tenta novamente quando o arquivo está bloqueado temporariamente.
+• Cada gravação usa um arquivo temporário exclusivo. Falhas registram um código no log, sem incluir os itens copiados.
+
+Versão 1.0.2
+------------
+• Verificação de atualizações sob demanda em Configurações.
+• Aba Notas da versão para consultar o changelog offline.
+
+Versão 1.0.1
+------------
+• Edição rápida de texto no Histórico e no Alt+C, com contador de caracteres e linhas.
+• Opção Salvar e colar (Ctrl+Enter) no editor.
+
+Versão 1.0.0
+------------
+Lançamento inicial oficial:
+• Área de transferência ágil (estilo CLCL): menu rápido configurável (Alt+C),
+  janela completa com cards ricos, busca instantânea, modelos em pastas com
+  variáveis ({data}, {hora}, {area}, {cursor}), abreviações e 30 transformações.
+• Captura de tela (estilo Lightshot) com 10 ferramentas de anotação,
+  conta-gotas, fixação na tela e extração de texto (OCR) 100% offline.
+• Painel de Emojis e Símbolos com Trilho Direito Inteligente: 3.786 emojis,
+  tons de pele em 1 clique, favoritos ★, 13 categorias de símbolos e busca em
+  português e inglês.
+• 4 temas padronizados (Verde Menta, Cinza Fosco, Preto e Branco) + seletor
+  de cor RGB personalizado e barras de rolagem temáticas interativas.
+• 10 idiomas + modo Automático (Windows) com troca ao vivo.
+• Privacidade e segurança: histórico criptografado (DPAPI), detecção de senhas,
+  tokens e códigos OTP, backup completo (.clipora) com rollback e modo portátil.
+• Instalador universal (Usuário, Administrador ou Portátil) em 10 idiomas.

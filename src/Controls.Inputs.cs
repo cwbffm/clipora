@@ -1,0 +1,534 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace ClclModerno
+{
+    /// </summary>
+    internal class FilterChips : PaintedControl
+    {
+        public string[] Labels = new string[0];
+        public Color[] Colors = new Color[0];
+        public string[] Glyphs = new string[0];
+        public int[] Counts = new int[0];
+        int _sel, _hover = -1, _scroll, _mode;
+        bool _layoutDirty = true;
+        readonly List<Rectangle> _r = new List<Rectangle>();
+        Rectangle _left, _right;
+        readonly ToolTip _tip = new ToolTip();
+        public event Action<int> Changed;
+        public FilterChips() { Height = Theme.S(34); }
+        protected override void Dispose(bool disposing) { if (disposing) _tip.Dispose(); base.Dispose(disposing); }
+        public int MinIconWidth
+        {
+            get
+            {
+                int n = Math.Max(1, Labels.Length);
+                return Theme.S(8) + Theme.S(12) + n * Theme.S(30) + Math.Max(0, n - 1) * Theme.S(4);
+            }
+        }
+        public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; _layoutDirty = true; EnsureVisible(value); Invalidate(); if (Changed != null) Changed(value); } } }
+        public void SetSelectedSilently(int i) { if (_sel != i) { _sel = i; _layoutDirty = true; } }
+        public void UpdateHeight() { _layoutDirty = true; if (Height != Theme.S(34)) Height = Theme.S(34); Invalidate(); }
+
+        string ChipText(int i, int mode) { return Labels[i] + (mode <= 1 && i < Counts.Length && Counts[i] > 0 ? "  " + Counts[i] : ""); }
+
+        // modo 0: ícone+nome+contador · 1: ícone+nome · 2: só ícone · 3: só ícone com rolagem
+        const TextFormatFlags TF = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+        int LeftPart(int i, int mode)
+        {
+            if (mode >= 2) return 0;
+            if (i < Glyphs.Length && Glyphs[i] != null) return Theme.S(25);
+            if (i > 0 && i < Colors.Length && !Colors[i].IsEmpty) return Theme.S(18);
+            return Theme.S(9);
+        }
+        int CountW(Graphics g, int i, int mode)
+        {
+            if (mode > 0 || i >= Counts.Length || Counts[i] <= 0) return 0;
+            return TextRenderer.MeasureText(g, Counts[i].ToString(), Theme.Small, Size.Empty, TF).Width + Theme.S(6);
+        }
+        int ChipW(Graphics g, int i, int mode)
+        {
+            if (mode >= 2) return Theme.S(30);
+            int tw = TextRenderer.MeasureText(g, Labels[i], i == _sel ? Theme.SmallBold : Theme.Small, Size.Empty, TF).Width;
+            return LeftPart(i, mode) + tw + CountW(g, i, mode) + Theme.S(8);
+        }
+
+        void Arrange(Graphics g)
+        {
+            _r.Clear();
+            int padL = Theme.S(8), padR = Theme.S(12), gap = Theme.S(4), h = Theme.S(26), y = (Height - h) / 2;
+            int avail = Math.Max(Theme.S(60), Width - padL - padR);
+            _mode = 0;
+            for (; _mode < 3; _mode++)
+            {
+                int total = 0;
+                for (int i = 0; i < Labels.Length; i++) total += ChipW(g, i, _mode);
+                total += gap * Math.Max(0, Labels.Length - 1);
+                if (total <= avail) break;
+            }
+            bool scroll = _mode == 3;
+            int m = scroll ? 2 : _mode;
+            int arrow = scroll ? Theme.S(26) : 0;
+            int n = Labels.Length;
+            int sumNat = 0;
+            var nat = new int[n];
+            for (int i = 0; i < n; i++) { nat[i] = ChipW(g, i, m); sumNat += nat[i]; }
+            int extra = (!scroll && n > 1) ? Math.Max(0, avail - sumNat - gap * (n - 1)) : 0;
+            int per = n > 0 ? extra / n : 0;
+            int rem = n > 0 ? extra - per * n : 0;
+            int x = padL + arrow - (scroll ? _scroll : 0);
+            for (int i = 0; i < n; i++)
+            {
+                int w = nat[i] + per + (i < rem ? 1 : 0);
+                _r.Add(new Rectangle(x, y, w, h));
+                x += w + gap;
+            }
+            int content = x - gap + padR + arrow + (scroll ? _scroll : 0);
+            if (scroll)
+            {
+                int max = Math.Max(0, content - Width);
+                if (_scroll > max) { _scroll = max; Arrange(g); return; }
+                _left = _scroll > 0 ? new Rectangle(0, 0, arrow + Theme.S(4), Height) : Rectangle.Empty;
+                _right = _scroll < max ? new Rectangle(Width - arrow - Theme.S(4), 0, arrow + Theme.S(4), Height) : Rectangle.Empty;
+            }
+            else { _scroll = 0; _left = _right = Rectangle.Empty; }
+        }
+
+        void EnsureVisible(int i)
+        {
+            if (i < 0 || i >= _r.Count || _mode != 3) return;
+            var r = _r[i];
+            if (r.Left < Theme.S(30)) _scroll -= Theme.S(30) - r.Left;
+            else if (r.Right > Width - Theme.S(30)) _scroll += r.Right - (Width - Theme.S(30));
+            _scroll = Math.Max(0, _scroll);
+        }
+
+        void ScrollBy(int d) { _scroll = Math.Max(0, _scroll + d); _layoutDirty = true; Invalidate(); }
+
+        protected override void OnResize(EventArgs e) { base.OnResize(e); _layoutDirty = true; Invalidate(); }
+        protected override void OnMouseWheel(MouseEventArgs e) { if (_mode == 3) ScrollBy(-e.Delta / 2); }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            int h = _left.Contains(e.Location) ? -2 : _right.Contains(e.Location) ? -3 : _r.FindIndex(r => r.Contains(e.Location));
+            if (h != _hover)
+            {
+                _hover = h;
+                Cursor = h != -1 ? Cursors.Hand : Cursors.Default;
+                Invalidate();
+                string tipText = "";
+                if (h >= 0 && h < Labels.Length && _mode >= 1)
+                    tipText = Labels[h] + (h < Counts.Length && Counts[h] > 0 ? " (" + Counts[h] + ")" : "");
+                _tip.SetToolTip(this, tipText);
+            }
+        }
+        protected override void OnMouseLeave(EventArgs e) { _hover = -1; _tip.SetToolTip(this, ""); Invalidate(); }
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            if (_left.Contains(e.Location)) { ScrollBy(-Width / 2); return; }
+            if (_right.Contains(e.Location)) { ScrollBy(Width / 2); return; }
+            int h = _r.FindIndex(r => r.Contains(e.Location));
+            if (h >= 0) Selected = h;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Fill.Bg(this, g, Theme.Bg);
+            Theme.Smooth(g);
+            if (_layoutDirty) { Arrange(g); _layoutDirty = false; }
+            int m = _mode == 3 ? 2 : _mode;
+            for (int i = 0; i < _r.Count; i++)
+            {
+                var r = _r[i];
+                if (r.Right < 0 || r.Left > Width) continue;
+                bool sel = i == _sel, hov = i == _hover;
+                float rad = Theme.Sf(8);
+                Color col = i < Colors.Length ? Colors[i] : Color.Empty;
+                if (sel)
+                {
+                    Color fill = col.IsEmpty ? Theme.Selected : Theme.Blend(Theme.Bg, col, Theme.IsDark ? 0.26f : 0.16f);
+                    Theme.FillRound(g, fill, r, rad);
+                }
+                else if (hov)
+                {
+                    Theme.FillRound(g, Theme.Hover, r, rad);
+                }
+                if (m >= 2)
+                {
+                    string glyph = i < Glyphs.Length && !string.IsNullOrEmpty(Glyphs[i]) ? Glyphs[i] : "\uE8FD";
+                    Color icCol = col.IsEmpty ? (sel ? Theme.AccentText : (hov ? Theme.Text : Theme.SubText)) : col;
+                    Theme.Glyph(g, glyph, r, icCol, Theme.IconSmall);
+                    continue;
+                }
+                int natW = ChipW(g, i, m);
+                int cx = r.X + Math.Max(0, (r.Width - natW) / 2);
+                int lp = LeftPart(i, m);
+                if (i < Glyphs.Length && Glyphs[i] != null)
+                    Theme.Glyph(g, Glyphs[i], new Rectangle(cx + Theme.S(7), r.Y, Theme.S(16), r.Height), col.IsEmpty ? (sel ? Theme.AccentText : Theme.SubText) : col, Theme.IconSmall);
+                else if (i > 0 && !col.IsEmpty)
+                    g.FillEllipse(Theme.BrushOf(col), cx + Theme.S(8), r.Y + r.Height / 2f - Theme.S(3), Theme.S(6), Theme.S(6));
+                int cwid = CountW(g, i, m);
+                var lr = new Rectangle(cx + lp, r.Y, Math.Max(1, natW - lp - cwid - Theme.S(6)), r.Height);
+                Color textCol = sel ? (col.IsEmpty ? Theme.AccentText : Theme.Text) : (hov ? Theme.Text : Theme.SubText);
+                TextRenderer.DrawText(g, Labels[i], sel ? Theme.SmallBold : Theme.Small, lr, textCol, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TF);
+                if (cwid > 0)
+                    TextRenderer.DrawText(g, Counts[i].ToString(), Theme.Small, new Rectangle(cx + natW - cwid - Theme.S(4), r.Y, cwid, r.Height), sel ? textCol : Theme.Faint, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TF);
+            }
+            // setas de rolagem (quando não cabe)
+            foreach (var pair in new[] { new { R = _left, G = "\uE76B", Id = -2 }, new { R = _right, G = "\uE76C", Id = -3 } })
+            {
+                if (pair.R.IsEmpty) continue;
+                using (var lg = new System.Drawing.Drawing2D.LinearGradientBrush(pair.R, pair.Id == -2 ? Theme.Bg : Color.FromArgb(0, Theme.Bg), pair.Id == -2 ? Color.FromArgb(0, Theme.Bg) : Theme.Bg, 0f))
+                    g.FillRectangle(lg, pair.R);
+                var c = new Rectangle(pair.Id == -2 ? pair.R.X + Theme.S(2) : pair.R.Right - Theme.S(24), (Height - Theme.S(22)) / 2, Theme.S(22), Theme.S(22));
+                Theme.FillRound(g, _hover == pair.Id ? Theme.Hover : Theme.Surface, c, Theme.S(11));
+                Theme.DrawRound(g, Theme.Border, c, Theme.S(11));
+                Theme.Glyph(g, pair.G, c, Theme.Text, Theme.IconSmall);
+            }
+        }
+    }
+
+    /// <summary>Cartões com miniaturas dos temas prontos.</summary>
+    internal class PresetPicker : PaintedControl
+    {
+        int _sel, _hover = -1;
+        readonly List<Rectangle> _r = new List<Rectangle>();
+        public event Action<int> Changed;
+        public PresetPicker() { Cursor = Cursors.Hand; }
+        public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; Invalidate(); if (Changed != null) Changed(value); } } }
+        public int NeededHeight(int width)
+        {
+            int cols = Theme.PresetNames.Length <= 4 ? Math.Max(1, Theme.PresetNames.Length) : 3;
+            int rows = (Theme.PresetNames.Length + cols - 1) / cols;
+            return rows * Theme.S(84);
+        }
+        void Arrange()
+        {
+            _r.Clear();
+            int cols = Theme.PresetNames.Length <= 4 ? Math.Max(1, Theme.PresetNames.Length) : 3;
+            int cw = (Width - Theme.S(8) * (cols - 1)) / cols, ch = Theme.S(76);
+            for (int i = 0; i < Theme.PresetNames.Length; i++)
+                _r.Add(new Rectangle((i % cols) * (cw + Theme.S(8)), (i / cols) * (ch + Theme.S(8)), cw, ch));
+        }
+        protected override void OnResize(EventArgs e) { base.OnResize(e); Arrange(); Invalidate(); }
+        protected override void OnMouseMove(MouseEventArgs e) { int h = _r.FindIndex(r => r.Contains(e.Location)); if (h != _hover) { _hover = h; Invalidate(); } }
+        protected override void OnMouseLeave(EventArgs e) { _hover = -1; Invalidate(); }
+        protected override void OnMouseClick(MouseEventArgs e) { int h = _r.FindIndex(r => r.Contains(e.Location)); if (h >= 0) Selected = h; }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Fill.Bg(this, g, Parent != null ? Parent.BackColor : Theme.Bg);
+            Theme.Smooth(g);
+            Arrange();
+            for (int i = 0; i < _r.Count; i++)
+            {
+                var r = _r[i];
+                bool sel = i == _sel;
+                var mini = new Rectangle(r.X + Theme.S(6), r.Y + Theme.S(6), r.Width - Theme.S(12), Theme.S(46));
+                Color bg = Theme.PresetPreviewBg(i), sf = Theme.PresetPreviewSurface(i), bd = Theme.PresetPreviewBorder(i), ac = Theme.PresetPreviewAccent(i), tx = Theme.PresetPreviewText(i);
+                Theme.FillAndDrawRound(g, sel ? Theme.Selected : (i == _hover ? Theme.Hover : Theme.Surface), sel ? Theme.Accent : Theme.Border, r, Theme.Sf(10), sel ? Theme.Sf(1.8f) : 1f);
+                Theme.FillAndDrawRound(g, bg, bd, mini, Theme.Sf(6), 1f);
+
+                // mini sidebar esquerda + área principal fiel ao layout do Clipora
+                int sideW = Math.Max(Theme.S(20), mini.Width / 4);
+                var sideR = new RectangleF(mini.X + 1, mini.Y + 1, sideW, mini.Height - 2);
+                Theme.FillRound(g, sf, sideR, Theme.Sf(5));
+                g.DrawLine(Theme.PenOf(bd), mini.X + sideW, mini.Y + 1, mini.X + sideW, mini.Bottom - 1);
+                Theme.FillRound(g, ac, new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(8), sideW - Theme.S(8), Theme.S(4)), Theme.Sf(2));
+                Theme.FillRound(g, Color.FromArgb(95, tx), new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(16), sideW - Theme.S(10), Theme.S(3)), Theme.Sf(1.5f));
+                Theme.FillRound(g, Color.FromArgb(70, tx), new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(23), sideW - Theme.S(9), Theme.S(3)), Theme.Sf(1.5f));
+
+                int rx = mini.X + sideW + Theme.S(5), rw = Math.Max(Theme.S(12), mini.Right - rx - Theme.S(5));
+                Theme.FillAndDrawRound(g, sf, bd, new RectangleF(rx, mini.Y + Theme.S(5), rw, Theme.S(8)), Theme.Sf(3), 1f);
+                var selRow = new RectangleF(rx, mini.Y + Theme.S(17), rw, Theme.S(11));
+                Theme.FillRound(g, Theme.Blend(bg, ac, 0.26f), selRow, Theme.Sf(3));
+                Theme.FillRound(g, ac, new RectangleF(selRow.X + 1, selRow.Y + Theme.S(2), Theme.Sf(2.2f), selRow.Height - Theme.S(4)), Theme.Sf(1));
+                Theme.FillRound(g, Color.FromArgb(185, tx), new RectangleF(selRow.X + Theme.S(6), selRow.Y + Theme.S(4), Math.Max(Theme.S(8), rw * 0.52f), Theme.S(3)), Theme.Sf(1.5f));
+                Theme.FillRound(g, sf, new RectangleF(rx, mini.Y + Theme.S(31), rw, Theme.S(9)), Theme.Sf(3));
+                Theme.FillRound(g, Color.FromArgb(110, tx), new RectangleF(rx + Theme.S(5), mini.Y + Theme.S(34), Math.Max(Theme.S(8), rw * 0.42f), Theme.S(3)), Theme.Sf(1.5f));
+
+                if (sel)
+                {
+                    int dot = Theme.S(12);
+                    var chk = new Rectangle(mini.Right - dot - Theme.S(3), mini.Y + Theme.S(3), dot, dot);
+                    g.FillEllipse(Theme.BrushOf(Theme.Accent), chk);
+                    Theme.Glyph(g, "\uE73E", chk, Theme.OnAccent, Theme.IconSmall);
+                }
+
+                TextRenderer.DrawText(g, Theme.PresetNames[i], sel ? Theme.UiBold : Theme.Small,
+                    new Rectangle(r.X + Theme.S(4), mini.Bottom + Theme.S(2), r.Width - Theme.S(8), r.Bottom - mini.Bottom - Theme.S(3)),
+                    sel ? Theme.AccentText : Theme.SubText,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
+        }
+    }
+
+    /// <summary>Interruptor liga/desliga.</summary>
+    internal class ToggleSwitch : PaintedControl
+    {
+        bool _on;
+        public event EventHandler CheckedChanged;
+        public ToggleSwitch() { Size = new Size(Theme.S(42), Theme.S(22)); Cursor = Cursors.Hand; }
+        public bool Checked { get { return _on; } set { if (_on != value) { _on = value; Invalidate(); if (CheckedChanged != null) CheckedChanged(this, EventArgs.Empty); } } }
+        protected override void OnClick(EventArgs e) { Checked = !Checked; }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Fill.Bg(this, g, Parent != null ? Parent.BackColor : Theme.Bg);
+            Theme.Smooth(g);
+            var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            Theme.FillRound(g, _on ? Theme.Accent : Theme.Surface2, r, r.Height / 2);
+            if (!_on) Theme.DrawRound(g, Theme.Border, r, r.Height / 2);
+            float d = Height - Theme.S(8);
+            float x = _on ? Width - d - Theme.S(4) : Theme.S(4);
+            g.FillEllipse(Theme.BrushOf(_on ? Theme.OnAccent : Theme.SubText), x, Theme.S(4), d, d);
+        }
+    }
+
+    /// <summary>Botão arredondado.</summary>
+    internal class DarkButton : PaintedControl
+    {
+        public bool Primary, Danger, Ghost;
+        public string Glyph;
+        bool _hover, _down;
+        public DarkButton() { Height = Theme.S(34); Cursor = Cursors.Hand; Font = Theme.Ui; }
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; _down = false; Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { _down = true; Invalidate(); }
+        protected override void OnMouseUp(MouseEventArgs e) { _down = false; Invalidate(); }
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Fill.Bg(this, g, Parent != null ? Parent.BackColor : Theme.Bg);
+            Theme.Smooth(g);
+            var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            if (Ghost)
+            {
+                if (Enabled && (_hover || _down))
+                {
+                    Color gb = _down ? Theme.Blend(Theme.Hover, Theme.IsDark ? Color.Black : Color.Gray, 0.12f) : Theme.Hover;
+                    Theme.FillRound(g, gb, r, Theme.Sf(8));
+                }
+            }
+            else
+            {
+                Color bg = !Enabled ? Theme.Surface2 : Primary ? (_hover ? Theme.Accent : Theme.AccentDim) : (_hover ? Theme.Hover : Theme.Surface);
+                if (Enabled && _down) bg = Theme.Blend(bg, Theme.IsDark ? Color.Black : Color.Gray, 0.12f);
+                Theme.FillRound(g, bg, r, Theme.Sf(8));
+                if (!Primary) Theme.DrawRound(g, _hover && Enabled ? Color.FromArgb(145, Danger ? Theme.Danger : Theme.Accent) : Theme.Border, r, Theme.Sf(8));
+            }
+            Color ink = !Enabled ? Theme.Faint : Danger ? Theme.Danger : (Primary ? Theme.OnAccent : (Ghost && !_hover ? Theme.SubText : Theme.Text));
+            if (string.IsNullOrEmpty(Glyph)) TextRenderer.DrawText(g, Text, Font, Rectangle.Inflate(ClientRectangle, -Theme.S(4), 0), ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            else if (string.IsNullOrEmpty(Text) || Width < Theme.S(64)) Theme.Glyph(g, Glyph, ClientRectangle, ink);
+            else
+            {
+                int icon = Theme.S(19), gap = Theme.S(5);
+                int text = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPadding).Width;
+                int x = Math.Max(Theme.S(4), (Width - icon - gap - text) / 2);
+                Theme.Glyph(g, Glyph, new Rectangle(x, 0, icon, Height), ink);
+                x += icon + gap;
+                TextRenderer.DrawText(g, Text, Font, new Rectangle(x, 0, Math.Max(0, Width - x - Theme.S(4)), Height), ink,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
+        }
+    }
+
+    /// <summary>Seletor segmentado (ex.: Automático | Claro | Escuro).</summary>
+    internal class Segmented : PaintedControl
+    {
+        public bool Underline { get; set; }
+        public bool Vertical { get; set; }
+        public string[] Options = new string[0];
+        public string[] Glyphs = null;
+        int _sel, _hover = -1;
+        readonly ToolTip _tip = new ToolTip();
+        public event Action<int> Changed;
+        public Segmented() { Height = Theme.S(34); Cursor = Cursors.Hand; }
+        protected override void Dispose(bool disposing) { if (disposing) _tip.Dispose(); base.Dispose(disposing); }
+        public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; Invalidate(); if (Changed != null) Changed(value); } } }
+        Rectangle Slot(int i)
+        {
+            if (Vertical)
+            {
+                int gap = Theme.S(5);
+                int n = Math.Max(1, Options.Length);
+                int h = Math.Max(Theme.S(24), (Height - gap * (n - 1)) / n);
+                return new Rectangle(0, i * (h + gap), Width, h);
+            }
+            int w = (Width - Theme.S(6)) / Math.Max(1, Options.Length);
+            return new Rectangle(Theme.S(3) + i * w, Theme.S(3), w, Height - Theme.S(6));
+        }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            int h = -1; for (int i = 0; i < Options.Length; i++) if (Slot(i).Contains(e.Location)) h = i;
+            if (h != _hover)
+            {
+                _hover = h; Invalidate();
+                if (Glyphs != null) _tip.SetToolTip(this, h >= 0 && h < Options.Length ? Options[h] : "");
+            }
+        }
+        protected override void OnMouseLeave(EventArgs e) { _hover = -1; Invalidate(); }
+        protected override void OnMouseClick(MouseEventArgs e) { for (int i = 0; i < Options.Length; i++) if (Slot(i).Contains(e.Location)) Selected = i; }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            if (Vertical) Fill.Bg(this, g, Parent != null ? Parent.BackColor : Theme.Surface);
+            else if (Underline) g.Clear(EmojiPanel.Graphite);
+            else Fill.Bg(this, g, Parent != null ? Parent.BackColor : Theme.Bg);
+            Theme.Smooth(g);
+            if (Vertical)
+            {
+                for (int i = 0; i < Options.Length; i++)
+                {
+                    var r = Slot(i);
+                    bool sel = i == _sel;
+                    bool iconOnly = Glyphs != null && i < Glyphs.Length && !string.IsNullOrEmpty(Glyphs[i]);
+                    Color fill = sel ? Theme.Selected : (i == _hover ? Theme.Hover : (iconOnly ? Color.Transparent : Theme.Bg));
+                    if (fill != Color.Transparent) Theme.FillRound(g, fill, r, Theme.Sf(7));
+                    if (sel || !iconOnly) Theme.DrawRound(g, sel ? Color.FromArgb(165, Theme.Accent) : Theme.Border, r, Theme.Sf(7));
+                    if (iconOnly)
+                    {
+                        Theme.Glyph(g, Glyphs[i], r, sel ? Theme.AccentText : (i == _hover ? Theme.Text : Theme.SubText));
+                    }
+                    else
+                    {
+                        if (sel) Theme.FillRound(g, Theme.Accent, new RectangleF(r.X + Theme.S(2), r.Y + Theme.S(6), Theme.Sf(2.5f), Math.Max(Theme.S(6), r.Height - Theme.S(12))), Theme.Sf(1.25f));
+                        TextRenderer.DrawText(g, Options[i], sel ? Theme.SmallBold : Theme.Small, r, sel ? Theme.AccentText : Theme.SubText,
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                    }
+                }
+                return;
+            }
+            if (!Underline) Theme.FillRound(g, Theme.Surface2, new RectangleF(0, 0, Width - 1, Height - 1), Theme.Sf(9));
+            for (int i = 0; i < Options.Length; i++)
+            {
+                var r = Slot(i);
+                bool sel = i == _sel;
+                bool iconOnly = Glyphs != null && i < Glyphs.Length && !string.IsNullOrEmpty(Glyphs[i]);
+                if (Underline && sel) g.FillRectangle(Theme.BrushOf(EmojiPanel.FocusColor), r.Left, Height - Theme.S(3), r.Width, Theme.S(2));
+                else if (sel) { Theme.FillAndDrawRound(g, iconOnly ? Theme.Selected : Theme.Surface, iconOnly ? Color.FromArgb(165, Theme.Accent) : Theme.Border, r, Theme.Sf(7)); }
+                else if (Enabled && i == _hover) Theme.FillRound(g, Theme.Hover, r, Theme.Sf(7));
+                if (iconOnly)
+                    Theme.Glyph(g, Glyphs[i], r, !Enabled ? Theme.Faint : sel ? Theme.AccentText : (i == _hover ? Theme.Text : Theme.SubText));
+                else
+                    TextRenderer.DrawText(g, Options[i], sel ? Theme.UiBold : Theme.Ui, r, !Enabled ? Theme.Faint : Underline ? (sel ? EmojiPanel.Ink : EmojiPanel.Muted) : sel ? Theme.Text : Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            }
+        }
+    }
+
+    /// <summary>Linha de bolinhas de cor (cor de destaque, tom de pele).</summary>
+    internal class SwatchPicker : PaintedControl
+    {
+        public bool Vertical = false;
+        public Color[] Colors = new Color[0];
+        public string[] Names = new string[0];
+        public string Label = "";
+        int _sel, _hover = -1;
+        readonly ToolTip _tip = new ToolTip();
+        public event Action<int> Changed;
+        public event Action<int> Clicked;
+        public SwatchPicker() { Height = Theme.S(30); Cursor = Cursors.Hand; }
+        protected override void Dispose(bool disposing) { if (disposing) _tip.Dispose(); base.Dispose(disposing); }
+        public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; Invalidate(); if (Changed != null) Changed(value); } } }
+        Rectangle Slot(int i)
+        {
+            int size = Vertical ? Width : Height;
+            int offset = i * (size + Theme.S(6));
+            return new Rectangle(Vertical ? 0 : offset, Vertical ? offset : 0, size, size);
+        }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            int h = -1; for (int i = 0; i < Colors.Length; i++) if (Slot(i).Contains(e.Location)) h = i;
+            if (h != _hover) { _hover = h; Invalidate(); _tip.SetToolTip(this, h >= 0 && h < Names.Length ? Names[h] : ""); }
+        }
+        protected override void OnMouseLeave(EventArgs e) { _hover = -1; Invalidate(); }
+        protected override void OnMouseClick(MouseEventArgs e) { for (int i = 0; i < Colors.Length; i++) if (Slot(i).Contains(e.Location)) { Selected = i; if (Clicked != null) Clicked(i); break; } }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Fill.Bg(this, g, Parent != null ? Parent.BackColor : Theme.Bg);
+            Theme.Smooth(g);
+            for (int i = 0; i < Colors.Length; i++)
+            {
+                var r = Slot(i);
+                if (i == _sel) using (var p = new Pen(Theme.Accent, Theme.Sf(2))) g.DrawEllipse(p, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3);
+                else if (i == _hover) using (var p = new Pen(Theme.Border, Theme.Sf(2))) g.DrawEllipse(p, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3);
+                int inset = Theme.S(5);
+                var c = Colors[i];
+                if (c.IsEmpty)
+                {
+                    // "cor do Windows": arco-íris simplificado
+                    using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(r, Color.FromArgb(0x2F, 0x80, 0xED), Color.FromArgb(0xE0, 0x4F, 0x9A), 45f))
+                        g.FillEllipse(br, r.X + inset, r.Y + inset, r.Width - inset * 2, r.Height - inset * 2);
+                }
+                else g.FillEllipse(Theme.BrushOf(c), r.X + inset, r.Y + inset, r.Width - inset * 2, r.Height - inset * 2);
+            }
+        }
+    }
+
+    /// <summary>Campo que captura uma combinação de teclas.</summary>
+    internal class HotkeyBox : TextBox
+    {
+        public int Mods, Key;
+        public event EventHandler ValueChanged;
+        /// <summary>true quando algum campo de atalho está sendo editado.</summary>
+        public static event Action<bool> EditingChanged;
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); if (EditingChanged != null) EditingChanged(true); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); if (EditingChanged != null) EditingChanged(false); }
+        public HotkeyBox()
+        {
+            ReadOnly = true;
+            BackColor = Theme.Surface;
+            ForeColor = Theme.Text;
+            BorderStyle = BorderStyle.FixedSingle;
+            Font = Theme.Ui;
+            Cursor = Cursors.Hand;
+            ShortcutsEnabled = false;
+            TextAlign = HorizontalAlignment.Center;
+        }
+        public void SetValue(int mods, int key)
+        {
+            bool changed = Mods != mods || Key != key;
+            Mods = mods; Key = key; Text = Settings.HotkeyToText(mods, key);
+            if (changed && ValueChanged != null) ValueChanged(this, EventArgs.Empty);
+        }
+        protected override bool IsInputKey(Keys keyData) { return true; }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            e.SuppressKeyPress = true; e.Handled = true;
+            var k = e.KeyCode;
+            if (k == Keys.ControlKey || k == Keys.Menu || k == Keys.ShiftKey || k == Keys.LWin || k == Keys.RWin) return;
+            int m = 0;
+            if (e.Control) m |= Native.MOD_CONTROL;
+            if (e.Alt) m |= Native.MOD_ALT;
+            if (e.Shift) m |= Native.MOD_SHIFT;
+            if (Native.GetAsyncKeyStateSafe(0x5B) || Native.GetAsyncKeyStateSafe(0x5C)) m |= Native.MOD_WIN;
+            bool standalone = k == Keys.PrintScreen || (k >= Keys.F13 && k <= Keys.F24) || k == Keys.Pause || k == Keys.Scroll;
+            if (m == 0 && !standalone) { Text = "Use Ctrl, Alt, Shift ou Win + tecla"; return; }
+            SetValue(m, (int)k);
+        }
+        protected override void OnKeyUp(KeyEventArgs e)
+        {
+            // Print Screen costuma chegar só no KeyUp
+            if (e.KeyCode == Keys.PrintScreen)
+            {
+                int m = 0;
+                if (e.Control) m |= Native.MOD_CONTROL;
+                if (e.Alt) m |= Native.MOD_ALT;
+                if (e.Shift) m |= Native.MOD_SHIFT;
+                SetValue(m, (int)Keys.PrintScreen);
+                e.Handled = true;
+            }
+            base.OnKeyUp(e);
+        }
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if ((keyData & Keys.Alt) == Keys.Alt) { OnKeyDown(new KeyEventArgs(keyData)); return true; }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+    }
+}

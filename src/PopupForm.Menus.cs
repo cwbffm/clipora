@@ -1,0 +1,342 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace ClclModerno
+{
+    internal partial class PopupForm
+    {
+        // ---------------- Menus ----------------
+        void ShowHistoryMenu(Point screen)
+        {
+            var it = _history.SelectedItem as ClipItem;
+            if (it == null) return;
+            _menu.Items.Clear();
+            bool isDir = it.Kind == ClipKind.Files && it.HasLocalDir;
+            if (isDir)
+            {
+                Add(_menu.Items, I18n.T("Abrir conteúdo da pasta"), () => OpenHistoryFolder(it), "Enter");
+                Add(_menu.Items, I18n.T("Copiar pasta inteira"), CopyHistorySelection, "Ctrl+C");
+                Add(_menu.Items, I18n.T("Colar pasta"), () => { HideAfterPick(); if (PasteClip != null) PasteClip(it, PasteMode.Auto); });
+            }
+            else
+            {
+                Add(_menu.Items, I18n.T("Colar"), () => Choose(PasteMode.Auto), "Enter");
+                Add(_menu.Items, I18n.T("Só copiar"), CopyHistorySelection, "Ctrl+C");
+            }
+            if (it.Sensitive)
+                Add(_menu.Items, I18n.T(it.Reveal ? "Ocultar segredo" : "Mostrar segredo"), () => { it.Reveal = !it.Reveal; Refilter(true); });
+            if (it.Kind == ClipKind.Text && (!it.Sensitive || it.Reveal))
+                _menu.Items.Add(TransformMenu(() => it.Text));
+            if (it.Kind == ClipKind.Text && !it.Sensitive)
+                Add(_menu.Items, I18n.T("Editar texto…"), EditHistoryText, "Ctrl+E");
+            if (!IsBrowsingHistoryFolder)
+            {
+                Add(_menu.Items, I18n.T(it.Pinned ? "Desafixar" : "Fixar no topo"), TogglePin, "Ctrl+P");
+                if (it.Kind == ClipKind.Text && (!it.Sensitive || it.Reveal)) Add(_menu.Items, I18n.T("Editar texto…"), EditHistoryText, "F2");
+                if (it.Kind != ClipKind.Image && !it.Sensitive) Add(_menu.Items, I18n.T("Salvar em Modelos…"), SaveHistoryAsTemplate, "Ctrl+S");
+            }
+            var txt = (it.Text ?? "").Trim();
+            if (it.Kind == ClipKind.Text && !it.Sensitive && (txt.StartsWith("http://") || txt.StartsWith("https://") || txt.StartsWith("www.")) && !txt.Contains("\n"))
+                Add(_menu.Items, I18n.T("Abrir link no navegador"), () =>
+                {
+                    Uri u;
+                    string url = txt.StartsWith("www.") ? "https://" + txt : txt;
+                    if (Uri.TryCreate(url, UriKind.Absolute, out u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps))
+                        Open(u.AbsoluteUri);
+                });
+            if (it.Kind == ClipKind.Files)
+                Add(_menu.Items, I18n.T("Mostrar na pasta"), () => { var f = it.Text.Split('\n')[0].Trim().Replace("\"", ""); if (f.Length > 0 && !f.StartsWith(@"\\", StringComparison.Ordinal)) Open("explorer.exe", "/select,\"" + f + "\""); });
+            if (it.Kind == ClipKind.Image)
+            {
+                Add(_menu.Items, I18n.T("Extrair texto (OCR)"), () => RunOcrOnClip(it));
+                Add(_menu.Items, I18n.T("Salvar imagem como…"), () => SaveImage(it));
+            }
+            if (!IsBrowsingHistoryFolder)
+            {
+                Add(_menu.Items, I18n.T("Excluir"), DeleteSelected, "Del", true);
+                _menu.Items.Add(new ToolStripSeparator());
+                Add(_menu.Items, I18n.T("Limpar histórico (mantém fixados)"), () =>
+                {
+                    if (!Confirm(I18n.T("Apagar todo o histórico, exceto os itens fixados?"))) return;
+                    var removed = new List<KeyValuePair<int, ClipItem>>();
+                    for (int i = 0; i < _store.History.Count; i++)
+                        if (!_store.History[i].Pinned) removed.Add(new KeyValuePair<int, ClipItem>(i, _store.History[i]));
+                    _store.History.RemoveAll(h => !h.Pinned);
+                    PushUndoDelete(removed);
+                    Changed();
+                    if (removed.Count > 0) Toast.Show(I18n.T("Histórico limpo"), I18n.T("Pressione Ctrl+Z para desfazer."));
+                }, null, true);
+            }
+            _menu.Show(screen);
+        }
+
+        void ShowTemplateMenu(Point screen)
+        {
+            var sel = _templates.SelectedItem;
+            _menu.Items.Clear();
+            if (sel is FolderRef)
+            {
+                var path = ((FolderRef)sel).Path;
+                Add(_menu.Items, I18n.T("Abrir"), () => OpenFolder(path), "Enter");
+                Add(_menu.Items, I18n.T("Renomear…"), () => RenameFolder(path), "Ctrl+E");
+                Add(_menu.Items, I18n.T("Mover para…"), MoveSelectedWithPicker, "Ctrl+M");
+                Add(_menu.Items, I18n.T("Excluir pasta…"), () => DeleteFolder(path), "Del", true);
+            }
+            else if (sel is Template)
+            {
+                var tp = (Template)sel;
+                Add(_menu.Items, I18n.T("Colar"), () => Choose(PasteMode.Auto), "Enter");
+                Add(_menu.Items, I18n.T("Só copiar"), () => Choose(PasteMode.CopyOnly), "Shift+Enter");
+                _menu.Items.Add(TransformMenu(() => Store.ExpandTemplate(tp.Text, CurrentClipboardText())));
+                Add(_menu.Items, I18n.T("Editar…"), () => EditTemplateDialog(tp, null, null), "Ctrl+E");
+                Add(_menu.Items, I18n.T("Mover para pasta…"), MoveSelectedWithPicker, "Ctrl+M");
+                var move = new ToolStripMenuItem(I18n.T("Mover rápido"));
+                foreach (var f in new[] { "" }.Concat(_store.Folders))
+                {
+                    string target = f;
+                    var mi = new ToolStripMenuItem(f.Length == 0 ? I18n.T("Modelos (raiz)") : f.Replace("/", " › ")) { Checked = (tp.Folder ?? "") == f };
+                    mi.Click += (s, e) => BeginInvoke((Action)(() => MoveTemplate(tp, target)));
+                    move.DropDownItems.Add(mi);
+                }
+                StyleDropDown(move);
+                _menu.Items.Add(move);
+                Add(_menu.Items, I18n.T("Duplicar"), () =>
+                {
+                    var c = new Template { Name = tp.Name + I18n.T(" (cópia)"), Text = tp.Text, Folder = tp.Folder };
+                    _store.Templates.Insert(_store.Templates.IndexOf(tp) + 1, c);
+                    Changed();
+                });
+                Add(_menu.Items, I18n.T("Excluir"), DeleteSelected, "Del", true);
+            }
+            _menu.Items.Add(new ToolStripSeparator());
+            Add(_menu.Items, I18n.T("Novo modelo aqui…"), () => EditTemplateDialog(null, null, _folder), "Ctrl+N");
+            Add(_menu.Items, I18n.T("Nova pasta aqui…"), NewFolder, "Ctrl+Shift+N");
+            _menu.Show(screen);
+        }
+
+        ToolStripMenuItem TransformMenu(Func<string> getText)
+        {
+            var root = new ToolStripMenuItem(I18n.T("Colar como"));
+            foreach (var t in Transforms.All)
+            {
+                if (t.Value == null) { root.DropDownItems.Add(new ToolStripSeparator()); continue; }
+                var fn = t.Value;
+                var mi = new ToolStripMenuItem(I18n.T(t.Key));
+                mi.Click += (s, e) => BeginInvoke((Action)(() =>
+                {
+                    string result = fn(getText() ?? "");
+                    HideAfterPick();
+                    if (PasteText != null) PasteText(result, PasteMode.Auto);
+                }));
+                root.DropDownItems.Add(mi);
+            }
+            StyleDropDown(root);
+            return root;
+        }
+
+        static void StyleDropDown(ToolStripMenuItem mi)
+        {
+            var dd = (ToolStripDropDownMenu)mi.DropDown;
+            dd.ShowImageMargin = false;
+            dd.ShowCheckMargin = mi.DropDownItems.OfType<ToolStripMenuItem>().Any(x => x.Checked);
+            dd.Padding = new Padding(Theme.S(4));
+            dd.Renderer = new DarkMenuRenderer();
+            dd.Font = Theme.Ui;
+            dd.BackColor = Theme.Surface;
+            dd.ForeColor = Theme.Text;
+            dd.HandleCreated += (s, e) => Native.ApplyFrame(dd.Handle, Theme.IsDark, true);
+            dd.Opening += (s, e) => { dd.BackColor = Theme.Surface; dd.ForeColor = Theme.Text; if (dd.IsHandleCreated) Native.ApplyFrame(dd.Handle, Theme.IsDark, true); };
+        }
+
+        void Add(ToolStripItemCollection items, string text, Action a, string shortcut = null, bool danger = false)
+        {
+            var mi = new ToolStripMenuItem(text) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
+            if (danger) mi.Tag = "danger";
+            if (shortcut != null) mi.ShortcutKeyDisplayString = shortcut;
+            mi.Click += (s, e) => BeginInvoke(a);
+            items.Add(mi);
+        }
+
+        void Open(string target, string args = null)
+        {
+            try { HidePopup(); if (args == null) Process.Start(target); else Process.Start(target, args); }
+            catch (Exception ex) { Confirm(I18n.F("Não foi possível abrir: {0}", ex.Message), true); }
+        }
+
+        void RunOcrOnClip(ClipItem it)
+        {
+            if (it == null || it.ImagePng == null) return;
+            string txt = OcrService.ExtractFromPng(it.ImagePng);
+            if (txt == null) { Toast.Show("OCR", I18n.T("OCR indisponível neste Windows.")); return; }
+            if (txt.Length == 0) { Toast.Show("OCR", I18n.T("Nenhum texto encontrado na imagem.")); return; }
+            try { Clipboard.SetText(txt, TextDataFormat.UnicodeText); } catch { }
+            string pv = txt.Replace("\r", "").Replace("\n", " ");
+            if (pv.Length > 80) pv = pv.Substring(0, 80) + "…";
+            Toast.Show(I18n.T("Texto extraído (OCR) ✓"), pv);
+        }
+
+        void SaveImage(ClipItem it)
+        {
+            RunModal(() =>
+            {
+                using (var d = new SaveFileDialog { Filter = "Imagem PNG|*.png", FileName = "imagem-" + it.Time.ToString("yyyy-MM-dd-HHmmss") + ".png" })
+                    if (d.ShowDialog(this) == DialogResult.OK) File.WriteAllBytes(d.FileName, it.ImagePng);
+                return 0;
+            });
+        }
+
+        // ---------------- Desenho dos itens ----------------
+        static string CardMeta(ClipItem it, ClipType type)
+        {
+            if (it.Sensitive)
+            {
+                int mins = Math.Max(0, (int)Math.Ceiling((it.Expires - DateTime.Now).TotalMinutes));
+                return (string.IsNullOrEmpty(it.Source) ? "" : it.Source + " · ") + (it.Pinned ? I18n.T("fixado") : I18n.F("some em {0} min", mins)) + " · " + I18n.T("só na memória");
+            }
+            var parts = new List<string>();
+            if (!string.IsNullOrEmpty(it.Source)) parts.Add(it.Source);
+            if (it.Kind == ClipKind.Image) parts.Add(it.ImageW + " × " + it.ImageH);
+            else if (!type.Swatch.IsEmpty) parts.Add(string.Format("rgb({0}, {1}, {2})", type.Swatch.R, type.Swatch.G, type.Swatch.B));
+            else if (it.Kind == ClipKind.Files)
+            {
+                var files = (it.Text ?? "").Split('\n');
+                string dir = Path.GetDirectoryName(files[0]);
+                if (!string.IsNullOrEmpty(dir)) parts.Add(dir);
+            }
+            else
+            {
+                int lines = it.LineCount;
+                if (lines > 1) parts.Add(lines + " linhas");
+            }
+            parts.Add(TimeAgo(it.Time));
+            return string.Join(" · ", parts);
+        }
+
+        void DrawHistoryItem(Graphics g, object o, Rectangle r, bool sel, bool hover, int index)
+        {
+            var it = (ClipItem)o;
+            var type = it.Type;
+            DrawListRow(g, r, sel, hover);
+            if (Theme.Compact)
+            {
+                Color railCol = !type.Swatch.IsEmpty ? type.Swatch : type.Color;
+                float railH = Math.Max(Theme.S(8), r.Height - Theme.S(10));
+                Theme.FillRound(g, Color.FromArgb(sel || hover ? 255 : 210, railCol),
+                    new RectangleF(r.Left + Theme.S(1), r.Top + (r.Height - railH) / 2f, Theme.Sf(3.5f), railH), Theme.Sf(2f));
+                var icon = Theme.S(22);
+                ClipTypes.DrawIcon(g, it, type, new Rectangle(r.Left + Theme.S(11), r.Top + (r.Height - icon) / 2, icon, icon));
+                HistoryColumns(g, r, it);
+                return;
+            }
+            int iconSz = Theme.S(36);
+            int pad = Theme.S(10);
+            var iconBox = new Rectangle(r.Left + pad, r.Top + (r.Height - iconSz) / 2, iconSz, iconSz);
+            ClipTypes.DrawIcon(g, it, type, iconBox);
+
+            int rightW = Theme.S(52);
+            int rightX = r.Right - rightW - Theme.S(8);
+            bool isDir = it.Kind == ClipKind.Files && it.HasLocalDir;
+            Theme.Text1(g, it.Time.ToString("HH:mm"), Theme.Small, Theme.Faint,
+                new Rectangle(rightX, r.Top + Theme.S(8), rightW, Theme.S(18)), TextFormatFlags.Right);
+            if (isDir)
+                Theme.Glyph(g, "\uE76C", new Rectangle(r.Right - Theme.S(24), r.Top + Theme.S(29), Theme.S(16), Theme.S(18)), Theme.SubText, Theme.IconSmall);
+            if (it.Pinned)
+                Theme.Glyph(g, Theme.GPin, new Rectangle(r.Right - Theme.S(isDir ? 42 : 26), r.Top + Theme.S(29), Theme.S(18), Theme.S(18)), Theme.Pin, Theme.IconSmall);
+
+            int textX = iconBox.Right + Theme.S(10);
+            int textW = Math.Max(1, rightX - textX - Theme.S(6));
+            Theme.Text1(g, it.Preview, sel ? Theme.UiBold : Theme.Ui, Theme.Text,
+                new Rectangle(textX, r.Top + Theme.S(7), textW, Theme.S(22)));
+
+            int row2CenterY = r.Top + Theme.S(40);
+            int bw = ClipTypes.DrawBadge(g, type, textX, row2CenterY);
+            int metaX = textX + bw + Theme.S(7);
+            int metaW = Math.Max(1, rightX - metaX - Theme.S(6));
+            if (metaW > Theme.S(24))
+                Theme.Text1(g, CardMeta(it, type), Theme.Small, Theme.SubText,
+                    new Rectangle(metaX, r.Top + Theme.S(31), metaW, Theme.S(18)));
+        }
+
+        void HistoryColumns(Graphics g, Rectangle r, ClipItem it)
+        {
+            int name = r.Left + Theme.S(40), time = r.Right - Theme.S(59);
+            bool pinned = it != null && it.Pinned;
+            bool isDir = it != null && it.Kind == ClipKind.Files && it.HasLocalDir;
+            int end = time - Theme.S((pinned ? 22 : 8) + (isDir ? 18 : 0));
+            if (it == null)
+            {
+                Theme.Text1(g, I18n.T("NOME"), Theme.BadgeFont, Theme.Faint, new Rectangle(name, r.Y, Math.Max(1, end - name), r.Height));
+                Theme.Text1(g, I18n.T("HORA"), Theme.BadgeFont, Theme.Faint, new Rectangle(time, r.Y, Theme.S(52), r.Height), TextFormatFlags.Right);
+                return;
+            }
+            Theme.Text1(g, it.Preview, Theme.Ui, Theme.Text, new Rectangle(name, r.Y, Math.Max(1, end - name), r.Height));
+            Theme.Text1(g, it.Time.ToString("HH:mm"), Theme.Small, Theme.SubText, new Rectangle(time, r.Y, Theme.S(52), r.Height), TextFormatFlags.Right);
+            if (isDir) Theme.Glyph(g, "\uE76C", new Rectangle(time - Theme.S(18), r.Y, Theme.S(14), r.Height), Theme.SubText, Theme.IconSmall);
+            if (pinned) Theme.Glyph(g, Theme.GPin, new Rectangle(time - Theme.S(isDir ? 34 : 18), r.Y, Theme.S(14), r.Height), Theme.Pin);
+        }
+
+        static void DrawListRow(Graphics g, Rectangle r, bool sel, bool hover)
+        {
+            float rad = Theme.Sf(9);
+            var card = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1f, r.Height - 1f);
+            Color fill = sel ? Theme.Selected : (hover ? Theme.Hover : Theme.Surface);
+            Color border = sel ? Color.FromArgb(175, Theme.Accent) : Theme.Border;
+            Theme.FillAndDrawRound(g, fill, border, card, rad, 1f);
+            if (sel)
+                Theme.FillRound(g, Theme.Accent, new RectangleF(r.X + Theme.S(3), r.Y + Theme.S(10), Theme.S(3), Math.Max(Theme.S(8), r.Height - Theme.S(20))), Theme.Sf(1.5f));
+        }
+
+        void DrawTemplateItem(Graphics g, object o, Rectangle r, bool sel, bool hover, int index)
+        {
+            DrawListRow(g, r, sel, hover);
+            int icon = Theme.S(26);
+            var box = new Rectangle(r.Left + Theme.S(10), r.Top + (r.Height - icon) / 2, icon, icon);
+            int x = box.Right + Theme.S(10), right = r.Right - Theme.S(12);
+            var folder = o as FolderRef;
+            if (folder != null)
+            {
+                Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 42 : 26, Theme.Pin), box, Theme.Sf(7));
+                Theme.Glyph(g, Theme.GFolder, box, Theme.Pin);
+                Theme.Glyph(g, Theme.GChevron, new Rectangle(right - Theme.S(16), r.Y, Theme.S(16), r.Height), Theme.Faint, Theme.IconSmall);
+                Theme.Text1(g, Store.LeafName(folder.Path), sel ? Theme.UiBold : Theme.Ui, Theme.Text, new Rectangle(x, r.Y, Math.Max(1, right - x - Theme.S(24)), r.Height));
+                return;
+            }
+
+            var template = (Template)o;
+            Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 42 : 24, Theme.Accent), box, Theme.Sf(7));
+            Theme.Glyph(g, Theme.GDoc, box, Theme.AccentText);
+            string shortcut = template.HotKey == 0 ? "" : Settings.HotkeyToText(template.HotMods, template.HotKey);
+            string hints = string.Join(" · ", new[] { shortcut, template.Abbrev }.Where(h => !string.IsNullOrEmpty(h)));
+            if (hints.Length > 0 && right - x >= Theme.S(180))
+            {
+                int width = Math.Min((right - x) / 2, TextRenderer.MeasureText(hints, Theme.Small).Width + Theme.S(12));
+                right -= width;
+                var pr = new Rectangle(right, r.Y + (r.Height - Theme.S(22)) / 2, width, Theme.S(22));
+                Theme.FillRound(g, Theme.Surface2, pr, Theme.Sf(6));
+                Theme.DrawRound(g, Theme.Border, pr, Theme.Sf(6));
+                TextRenderer.DrawText(g, hints, Theme.Small, pr, Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                right -= Theme.S(10);
+            }
+            string name = template.Name;
+            if (_search.Box.Text.Length > 0 && !string.IsNullOrEmpty(template.Folder))
+                name = template.Folder.Replace("/", " › ") + " · " + name;
+            Theme.Text1(g, name, sel ? Theme.UiBold : Theme.Ui, Theme.Text, new Rectangle(x, r.Y, Math.Max(1, right - x), r.Height));
+        }
+
+        public static string TimeAgo(DateTime t)
+        {
+            var d = DateTime.Now - t;
+            if (d.TotalSeconds < 60) return "agora";
+            if (d.TotalMinutes < 60) return I18n.F("há {0} min", (int)d.TotalMinutes);
+            if (d.TotalHours < 24 && t.Date == DateTime.Today) return I18n.F("há {0} h", (int)d.TotalHours);
+            if (t.Date == DateTime.Today.AddDays(-1)) return "ontem, " + t.ToString("HH:mm");
+            return t.ToString("dd/MM HH:mm");
+        }
+    }
+}

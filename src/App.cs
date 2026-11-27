@@ -1,0 +1,1086 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+namespace ClclModerno
+{
+    internal class App : ApplicationContext
+    {
+        public static Icon AppIcon;
+        const int HOTKEY_ID = 0xC1C1, PLAIN_ID = 0xC1C3, PREV_ID = 0xC1C4, SNIP_ID = 0xC1C5, FULL_ID = 0xC1C6, WIN_C_ID = 0xC1C7;
+        SnipService _snip;
+        PrintScreenHook _prtHook;
+        QuickMenu _quick;
+        ClickOutsideHook _clickHook;
+        bool _snipOk = true;
+        string _snipNote;
+        bool _prevOk = true;
+        Expander _expander;
+        readonly System.Windows.Forms.Timer _secretTimer = new System.Windows.Forms.Timer { Interval = 15000 };
+        readonly System.Windows.Forms.Timer _syncTimer = new System.Windows.Forms.Timer { Interval = 60000 };
+        bool _plainOk = true;
+        bool _accumulate;
+        ClipItem _accum;
+        DateTime _pausedUntil = DateTime.MaxValue;
+        readonly System.Windows.Forms.Timer _resumeTimer = new System.Windows.Forms.Timer { Interval = 15000 };
+        ToolStripMenuItem _miAccum, _miSnip;
+
+        readonly Store _store;
+        readonly MessageWindow _msg;
+        readonly NotifyIcon _tray = new NotifyIcon();
+        readonly PopupForm _popup;
+        readonly System.Windows.Forms.Timer _saveTimer = new System.Windows.Forms.Timer { Interval = 1500 };
+        readonly ToolStripMenuItem _miOpen, _miPause, _miTemplates;
+        IntPtr _prevWindow;
+        string _ignoreKey;
+        DateTime _ignoreUntil;
+        bool _hotkeyOk;
+        bool _historySaveFailed;
+
+        public App()
+        {
+            _store = new Store();
+            _store.Load();
+            _store.Trim();
+            ApplyLook(false);
+            SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+
+            AppIcon = MakeIcon(Math.Max(16, Theme.S(16)));
+            _popup = new PopupForm(_store);
+            _popup.PasteClip += OnPasteClip;
+            _popup.PasteText += (text, mode) => OnPasteText(text, mode);
+            _popup.PasteTextWithCursor += (text, mode, back) => OnPasteText(text, mode, default(IntPtr), back);
+            _popup.OpenSettings += ShowSettings;
+            HotkeyBox.EditingChanged += OnHotkeyEditingChanged;
+            _popup.DataChanged += ScheduleSave;
+            _popup.CloseRequested += () => { if (_store.Settings.CloseToTray) _popup.HidePopup(); else Exit(); };
+            // avisado pelo Windows quando a janela ativa muda, em vez de verificar 4 vezes por segundo
+            _fgHook = Native.WatchForeground(TrackForeground);
+            if (_fgHook == IntPtr.Zero) { _fgTimer.Tick += (s2, e2) => TrackForeground(); _fgTimer.Start(); }
+            _popup.Icon = AppIcon;
+            _popup.CurrentClipboardText = () => { try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { return ""; } };
+            var _ = _popup.Handle; // cria a janela agora (para BeginInvoke)
+
+            _msg = new MessageWindow(this);
+            Native.AddClipboardFormatListener(_msg.Handle);
+            _snip = new SnipService(_store, CopyImage);
+            EmojiData.InUse = () => _popup.Visible || _quick.IsOpen;
+            _quick = new QuickMenu(_store)
+            {
+                PickClip = it => OnPasteClip(it, PasteMode.Auto),
+                PickText = t => OnPasteText(t, PasteMode.Auto),
+                PickTemplateText = (t, back) => OnPasteText(t, PasteMode.Auto, default(IntPtr), back),
+                PickEmojiText = t => OnPasteText(t, PasteMode.Auto, _prevWindow),
+                ClipboardText = () => SafeClipboardText(),
+                OpenFull = () => OpenPopup(false, true),
+                OpenSettings = ShowSettings,
+                StartCapture = () => Delay(120, () => _snip.Begin()),
+                SettingsChanged = ScheduleSave,
+                ClearHistory = ClearQuickHistory,
+                TogglePinClip = it => { it.Pinned = !it.Pinned; ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory(); },
+                DeleteClip = it => { _store.History.Remove(it); ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory(); },
+                ToggleRevealClip = it => { it.Reveal = !it.Reveal; _popup.RefreshData(); _quick.RefreshHistory(); },
+                SaveAsTemplate = it => { OpenPopup(false, true); _popup.SaveClipAsTemplate(it); },
+                EditClip = it => { bool wasHidden = !_popup.Visible; if (wasHidden) OpenPopup(false, true); _popup.EditClipItem(it, wasHidden); },
+            };
+            _clickHook = new ClickOutsideHook(_popup)
+            {
+                Clicked = p =>
+                {
+                    if (!_popup.CanAutoHide || _popup.Bounds.Contains(p)) return;
+                    _popup.ClickedOutside(Native.WindowAt(p));
+                }
+            };
+            _popup.VisibleChanged += (s2, e2) => { if (_popup.Visible) _clickHook.Start(); else _clickHook.Stop(); };
+            _prtHook = new PrintScreenHook(_popup) { Pressed = CaptureFromHotkey };
+            _popup.CaptureRequested += () => Delay(200, () => _snip.Begin());
+            RegisterHotkey();
+
+            _expander = new Expander(_popup) { Expand = OnExpand };
+            uint myPid = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+            _expander.Enabled = () =>
+            {
+                if (!_store.Settings.Abbreviations) return false;
+                uint pid; Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out pid);
+                return pid != myPid; // não expande dentro do próprio CLCL
+            };
+            if (_store.PullSync()) ScheduleSave();
+            RefreshTemplateFeatures();
+            _popup.DataChanged += RefreshTemplateFeatures;
+            if (_store.Settings.StartWithWindows) ApplyStartup(); // atualiza a entrada (nome novo / caminho)
+            _prevRestore.Tick += (s, e) => EndPreviousCycle();
+            _secretTimer.Tick += (s, e) => ExpireSecrets();
+            _secretTimer.Start();
+            _syncTimer.Tick += (s, e) => { if (_store.PullSync()) { RefreshTemplateFeatures(); _popup.RefreshData(); ScheduleSave(); } };
+            _syncTimer.Start();
+
+            var menu = new ContextMenuStrip { Renderer = new DarkMenuRenderer(), ShowImageMargin = false, Font = Theme.Ui, Padding = new Padding(Theme.S(4)) };
+            menu.HandleCreated += (s, e) => Native.ApplyFrame(menu.Handle, Theme.IsDark, true);
+            _miOpen = new ToolStripMenuItem(I18n.T("Abrir janela completa"), null, (s, e) => OpenPopup(false)) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
+            _miOpen.Font = Theme.UiBold;
+            _miPause = new ToolStripMenuItem(I18n.T("Pausar captura")) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
+            menu.Items.Add(_miOpen);
+            _miTemplates = new ToolStripMenuItem(I18n.T("Modelos")) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
+            menu.Items.Add(_miTemplates);
+            menu.Items.Add(new ToolStripSeparator());
+            _miSnip = new ToolStripMenuItem(I18n.T("Capturar tela"), null, (s, e) => Delay(250, () => _snip.Begin())) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
+            menu.Items.Add(_miSnip);
+            var miDelay = new ToolStripMenuItem(I18n.T("Capturar com atraso")) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
+            foreach (int sec in new[] { 3, 5, 10 }) { int d = sec; miDelay.DropDownItems.Add(new ToolStripMenuItem(I18n.F("{0} segundos", sec), null, (s, e) => _snip.Begin(d)) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)), Tag = d }); }
+            var delayDd = (ToolStripDropDownMenu)miDelay.DropDown;
+            delayDd.ShowImageMargin = false;
+            delayDd.Padding = new Padding(Theme.S(4));
+            delayDd.Renderer = new DarkMenuRenderer();
+            delayDd.HandleCreated += (s, e) => Native.ApplyFrame(delayDd.Handle, Theme.IsDark, true);
+            menu.Items.Add(miDelay);
+            menu.Items.Add(new ToolStripSeparator());
+            _miAccum = new ToolStripMenuItem(I18n.T("Modo acumular (juntar cópias)"), null, (s, e) => ToggleAccumulate()) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
+            menu.Items.Add(_miAccum);
+            menu.Items.Add(_miPause);
+            var miCfg = new ToolStripMenuItem(I18n.T("Configurações…"), null, (s, e) => ShowSettings()) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
+            var miExit = new ToolStripMenuItem(I18n.T("Sair"), null, (s, e) => Exit()) { Tag = "danger", Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
+            menu.Opening += (s, e) =>
+            {
+                if (menu.IsHandleCreated) Native.ApplyFrame(menu.Handle, Theme.IsDark, true);
+                _miOpen.Text = I18n.T("Abrir janela completa");
+                _miTemplates.Text = I18n.T("Modelos");
+                _miSnip.Text = I18n.T("Capturar tela");
+                miDelay.Text = I18n.T("Capturar com atraso");
+                foreach (ToolStripItem di in miDelay.DropDownItems) if (di.Tag is int) di.Text = I18n.F("{0} segundos", (int)di.Tag);
+                _miAccum.Text = I18n.T("Modo acumular (juntar cópias)");
+                miCfg.Text = I18n.T("Configurações…");
+                miExit.Text = I18n.T("Sair");
+                BuildTemplatesMenu(); BuildPauseMenu();
+            };
+            _resumeTimer.Tick += (s, e) => { if (_store.Settings.Paused && DateTime.Now >= _pausedUntil) SetPaused(false, 0); };
+            menu.Items.Add(miCfg);
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(miExit);
+            menu.ShowCheckMargin = true;
+            _tray.ContextMenuStrip = menu;
+            _tray.Icon = AppIcon;
+            _tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) { if (_popup.Visible) _popup.HidePopup(); else OpenPopup(false); } };
+            UpdateTray();
+            _tray.Visible = true;
+            if (_store.HistoryQuarantine != null)
+                _tray.ShowBalloonTip(8000, I18n.T("Clipora — Histórico"),
+                    I18n.F("O histórico anterior não pôde ser aberto. Ele foi guardado como {0} e um histórico novo foi iniciado.", System.IO.Path.GetFileName(_store.HistoryQuarantine)), ToolTipIcon.Warning);
+            else if (_store.HistoryReadFailed)
+                _tray.ShowBalloonTip(8000, I18n.T("Clipora — Histórico"),
+                    I18n.T("O histórico não pôde ser aberto e foi preservado. Os novos itens ficam só nesta sessão (veja o LEIAME)."), ToolTipIcon.Warning);
+
+            _saveTimer.Tick += (s, e) => { _saveTimer.Stop(); SaveInBackground(); };
+            Delay(1500, EmojiData.Preload);
+
+            if (_store.Settings.FirstRun)
+            {
+                _store.Settings.FirstRun = false;
+                ScheduleSave();
+                _tray.ShowBalloonTip(5000, I18n.T("Clipora está rodando"),
+                    I18n.F("Copie à vontade. Pressione {0} para abrir o histórico, modelos e emojis.", _store.Settings.HotkeyText), ToolTipIcon.Info);
+            }
+            if (_hotkeyOk && _snipNote != null)
+                _tray.ShowBalloonTip(6000, I18n.T("Captura de tela") + ": " + _snipNote,
+                    I18n.T("O Print Screen está com a Ferramenta de Captura do Windows. Use Ctrl+Print Screen, ou libere o Print Screen nas Configurações do Windows (Acessibilidade › Teclado)."), ToolTipIcon.Info);
+            if (!_hotkeyOk)
+                _tray.ShowBalloonTip(6000, I18n.T("Atalho indisponível"),
+                    I18n.F("{0} já é usado por outro programa. Escolha outro em Configurações.", _store.Settings.HotkeyText), ToolTipIcon.Warning);
+        }
+
+        static Icon MakeIcon(int size)
+        {
+            using (var b = Theme.AppBitmap(size))
+            {
+                IntPtr h = b.GetHicon();
+                try
+                {
+                    using (var tmp = Icon.FromHandle(h)) return (Icon)tmp.Clone();
+                }
+                finally { Native.DestroyIcon(h); }
+            }
+        }
+
+        static void Delay(int ms, Action a)
+        {
+            var t = new System.Windows.Forms.Timer { Interval = ms };
+            t.Tick += (s, e) => { t.Stop(); t.Dispose(); a(); };
+            t.Start();
+        }
+
+        void ClearQuickHistory()
+        {
+            if (MessageBox.Show(I18n.T("Limpar todo o histórico, incluindo os itens fixados?"), I18n.T("Clipora — Histórico"),
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            _store.History.Clear();
+            _popup.RefreshData();
+            SaveAll();
+        }
+
+        void CaptureFromHotkey()
+        {
+            if (_quick.IsOpen)
+            {
+                // Preserve the visible menu in the image, then release its keyboard and mouse hooks.
+                _snip.Begin(afterSnapshot: _quick.Close);
+                return;
+            }
+            if (!_popup.Visible) { _snip.Begin(); return; }
+            _popup.HidePopupIfAuto();
+            Delay(60, () => _snip.Begin());
+        }
+
+        void CopyImage(Bitmap bmp)
+        {
+            try
+            {
+                byte[] pngBytes;
+                using (var ms = new MemoryStream()) { bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png); pngBytes = ms.ToArray(); }
+                using (var copy = new Bitmap(bmp))
+                using (var pngStream = new MemoryStream(pngBytes))
+                {
+                    var data = new DataObject();
+                    data.SetImage(copy);
+                    data.SetData("PNG", false, pngStream);
+                    Clipboard.SetDataObject(data, true, 8, 60);
+                }
+            }
+            catch (Exception ex) { Warn(I18n.F("Não consegui copiar a imagem: {0}", ex.Message)); }
+        }
+
+        void UpdateTray()
+        {
+            string hk = _store.Settings.HotkeyText;
+            _miOpen.Text = I18n.T("Abrir janela completa");
+            _miOpen.ShortcutKeyDisplayString = _store.Settings.FullKey != 0 ? Settings.HotkeyToText(_store.Settings.FullMods, _store.Settings.FullKey) : hk;
+            if (_miAccum != null) _miAccum.Checked = _accumulate;
+            if (_miSnip != null) _miSnip.ShortcutKeyDisplayString = _snipNote ?? Settings.HotkeyToText(_store.Settings.SnipMods, _store.Settings.SnipKey);
+            _miPause.Checked = _store.Settings.Paused;
+            string t = "Clipora — " + (_store.Settings.Paused ? I18n.T("pausado") : hk);
+            _tray.Text = t.Length > 63 ? t.Substring(0, 63) : t;
+        }
+
+        /// <summary>Aplica tema, tema pronto e animações.</summary>
+        void ApplyLook(bool rescale)
+        {
+            var st = _store.Settings;
+            I18n.SetLang(st.Language);
+            Theme.Mode = (ThemeMode)st.ThemeMode;
+            Theme.AccentChoice = st.AccentChoice;
+            Theme.CustomAccent = Color.FromArgb(st.CustomAccent);
+            Theme.Preset = st.ThemePreset;
+            Theme.TextSize = 1;      // tamanho normal (fixo)
+            Theme.Compact = st.Compact;
+            Theme.Animations = st.Animations;
+            Theme.Apply();
+            if (rescale && _popup != null) { _popup.Rescale(); _popup.AfterLook(); }
+        }
+
+        void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category != UserPreferenceCategory.General && e.Category != UserPreferenceCategory.Color && e.Category != UserPreferenceCategory.VisualStyle) return;
+            Anim.ResetCache();
+            try { _popup.BeginInvoke((Action)Theme.Apply); } catch { }
+        }
+
+        /// <summary>Menu "Modelos" no ícone da bandeja, com as pastas em submenus (como no CLCL).</summary>
+        void BuildTemplatesMenu()
+        {
+            _miTemplates.DropDownItems.Clear();
+            Fill(_miTemplates, "");
+            if (_miTemplates.DropDownItems.Count == 0) _miTemplates.DropDownItems.Add(new ToolStripMenuItem("(nenhum modelo)") { Enabled = false });
+            StyleTree(_miTemplates);
+        }
+
+        void Fill(ToolStripMenuItem parent, string folder)
+        {
+            foreach (var f in _store.ChildFolders(folder))
+            {
+                var mi = new ToolStripMenuItem(Store.LeafName(f));
+                Fill(mi, f);
+                if (mi.DropDownItems.Count == 0) mi.DropDownItems.Add(new ToolStripMenuItem("(vazia)") { Enabled = false });
+                parent.DropDownItems.Add(mi);
+            }
+            foreach (var t in _store.Templates.Where(x => (x.Folder ?? "") == folder))
+            {
+                var tp = t;
+                var mi = new ToolStripMenuItem(t.Name.Length > 50 ? t.Name.Substring(0, 50) + "…" : t.Name);
+                mi.ToolTipText = "Clique para copiar";
+                mi.Click += (s, e) => { _prevWindow = IntPtr.Zero; OnPasteText(Store.ExpandTemplate(tp.Text, _popup.CurrentClipboardText()), PasteMode.CopyOnly); _tray.ShowBalloonTip(1500, "Copiado", tp.Name, ToolTipIcon.None); };
+                parent.DropDownItems.Add(mi);
+            }
+        }
+
+        static void StyleTree(ToolStripMenuItem mi)
+        {
+            var dd = (ToolStripDropDownMenu)mi.DropDown;
+            dd.ShowImageMargin = false;
+            dd.Padding = new Padding(Theme.S(4));
+            dd.Renderer = new DarkMenuRenderer();
+            dd.Font = Theme.Ui;
+            if ((dd.Tag as string) != "styled")
+            {
+                dd.Tag = "styled";
+                dd.HandleCreated += (s, e) => Native.ApplyFrame(dd.Handle, Theme.IsDark, true);
+            }
+            else if (dd.IsHandleCreated) Native.ApplyFrame(dd.Handle, Theme.IsDark, true);
+            foreach (var c in mi.DropDownItems.OfType<ToolStripMenuItem>()) if (c.HasDropDownItems) StyleTree(c);
+        }
+
+        /// <summary>
+        /// Liga/desliga a opção do Windows "Usar a tecla Print Screen para abrir a Ferramenta de Captura".
+        /// Ao assumir o Print Screen, desliga (guardando o valor anterior); ao deixar de usar, restaura.
+        /// </summary>
+        void WindowsPrintScreen(bool restore)
+        {
+            if (!Native.IsWindows) return;
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Control Panel\Keyboard", true))
+                {
+                    if (k == null) return;
+                    var st = _store.Settings;
+                    if (!restore)
+                    {
+                        var cur = k.GetValue("PrintScreenKeyForSnippingEnabled");
+                        if (!st.WinPrtScnSaved) { st.WinPrtScnPrev = cur is int ? (int)cur : -1; st.WinPrtScnSaved = true; ScheduleSave(); }
+                        if (!(cur is int) || (int)cur != 0) k.SetValue("PrintScreenKeyForSnippingEnabled", 0, RegistryValueKind.DWord);
+                    }
+                    else if (st.WinPrtScnSaved)
+                    {
+                        if (st.WinPrtScnPrev >= 0) k.SetValue("PrintScreenKeyForSnippingEnabled", st.WinPrtScnPrev, RegistryValueKind.DWord);
+                        else k.DeleteValue("PrintScreenKeyForSnippingEnabled", false);
+                        st.WinPrtScnSaved = false; ScheduleSave();
+                    }
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>Enquanto o usuário escolhe um atalho, os atalhos globais ficam desligados (senão o Print Screen dispararia a captura).</summary>
+        void UnregisterAllHotkeys()
+        {
+            foreach (var id in new[] { HOTKEY_ID, PLAIN_ID, PREV_ID, SNIP_ID, FULL_ID, WIN_C_ID }) Native.UnregisterHotKey(_msg.Handle, id);
+        }
+
+        void RegisterHotkey()
+        {
+            Native.UnregisterHotKey(_msg.Handle, WIN_C_ID);
+            Native.UnregisterHotKey(_msg.Handle, HOTKEY_ID);
+            var s = _store.Settings;
+            _hotkeyOk = Native.RegisterHotKey(_msg.Handle, HOTKEY_ID, s.HotkeyMods | Native.MOD_NOREPEAT, s.HotkeyKey);
+            Native.UnregisterHotKey(_msg.Handle, PLAIN_ID);
+            _plainOk = s.PlainKey == 0 || Native.RegisterHotKey(_msg.Handle, PLAIN_ID, s.PlainMods | Native.MOD_NOREPEAT, s.PlainKey);
+            Native.UnregisterHotKey(_msg.Handle, FULL_ID);
+            if (s.QuickMenu && s.FullKey != 0 && !(s.FullMods == s.HotkeyMods && s.FullKey == s.HotkeyKey))
+                Native.RegisterHotKey(_msg.Handle, FULL_ID, s.FullMods | Native.MOD_NOREPEAT, s.FullKey);
+            Native.UnregisterHotKey(_msg.Handle, PREV_ID);
+            _prevOk = s.PrevKey == 0 || Native.RegisterHotKey(_msg.Handle, PREV_ID, s.PrevMods | Native.MOD_NOREPEAT, s.PrevKey);
+            Native.UnregisterHotKey(_msg.Handle, SNIP_ID);
+            _snipNote = null;
+            if (s.SnipKey == 0x2C)
+            {
+                // Print Screen: assume a tecla no lugar do Windows (gancho de teclado)
+                _prtHook.Mods = s.SnipMods;
+                _snipOk = _prtHook.Start();
+                if (s.SnipMods == 0) WindowsPrintScreen(false);
+                if (!_snipOk) _snipOk = Native.RegisterHotKey(_msg.Handle, SNIP_ID, s.SnipMods | Native.MOD_NOREPEAT, s.SnipKey);
+            }
+            else
+            {
+                _prtHook.Stop();
+                WindowsPrintScreen(true);
+                _snipOk = s.SnipKey == 0 || Native.RegisterHotKey(_msg.Handle, SNIP_ID, s.SnipMods | Native.MOD_NOREPEAT, s.SnipKey);
+            }
+            if (s.WinCHotkey) Native.RegisterHotKey(_msg.Handle, WIN_C_ID, Native.MOD_WIN | Native.MOD_NOREPEAT, 0x43);
+        }
+
+        void TogglePause() { SetPaused(!_store.Settings.Paused, 0); }
+
+        /// <summary>Pausa a captura (minutes = 0: até retomar).</summary>
+        void SetPaused(bool paused, int minutes)
+        {
+            _store.Settings.Paused = paused;
+            _pausedUntil = paused && minutes > 0 ? DateTime.Now.AddMinutes(minutes) : DateTime.MaxValue;
+            if (paused && minutes > 0) _resumeTimer.Start(); else _resumeTimer.Stop();
+            UpdateTray();
+            ScheduleSave();
+            if (!paused) _tray.ShowBalloonTip(1500, "Clipora", I18n.T("Captura retomada."), ToolTipIcon.None);
+        }
+
+        void BuildPauseMenu()
+        {
+            _miPause.DropDownItems.Clear();
+            if (_store.Settings.Paused)
+            {
+                _miPause.Text = _pausedUntil != DateTime.MaxValue ? I18n.F("Pausado até {0}", _pausedUntil.ToString("HH:mm")) : I18n.T("Captura pausada");
+                _miPause.DropDownItems.Add(new ToolStripMenuItem(I18n.T("Retomar agora"), null, (s, e) => SetPaused(false, 0)));
+            }
+            else
+            {
+                _miPause.Text = I18n.T("Pausar captura");
+                foreach (var m in new[] { 5, 15, 60 })
+                {
+                    int min = m;
+                    _miPause.DropDownItems.Add(new ToolStripMenuItem(m == 60 ? I18n.T("Por 1 hora") : I18n.F("Por {0} minutos", m), null, (s, e) => SetPaused(true, min)));
+                }
+                _miPause.DropDownItems.Add(new ToolStripMenuItem(I18n.T("Até eu retomar"), null, (s, e) => SetPaused(true, 0)));
+            }
+            var dd = (ToolStripDropDownMenu)_miPause.DropDown;
+            dd.ShowImageMargin = false; dd.Padding = new Padding(Theme.S(4)); dd.Renderer = new DarkMenuRenderer(); dd.Font = Theme.Ui;
+            dd.HandleCreated += (s, e) => Native.ApplyFrame(dd.Handle, Theme.IsDark, true);
+        }
+
+        void ToggleAccumulate()
+        {
+            _accumulate = !_accumulate;
+            _accum = null;
+            _miAccum.Checked = _accumulate;
+            _tray.ShowBalloonTip(3500, I18n.T(_accumulate ? "Modo acumular ligado" : "Modo acumular desligado"),
+                I18n.T(_accumulate ? "Cada texto copiado agora é somado ao anterior (um por linha). Cole tudo de uma vez com Ctrl+V." : "As cópias voltam a ser itens separados."), ToolTipIcon.Info);
+        }
+
+        /// <summary>Atalho global: cola o que está copiado como texto simples (sem formatação).</summary>
+        void PastePlain()
+        {
+            string text = null;
+            try { if (Clipboard.ContainsText()) text = Clipboard.GetText(); } catch { }
+            if (string.IsNullOrEmpty(text)) { _tray.ShowBalloonTip(1500, "Clipora", I18n.T("Não há texto copiado."), ToolTipIcon.None); return; }
+            try
+            {
+                var data = new DataObject();
+                data.SetText(text, TextDataFormat.UnicodeText);
+                SetClipboard(data, ClipItem.TextKey(text));
+            }
+            catch { return; }
+            Delay(60, Native.SendCtrlV);
+        }
+
+        // ---------------- Popup ----------------
+        void OpenPopup(bool fromHotkey) { OpenPopup(fromHotkey, false); }
+
+        void OpenPopup(bool fromHotkey, bool forceWindow)
+        {
+            var fg = Native.GetForegroundWindow();
+            if (fromHotkey && !forceWindow && _store.Settings.QuickMenu) { OpenQuickMenu(fg); return; }
+            if (!_popup.Visible && _store.PullSync()) { RefreshTemplateFeatures(); ScheduleSave(); }
+            if (forceWindow && !fromHotkey)
+            {
+                // veio do menu compacto: abre a janela completa sem perder o programa de destino
+                var s0 = _store.Settings;
+                Point a0 = Cursor.Position;
+                if (s0.PopupPos == 1 && _prevWindow != IntPtr.Zero) { var c0 = Native.CaretPosition(_prevWindow); if (c0.HasValue) a0 = c0.Value; }
+                if (_popup.Visible) _popup.BringToFrontNow(); else _popup.ShowAt(a0, s0.PopupPos == 2);
+                return;
+            }
+            if (_popup.Visible)
+            {
+                // já aberta: se está na frente, esconde; se está atrás, traz para a frente
+                if (fg == _popup.Handle) { _popup.HidePopup(); return; }
+                if (fromHotkey && !IsOurWindow(fg)) _prevWindow = fg;
+                _popup.BringToFrontNow();
+                return;
+            }
+            _prevWindow = fromHotkey && !IsOurWindow(fg) ? fg : IntPtr.Zero;
+            var s = _store.Settings;
+            Point anchor = Cursor.Position;
+            if (s.PopupPos == 1 && _prevWindow != IntPtr.Zero)
+            {
+                var caret = Native.CaretPosition(_prevWindow);
+                if (caret.HasValue) anchor = caret.Value;
+            }
+            _popup.ShowAt(anchor, s.PopupPos == 2);
+        }
+
+        void OpenQuickMenu(IntPtr fg)
+        {
+            if (_quick.IsOpen) { _quick.Close(); return; }
+            if (!IsOurWindow(fg)) { _prevWindow = fg; _lastExternal = fg; }
+            var s = _store.Settings;
+            Point at = Cursor.Position;
+            if (s.PopupPos == 1 && _prevWindow != IntPtr.Zero)
+            {
+                var caret = Native.CaretPosition(_prevWindow);
+                if (caret.HasValue) at = caret.Value;
+            }
+            else if (s.PopupPos == 2)
+            {
+                var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
+                at = new Point(wa.Left + wa.Width / 2 - Theme.S(180), wa.Top + wa.Height / 3);
+            }
+            if (!_settingsOpen) _popup.HidePopup();
+            try { _quick.Show(at); }
+            catch (Exception ex) { Warn(I18n.F("Não consegui abrir o menu: {0}", ex.Message)); OpenPopup(true, true); }
+        }
+
+        void OpenFullFromHotkey()
+        {
+            _quick.Close();
+            var fg = Native.GetForegroundWindow();
+            if (!IsOurWindow(fg)) _prevWindow = fg;
+            OpenPopup(false, true);
+        }
+
+        void OnPasteClip(ClipItem item, PasteMode mode)
+        {
+            try
+            {
+                SetClipboard(DataFor(item), item.Key);
+                _store.MoveToTop(item);
+                ScheduleSave();
+                _popup.RefreshData();
+            }
+            catch (Exception ex) { Warn(I18n.F("Não consegui copiar: {0}", ex.Message)); return; }
+            AfterCopy(mode);
+        }
+
+        static DataObject DataFor(ClipItem item)
+        {
+            var data = new DataObject();
+            if (item.Kind == ClipKind.Image)
+            {
+                using (var img = item.FullImage()) if (img != null) data.SetImage(new Bitmap(img));
+            }
+            else if (item.Kind == ClipKind.Files)
+            {
+                var sc = new StringCollection();
+                sc.AddRange(item.Text.Split('\n'));
+                data.SetFileDropList(sc);
+            }
+            else data.SetText(item.Text, TextDataFormat.UnicodeText);
+            return data;
+        }
+
+        // ---------------- Colar "de passagem" (abreviações e atalhos de modelo) ----------------
+        /// <summary>Cola um texto no programa em foco sem trocar de vez o que está copiado.</summary>
+        void PasteTransient(string text, int cursorBack = 0)
+        {
+            DataObject saved = null; string savedKey = null;
+            try
+            {
+                if (Clipboard.ContainsText()) { var t = Clipboard.GetText(); saved = new DataObject(); saved.SetText(t, TextDataFormat.UnicodeText); savedKey = ClipItem.TextKey(t); }
+                else if (Clipboard.ContainsFileDropList()) { saved = new DataObject(); var f = Clipboard.GetFileDropList(); saved.SetFileDropList(f); savedKey = "files"; }
+                else if (Clipboard.ContainsImage()) { saved = new DataObject(); saved.SetImage(Clipboard.GetImage()); savedKey = "I:"; }
+            }
+            catch { saved = null; }
+            try
+            {
+                var data = new DataObject();
+                data.SetText(text, TextDataFormat.UnicodeText);
+                SetClipboard(data, ClipItem.TextKey(text));
+            }
+            catch { return; }
+            Delay(40, () =>
+            {
+                Native.SendCtrlV();
+                if (cursorBack > 0) Delay(55, () => Native.SendKey(0x25 /* VK_LEFT */, false, cursorBack));
+                if (saved != null)
+                    Delay(700, () =>
+                    {
+                        try
+                        {
+                            _ignoreKey = savedKey == "files" ? null : savedKey; _ignoreUntil = DateTime.Now.AddSeconds(2);
+                            _restoring = true;
+                            Clipboard.SetDataObject(saved, true, 8, 60);
+                        }
+                        catch { }
+                        finally { Delay(300, () => _restoring = false); }
+                    });
+            });
+        }
+        bool _restoring;
+
+        void OnExpand(Template tp, int erase)
+        {
+            if (erase > 0) Native.SendKey(0x08, false, erase); // Backspace
+            int cursorBack;
+            string text = Store.ExpandTemplate(tp.Text, SafeClipboardText(), out cursorBack);
+            Delay(30, () => PasteTransient(text, cursorBack));
+        }
+
+        string SafeClipboardText() { try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { return ""; } }
+
+        // ---------------- Atalhos próprios dos modelos ----------------
+        readonly Dictionary<int, Template> _tplHot = new Dictionary<int, Template>();
+        string _lastHotFail = "";
+
+        void RegisterTemplateHotkeys()
+        {
+            foreach (var id in _tplHot.Keys.ToList()) Native.UnregisterHotKey(_msg.Handle, id);
+            _tplHot.Clear();
+            var fails = new List<string>();
+            int next = 0xD000;
+            foreach (var t in _store.Templates.Where(x => x.HotKey != 0))
+            {
+                int id = next++;
+                if (Native.RegisterHotKey(_msg.Handle, id, t.HotMods | Native.MOD_NOREPEAT, t.HotKey)) _tplHot[id] = t;
+                else fails.Add(t.Name + " (" + Settings.HotkeyToText(t.HotMods, t.HotKey) + ")");
+            }
+            string f = string.Join(", ", fails);
+            if (f.Length > 0 && f != _lastHotFail) Warn(I18n.F("Atalho já usado por outro programa: {0}", f));
+            _lastHotFail = f;
+        }
+
+        void RefreshTemplateFeatures()
+        {
+            RegisterTemplateHotkeys();
+            _expander.Load(_store.Templates);
+            if (_store.Settings.Abbreviations && _expander.Count > 0) _expander.Start(); else _expander.Stop();
+        }
+
+        // ---------------- Colar o item anterior (Alt+Shift+V) ----------------
+        int _prevIdx;
+        DateTime _prevLast;
+        readonly System.Windows.Forms.Timer _prevRestore = new System.Windows.Forms.Timer { Interval = 3500 };
+
+        void PastePrevious()
+        {
+            var list = _store.History;
+            if (list.Count < 2) { Toast.Show(I18n.T("Nada anterior"), I18n.T("O histórico ainda não tem um item anterior.")); return; }
+            bool cycling = _prevIdx > 0 && (DateTime.Now - _prevLast).TotalSeconds < 3.5;
+            if (cycling) { Native.SendKey(0x5A, true); _prevIdx++; } // Ctrl+Z desfaz a colagem anterior
+            else _prevIdx = 1;
+            if (_prevIdx >= list.Count) _prevIdx = 1;
+            var item = list[_prevIdx];
+            try { SetClipboard(DataFor(item), item.Key); } catch { return; }
+            Delay(cycling ? 90 : 40, Native.SendCtrlV);
+            Toast.Show(_prevIdx == 1 ? I18n.T("Colado o item anterior") : I18n.F("Colado o {0}º item", _prevIdx + 1), I18n.F("{0}   ·   aperte de novo para voltar mais um", item.Preview));
+            _prevLast = DateTime.Now;
+            _prevRestore.Stop(); _prevRestore.Start();
+        }
+
+        void EndPreviousCycle()
+        {
+            _prevRestore.Stop();
+            _prevIdx = 0;
+            // volta a área de transferência para o item mais recente
+            if (_store.History.Count > 0)
+            {
+                var top = _store.History[0];
+                try { SetClipboard(DataFor(top), top.Key); } catch { }
+            }
+        }
+
+        void OnPasteText(string text, PasteMode mode, IntPtr preferredTarget = default(IntPtr), int cursorBack = 0)
+        {
+            try
+            {
+                var data = new DataObject();
+                data.SetText(text, TextDataFormat.UnicodeText);
+                SetClipboard(data, ClipItem.TextKey(text));
+            }
+            catch (Exception ex) { Warn(I18n.F("Não consegui copiar: {0}", ex.Message)); return; }
+            AfterCopy(mode, preferredTarget, cursorBack);
+        }
+
+        void SetClipboard(DataObject data, string key)
+        {
+            _ignoreKey = key;
+            _ignoreUntil = DateTime.Now.AddSeconds(2);
+            Clipboard.SetDataObject(data, true, 8, 60);
+        }
+
+        // ---------------- Último programa usado (destino da colagem) ----------------
+        IntPtr _lastExternal;
+        readonly uint _myPid = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+        readonly System.Windows.Forms.Timer _fgTimer = new System.Windows.Forms.Timer { Interval = 250 };
+        IntPtr _fgHook;
+
+        bool IsOurWindow(IntPtr h)
+        {
+            if (h == IntPtr.Zero) return true;
+            uint pid; Native.GetWindowThreadProcessId(h, out pid);
+            return pid == _myPid;
+        }
+
+        void TrackForeground()
+        {
+            var fg = Native.GetForegroundWindow();
+            if (fg == IntPtr.Zero || IsOurWindow(fg)) return;
+            var cls = Native.ClassName(fg);
+            if (cls == "Shell_TrayWnd" || cls == "Progman" || cls == "WorkerW" || cls == "Shell_SecondaryTrayWnd" || cls == "NotifyIconOverflowWindow") return;
+            _lastExternal = fg;
+        }
+
+        void AfterCopy(PasteMode mode, IntPtr preferredTarget = default(IntPtr), int cursorBack = 0)
+        {
+            if (mode != PasteMode.Auto || !_store.Settings.AutoPaste) return;
+            // cola no último programa usado (antes de clicar no Clipora)
+            var target = preferredTarget != IntPtr.Zero && Native.IsWindow(preferredTarget) ? preferredTarget :
+                _lastExternal != IntPtr.Zero && Native.IsWindow(_lastExternal) ? _lastExternal : _prevWindow;
+            if (target == IntPtr.Zero || !Native.IsWindow(target)) { Toast.Show(I18n.T("Copiado ✓"), I18n.T("Cole com Ctrl+V onde quiser.")); return; }
+            _popup.SuppressClickOut(1200); // colar não conta como "clicar fora"
+            Native.ForceForeground(target);
+            var t = new System.Windows.Forms.Timer { Interval = 90 };
+            t.Tick += (s, e) =>
+            {
+                t.Stop(); t.Dispose();
+                if (Native.GetForegroundWindow() != target) Native.ForceForeground(target);
+                Native.SendCtrlV();
+                if (cursorBack > 0) Delay(55, () => Native.SendKey(0x25 /* VK_LEFT */, false, cursorBack));
+            };
+            t.Start();
+        }
+
+        // ---------------- Captura da área de transferência ----------------
+        int _clipSeq;
+
+        internal void OnClipboardUpdate()
+        {
+            if (_store.Settings.Paused || _restoring) return;
+            int seq = ++_clipSeq;
+            TryCaptureClipboard(seq, 0);
+        }
+
+        void TryCaptureClipboard(int seq, int attempt)
+        {
+            if (seq != _clipSeq || _store.Settings.Paused || _restoring) return;
+            ClipItem item = null;
+            try { item = ReadClipboard(); }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                if (attempt < 5) Delay(45, () => TryCaptureClipboard(seq, attempt + 1));
+                return;
+            }
+            catch { return; }
+            if (item == null) return;
+            if (_ignoreKey != null && DateTime.Now < _ignoreUntil &&
+                (item.Key == _ignoreKey || (item.Kind == ClipKind.Image && _ignoreKey.StartsWith("I:")))) return;
+            _ignoreKey = null;
+            if (item.IsEmojiOrSymbol) return;
+
+            // Links: tira parâmetros de rastreamento (utm_, fbclid…) também do que será colado
+            if (item.Kind == ClipKind.Text && _store.Settings.CleanLinks)
+            {
+                var clean = Transforms.CleanUrl((item.Text ?? "").Trim());
+                if (clean != null)
+                {
+                    item = new ClipItem { Kind = ClipKind.Text, Text = clean, Source = item.Source };
+                    ReplaceClipboardText(clean);
+                }
+            }
+
+            // Senhas, tokens e códigos: ficam ocultos e somem sozinhos
+            if (item.Kind == ClipKind.Text && _store.Settings.ProtectSecrets && Secrets.IsSecret(item.Text, item.Source))
+            {
+                item.Sensitive = true;
+                item.Expires = DateTime.Now.AddMinutes(Math.Max(1, _store.Settings.SecretMinutes));
+            }
+
+            // Modo acumular: soma o texto ao item anterior
+            if (_accumulate && item.Kind == ClipKind.Text)
+            {
+                if (_accum != null && _store.History.Contains(_accum))
+                {
+                    _accum.SetText(_accum.Text.TrimEnd('\r', '\n') + "\r\n" + item.Text);
+                    _store.MoveToTop(_accum);
+                    ReplaceClipboardText(_accum.Text);
+                    ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory();
+                    return;
+                }
+                _accum = item;
+            }
+
+            if (_store.AddClipboardItem(item)) { ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory(); }
+        }
+
+        void ExpireSecrets()
+        {
+            var gone = _store.ExpireSecrets();
+            if (gone.Count == 0) return;
+            // se o segredo ainda estiver copiado, limpa a área de transferência
+            try
+            {
+                if (Clipboard.ContainsText())
+                {
+                    var cur = ClipItem.TextKey(Clipboard.GetText());
+                    if (gone.Any(g => g.Key == cur)) Clipboard.Clear();
+                }
+            }
+            catch { }
+            _popup.RefreshData();
+        }
+
+        void ReplaceClipboardText(string text)
+        {
+            // feito logo depois, fora do aviso atual; o próximo aviso (o nosso) é ignorado pela chave
+            Delay(30, () =>
+            {
+                try
+                {
+                    var d = new DataObject();
+                    d.SetText(text, TextDataFormat.UnicodeText);
+                    SetClipboard(d, ClipItem.TextKey(text));
+                }
+                catch { }
+            });
+        }
+
+        string _ignoreAppsRaw;
+        HashSet<string> _ignoreAppsSet;
+        HashSet<string> GetIgnoreApps()
+        {
+            string raw = _store.Settings.IgnoreApps ?? "";
+            if (_ignoreAppsSet != null && _ignoreAppsRaw == raw) return _ignoreAppsSet;
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (raw.Length > 0)
+            {
+                var parts = raw.Split(';');
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    string p = parts[i].Trim();
+                    if (p.Length > 0) set.Add(p);
+                }
+            }
+            _ignoreAppsRaw = raw;
+            _ignoreAppsSet = set;
+            return set;
+        }
+
+        ClipItem ReadClipboard()
+        {
+            var obj = Clipboard.GetDataObject();
+            if (obj == null) return null;
+            // Respeita gerenciadores de senha e apps que pedem para não registrar
+            if (obj.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing") || obj.GetDataPresent("Clipboard Viewer Ignore")) return null;
+            if (obj.GetDataPresent("CanIncludeInClipboardHistory"))
+            {
+                var ms = obj.GetData("CanIncludeInClipboardHistory") as MemoryStream;
+                if (ms != null && ms.Length >= 4) { var b = ms.ToArray(); if (BitConverter.ToInt32(b, 0) == 0) return null; }
+            }
+
+            var owner = Native.GetClipboardOwner();
+            var fgw = Native.GetForegroundWindow();
+            var ignore = GetIgnoreApps();
+            if (ignore.Count > 0)
+            {
+                string p1 = Native.ProcessName(owner), p2 = Native.ProcessName(fgw);
+                if ((p1.Length > 0 && ignore.Contains(p1)) || (p2.Length > 0 && ignore.Contains(p2))) return null;
+            }
+            string source = Native.GetWindowTitle(fgw);
+            int dash = source.LastIndexOf(" - ");
+            if (dash > 0 && dash < source.Length - 3) source = source.Substring(dash + 3);
+            if (source.Length > 40) source = source.Substring(0, 40) + "…";
+
+            if (obj.GetDataPresent(DataFormats.FileDrop))
+            {
+                var files = obj.GetData(DataFormats.FileDrop) as string[];
+                if (files != null && files.Length > 0)
+                    return new ClipItem { Kind = ClipKind.Files, Text = string.Join("\n", files), Source = source };
+            }
+            if (obj.GetDataPresent(DataFormats.UnicodeText))
+            {
+                var text = obj.GetData(DataFormats.UnicodeText) as string;
+                if (string.IsNullOrEmpty(text) || text.Trim().Length == 0) return null;
+                if (text.Length > 2000000) text = text.Substring(0, 2000000);
+                return new ClipItem { Kind = ClipKind.Text, Text = text, Source = source };
+            }
+            if (_store.Settings.SaveImages && Clipboard.ContainsImage())
+            {
+                using (var img = Clipboard.GetImage())
+                {
+                    if (img == null) return null;
+                    var png = Store.ToPng(img);
+                    if (png.Length > 25 * 1024 * 1024) return null;
+                    return new ClipItem { Kind = ClipKind.Image, ImagePng = png, ImageW = img.Width, ImageH = img.Height, Source = source };
+                }
+            }
+            return null;
+        }
+
+        // ---------------- Configurações ----------------
+        bool _settingsOpen;
+        /// <summary>Abre as Configurações DENTRO da janela principal (não em janela separada).</summary>
+        void ShowSettings()
+        {
+            if (_settingsOpen) { _popup.BringToFrontNow(); return; }
+            _settingsOpen = true;
+            bool wasHidden = !_popup.Visible;
+            bool previewBefore = _store.Settings.ShowPreview;
+            var f = new SettingsForm(_store);
+            Action<SettingsForm> onClosed = null;
+            onClosed = done =>
+            {
+                _popup.SettingsClosed -= onClosed;
+                try
+                {
+                    if (done.TemplatesImported) { ScheduleSave(); _popup.RefreshData(); }
+                    if (done.Saved)
+                    {
+                        if (done.ClearRequested) _store.History.RemoveAll(h => !h.Pinned);
+                        ApplyLook(true);
+                        _popup.ApplyWindowOptions();
+                        _store.Trim();
+                        RegisterHotkey();
+                        RefreshTemplateFeatures();
+                        if (done.SyncChanged) { _store.StartSync(); _popup.RefreshData(); }
+                        ApplyStartup();
+                        UpdateTray();
+                        SaveAll();
+                        if (!_hotkeyOk) Warn(_store.Settings.HotkeyText + " já é usado por outro programa. Escolha outro atalho.");
+                        else if (!_snipOk) Warn(Settings.HotkeyToText(_store.Settings.SnipMods, _store.Settings.SnipKey) + " (captura de tela) já é usado por outro programa.");
+                        else if (!_prevOk) Warn(Settings.HotkeyToText(_store.Settings.PrevMods, _store.Settings.PrevKey) + " (colar item anterior) já é usado por outro programa.");
+                        else if (!_plainOk) Warn(Settings.HotkeyToText(_store.Settings.PlainMods, _store.Settings.PlainKey) + " (colar texto simples) já é usado por outro programa.");
+                    }
+                    else RegisterHotkey();
+                }
+                finally
+                {
+                    _settingsOpen = false;
+                    ScheduleSave();
+                    _popup.AfterSettings(previewBefore != _store.Settings.ShowPreview);
+                }
+            };
+            _popup.SettingsClosed += onClosed;
+            _popup.ShowEmbedded(f);
+            if (wasHidden) { _prevWindow = IntPtr.Zero; _popup.ShowAt(Cursor.Position, true, false); }
+            else _popup.BringToFrontNow();
+        }
+
+        void ApplyStartup()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+                {
+                    if (k == null) return;
+                    if (k.GetValue("CLCL Moderno") != null) k.DeleteValue("CLCL Moderno", false); // nome antigo
+                    if (_store.Settings.StartWithWindows) k.SetValue("Clipora", "\"" + Application.ExecutablePath + "\"");
+                    else if (k.GetValue("Clipora") != null) k.DeleteValue("Clipora", false);
+                }
+            }
+            catch (Exception ex) { Warn(I18n.F("Não consegui configurar a inicialização: {0}", ex.Message)); }
+        }
+
+        void Warn(string text) { _tray.ShowBalloonTip(5000, "Clipora", text, ToolTipIcon.Warning); }
+
+        // ---------------- Salvar / sair ----------------
+        void ScheduleSave() { _saveTimer.Stop(); _saveTimer.Start(); }
+
+        System.Threading.Tasks.Task _historyWrite;
+
+        readonly object _prefLock = new object();
+
+        void OnHotkeyEditingChanged(bool editing)
+        {
+            _prtHook.Paused = editing;
+            if (editing) UnregisterAllHotkeys();
+            else RegisterHotkey();
+        }
+
+        async void SaveInBackground()
+        {
+            if (_historyWrite != null && !_historyWrite.IsCompleted) { ScheduleSave(); return; }
+            var write = _store.PrepareHistorySave();
+            var writeTemplates = _store.PrepareTemplatesSave();
+            var task = System.Threading.Tasks.Task.Run(() =>
+            {
+                write();
+                lock (_prefLock)
+                {
+                    try { writeTemplates(); } catch { }
+                    try { _store.SaveSettings(); } catch { }
+                }
+            });
+            _historyWrite = task;
+            Exception failure = null;
+            try { await task; }
+            catch (Exception ex) { failure = ex; }
+            if (_historyWrite == task) ReportHistorySave(failure);
+        }
+
+        void SaveAll()
+        {
+            var previous = _historyWrite;
+            _historyWrite = null;
+            if (previous != null) { try { previous.Wait(); } catch (AggregateException) { } }
+            try { _store.PrepareHistorySave()(); ReportHistorySave(null); }
+            catch (Exception ex) { ReportHistorySave(ex); }
+            lock (_prefLock) SavePreferences();
+        }
+
+        void ReportHistorySave(Exception failure)
+        {
+            if (failure == null) _historySaveFailed = false;
+            else
+            {
+                if (!_historySaveFailed)
+                {
+                    _historySaveFailed = true;
+                    try
+                    {
+                        File.AppendAllText(Path.Combine(_store.Dir, "erros.log"),
+                            DateTimeOffset.Now.ToString("o") + " SaveHistory " + failure.GetType().FullName +
+                            " 0x" + failure.HResult.ToString("X8") + Environment.NewLine);
+                    }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                    _tray.ShowBalloonTip(6000, I18n.T("Clipora — Histórico"),
+                        I18n.T("Falha ao salvar o histórico. Verifique o espaço em disco e as permissões da pasta de dados."),
+                        ToolTipIcon.Warning);
+                }
+            }
+        }
+
+        void SavePreferences()
+        {
+            try { _store.SaveTemplates(); } catch { }
+            try { _store.SaveSettings(); } catch { }
+        }
+
+        void Exit()
+        {
+            SaveAll();
+            if ((_historySaveFailed || (_store.HistoryReadFailed && _store.History.Count > 0)) && MessageBox.Show(
+                I18n.T("O histórico ainda não foi salvo. Deseja sair mesmo assim?"),
+                I18n.T("Clipora — Histórico"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            Native.UnwatchForeground(_fgHook); _fgHook = IntPtr.Zero;
+            SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+            HotkeyBox.EditingChanged -= OnHotkeyEditingChanged;
+            Native.RemoveClipboardFormatListener(_msg.Handle);
+            UnregisterAllHotkeys();
+            _prtHook.Stop();
+            _clickHook.Stop();
+            WindowsPrintScreen(true); // ao sair, devolve o Print Screen para o Windows
+            foreach (var id in _tplHot.Keys) Native.UnregisterHotKey(_msg.Handle, id);
+            _expander.Stop();
+            _tray.Visible = false;
+            _tray.Dispose();
+            _msg.DestroyHandle();
+            ExitThread();
+        }
+
+        class MessageWindow : NativeWindow
+        {
+            readonly App _app;
+            public MessageWindow(App app)
+            {
+                _app = app;
+                CreateHandle(new CreateParams { Caption = "CLCLModernoMsg", Parent = new IntPtr(-3) }); // HWND_MESSAGE
+            }
+            protected override void WndProc(ref Message m)
+            {
+                if (m.Msg == Native.WM_CLIPBOARDUPDATE) { try { _app.OnClipboardUpdate(); } catch { } }
+                else if (m.Msg == Native.WM_HOTKEY && (m.WParam.ToInt32() == HOTKEY_ID || m.WParam.ToInt32() == WIN_C_ID)) _app.OpenPopup(true);
+                else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == FULL_ID) _app.OpenFullFromHotkey();
+                else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == PLAIN_ID) _app.PastePlain();
+                else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == PREV_ID) _app.PastePrevious();
+                else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == SNIP_ID) _app.CaptureFromHotkey();
+                else if (m.Msg == Native.WM_HOTKEY && _app._tplHot.ContainsKey(m.WParam.ToInt32()))
+                {
+                    var tp = _app._tplHot[m.WParam.ToInt32()];
+                    int cursorBack;
+                    var text = Store.ExpandTemplate(tp.Text, _app.SafeClipboardText(), out cursorBack);
+                    _app.PasteTransient(text, cursorBack);
+                }
+                base.WndProc(ref m);
+            }
+        }
+    }
+}
