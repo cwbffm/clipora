@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.11
+------------
+• Botão para recolher ou expandir as barras laterais da janela principal e de Configurações.
+• Modo só com ícones em janelas estreitas, rolagem quando faltar altura e ações fixas no rodapé da janela principal.
+
 Versão 1.0.10
 ------------
 • Barras laterais com ícones revisados e rótulos em uma linha.

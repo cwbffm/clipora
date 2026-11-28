@@ -92,6 +92,14 @@ namespace ClclModerno
             _nav.Items = _tabs.Tabs;
             _nav.Glyphs = new[] { Theme.GClock, Theme.GFolder, "\uE899", "\uE8D2" };
             _nav.Changed += index => _tabs.Selected = index;
+            _nav.ToggleRequested += () =>
+            {
+                _navCollapsed = !_nav.CompactIcons;
+                if (!_navCollapsed && _store.Settings.SidebarW < MinNavTextWidth)
+                    _store.Settings.SidebarW = 0;
+                PerformLayout();
+                Invalidate(true);
+            };
             _captureNav.Text = I18n.T("Captura de tela");
             _settingsNav.Text = I18n.T("Configurações");
             _captureNav.Click += (sender, e) => OnFooterButton("capture");
@@ -541,10 +549,13 @@ namespace ClclModerno
         readonly SplitterBar _split = new SplitterBar();
         readonly SplitterBar _navSplit = new SplitterBar();
         int _splitStartW, _navSplitStartW;
+        bool _navCollapsed;
+        bool CanExpandNav { get { return ClientSize.Width - PreviewWidth - MinListWidth - Theme.S(16) >= MinNavTextWidth; } }
         int NavWidth
         {
             get
             {
+                if (_navCollapsed || !CanExpandNav) return SlimNavWidth;
                 int w = ClientSize.Width;
                 int slim = SlimNavWidth, textMin = MinNavTextWidth;
                 int maxN = Math.Max(slim, Math.Min(Theme.S(300), w - PreviewWidth - MinListWidth - Theme.S(16)));
@@ -657,9 +668,10 @@ namespace ClclModerno
             }
             _settingsNav.SetBounds(navPad, bottom - buttonHeight, _sidebar.Width - navPad * 2, buttonHeight);
             _captureNav.SetBounds(navPad, _settingsNav.Top - buttonHeight - Theme.S(6), _settingsNav.Width, buttonHeight);
+            _nav.CanToggle = CanExpandNav;
             _nav.SetBounds(0, 0, _sidebar.Width, Math.Max(0, _captureNav.Top - Theme.S(8)));
 
-            _navSplit.Visible = _embedded == null;
+            _navSplit.Visible = _embedded == null && !_navCollapsed;
             _navSplit.SetBounds(navWidth - Theme.S(3), _header.Bottom, _navSplit.Width, Math.Max(0, ClientSize.Height - _header.Bottom - edge));
             _navSplit.BringToFront();
 

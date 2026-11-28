@@ -445,10 +445,46 @@ namespace ClclModerno
     }
 
     /// <summary>Menu lateral das configurações (estilo Fluent Agrupado).</summary>
-    internal class SideNav : PaintedControl
+    internal class SideNav : PaintedControl, IMessageFilter
     {
         public bool ShowBrand = true;
         public bool CompactIcons;
+        public bool CanToggle = true;
+        public event Action ToggleRequested;
+        int _scroll;
+        int NavigationTop { get { return Theme.S(ShowBrand ? 60 : 40); } }
+        Rectangle ToggleBounds
+        {
+            get
+            {
+                int size = Theme.S(26);
+                return new Rectangle(CompactIcons ? (Width - size) / 2 : Width - size - Theme.S(8), Theme.S(8), size, size);
+            }
+        }
+        int ContentHeight
+        {
+            get
+            {
+                int group;
+                return Items.Length == 0 ? 0 : ItemTop(Items.Length - 1, out group) - NavigationTop + Theme.S(40);
+            }
+        }
+        int ViewHeight { get { return Math.Max(0, Height - NavigationTop); } }
+        int ScrollLimit { get { return Math.Max(0, ContentHeight - ViewHeight); } }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            SetScroll(_scroll - e.Delta * Theme.S(76) / 120);
+        }
+
+        void SetScroll(int offset)
+        {
+            _scroll = Math.Max(0, Math.Min(ScrollLimit, offset));
+            _hover = -1;
+            _tip.SetToolTip(this, "");
+            Invalidate();
+        }
         public string VersionBadge = "";
         public string[] Items = new string[0];
         public string[] Glyphs = new string[0];
@@ -457,6 +493,27 @@ namespace ClclModerno
         readonly ToolTip _tip = new ToolTip();
         public event Action<int> Changed;
         public SideNav() { Cursor = Cursors.Hand; Tag = "surface"; }
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Application.AddMessageFilter(this);
+        }
+
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            Application.RemoveMessageFilter(this);
+            base.OnHandleDestroyed(e);
+        }
+
+        public bool PreFilterMessage(ref Message message)
+        {
+            if (message.Msg != 0x020A || !Visible || !IsHandleCreated || ScrollLimit == 0 ||
+                FindForm() != Form.ActiveForm || !ClientRectangle.Contains(PointToClient(Cursor.Position))) return false;
+            int delta = unchecked((short)(message.WParam.ToInt64() >> 16));
+            SetScroll(_scroll - delta * Theme.S(76) / 120);
+            return true;
+        }
+
         protected override void Dispose(bool disposing) { if (disposing) _tip.Dispose(); base.Dispose(disposing); }
         public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; Invalidate(); if (Changed != null) Changed(value); } } }
         bool StartsGroup(int i)
@@ -468,7 +525,7 @@ namespace ClclModerno
         }
         int ItemTop(int index, out int groupTop)
         {
-            int y = Theme.S(ShowBrand ? 56 : 8);
+            int y = NavigationTop;
             groupTop = -1;
             for (int k = 0; k <= index; k++)
             {
@@ -490,21 +547,34 @@ namespace ClclModerno
         {
             int gt;
             int pad = CompactIcons ? Theme.S(8) : Theme.S(10);
-            return new Rectangle(pad, ItemTop(i, out gt), Math.Max(Theme.S(24), Width - pad * 2), Theme.S(36));
+            return new Rectangle(pad, ItemTop(i, out gt) - _scroll, Math.Max(Theme.S(24), Width - pad * 2), Theme.S(36));
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             int h = -1;
-            for (int i = 0; i < Items.Length; i++) if (Slot(i).Contains(e.Location)) { h = i; break; }
+            if (e.Y >= NavigationTop)
+                for (int i = 0; i < Items.Length; i++) if (Slot(i).Contains(e.Location)) { h = i; break; }
+            if (ToggleBounds.Contains(e.Location)) h = -2;
             if (h != _hover)
             {
                 _hover = h;
                 Invalidate();
-                _tip.SetToolTip(this, h >= 0 ? Items[h] : "");
+                _tip.SetToolTip(this, h >= 0 ? Items[h] : h == -2 ? I18n.T(!CanToggle ? "Aumente a largura da janela para expandir" : CompactIcons ? "Expandir barra lateral" : "Recolher barra lateral") : "");
             }
         }
         protected override void OnMouseLeave(EventArgs e) { if (_hover != -1) { _hover = -1; _tip.SetToolTip(this, ""); Invalidate(); } }
-        protected override void OnMouseClick(MouseEventArgs e) { for (int i = 0; i < Items.Length; i++) if (Slot(i).Contains(e.Location)) { Selected = i; break; } }
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left) return;
+            if (ToggleBounds.Contains(e.Location))
+            {
+                if (CanToggle && ToggleRequested != null) ToggleRequested();
+                return;
+            }
+            if (e.Y >= NavigationTop)
+                for (int i = 0; i < Items.Length; i++)
+                    if (Slot(i).Contains(e.Location)) { Selected = i; break; }
+        }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -517,34 +587,41 @@ namespace ClclModerno
                 int sz = Theme.S(22);
                 if (CompactIcons)
                 {
-                    using (var ic = Theme.AppBitmap(sz)) g.DrawImage(ic, (Width - sz) / 2, Theme.S(17));
+                    using (var ic = Theme.AppBitmap(sz)) g.DrawImage(ic, (Width - sz) / 2, Theme.S(35));
                 }
                 else
                 {
                     using (var ic = Theme.AppBitmap(sz)) g.DrawImage(ic, Theme.S(16), Theme.S(17));
                     int badgeReserve = 0;
-                    if (!string.IsNullOrEmpty(VersionBadge))
+                    if (!string.IsNullOrEmpty(VersionBadge) && Width >= Theme.S(214))
                     {
                         var bsz = TextRenderer.MeasureText(VersionBadge, Theme.BadgeFont, Size.Empty, TextFormatFlags.NoPadding);
                         int bw = Math.Max(Theme.S(28), bsz.Width + Theme.S(12));
                         int bh = Theme.S(18);
-                        var pill = new Rectangle(Width - Theme.S(14) - bw, Theme.S(19), bw, bh);
+                        var pill = new Rectangle(Width - Theme.S(40) - bw, Theme.S(19), bw, bh);
                         Theme.FillRound(g, Theme.Surface2, pill, bh / 2f);
                         TextRenderer.DrawText(g, VersionBadge, Theme.BadgeFont, pill, Theme.SubText,
                             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                         badgeReserve = bw + Theme.S(18);
                     }
                     Theme.Text1(g, "Clipora", Theme.UiBold, Theme.Text,
-                        new Rectangle(Theme.S(46), Theme.S(14), Math.Max(1, Width - Theme.S(50) - badgeReserve), Theme.S(28)));
+                        new Rectangle(Theme.S(46), Theme.S(14), Math.Max(1, Width - Theme.S(76) - badgeReserve), Theme.S(28)));
                 }
             }
+            if (_hover == -2 && CanToggle) Theme.FillRound(g, Theme.Hover, ToggleBounds, Theme.Sf(7));
+            Theme.Glyph(g, CompactIcons ? "" : "", ToggleBounds,
+                CanToggle ? Theme.SubText : Theme.Faint);
+            _scroll = Math.Min(_scroll, ScrollLimit);
+            var state = g.Save();
+            g.SetClip(new Rectangle(0, NavigationTop, Width, ViewHeight), System.Drawing.Drawing2D.CombineMode.Intersect);
             for (int i = 0; i < Items.Length; i++)
             {
                 int gt;
                 ItemTop(i, out gt);
+
                 if (gt >= 0)
                 {
-                    var gr = new Rectangle(Theme.S(18), gt, Math.Max(1, Width - Theme.S(32)), Theme.S(20));
+                    var gr = new Rectangle(Theme.S(18), gt - _scroll, Math.Max(1, Width - Theme.S(32)), Theme.S(20));
                     TextRenderer.DrawText(g, Groups[i], Theme.BadgeFont, gr, Theme.Faint,
                         TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 }
@@ -572,6 +649,12 @@ namespace ClclModerno
                         TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 }
             }
+            if (ScrollLimit > 0 && ViewHeight > 0)
+            {
+                g.TranslateTransform(0, NavigationTop);
+                Theme.Scrollbar(g, new Size(Width - Theme.S(3), ViewHeight), ContentHeight, _scroll);
+            }
+            g.Restore(state);
         }
     }
 
@@ -873,7 +956,7 @@ namespace ClclModerno
                 var bsz = TextRenderer.MeasureText(g, BadgeText, Theme.BadgeFont, Size.Empty, TextFormatFlags.NoPadding);
                 int bw = Math.Max(Theme.S(46), bsz.Width + Theme.S(18));
                 int bh = Theme.S(22);
-                var pill = new Rectangle(Width - Theme.S(14) - bw, (Height - bh) / 2, bw, bh);
+                var pill = new Rectangle(Width - Theme.S(40) - bw, (Height - bh) / 2, bw, bh);
                 Theme.FillRound(g, Theme.Selected, pill, bh / 2f);
                 Theme.DrawRound(g, Color.FromArgb(Theme.IsDark ? 150 : 120, Theme.Accent), pill, bh / 2f);
                 TextRenderer.DrawText(g, BadgeText, Theme.BadgeFont, pill, Theme.AccentText,

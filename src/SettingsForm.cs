@@ -91,6 +91,14 @@ namespace ClclModerno
             _nav.SetBounds(0, 0, Theme.S(226), ClientSize.Height);
             _nav.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             Controls.Add(_nav);
+            _nav.ToggleRequested += () =>
+            {
+                _navCollapsed = !_nav.CompactIcons;
+                if (!_navCollapsed && _store.Settings.SidebarW < MinNavTextWidth)
+                    _store.Settings.SidebarW = 0;
+                LayoutNav();
+                Invalidate(true);
+            };
 
             int cx = _nav.Right, cw = ClientSize.Width - cx;
             for (int i = 0; i < _nav.Items.Length; i++)
@@ -742,10 +750,13 @@ namespace ClclModerno
 
         int SlimNavWidth { get { return Theme.S(58); } }
         int MinNavTextWidth { get { return Theme.S(172); } }
+        bool _navCollapsed;
+        bool CanExpandNav { get { return (_nav.Parent ?? (Control)this).ClientSize.Width - Theme.S(360) >= MinNavTextWidth; } }
         int NavWidth
         {
             get
             {
+                if (_navCollapsed || !CanExpandNav) return SlimNavWidth;
                 var host = _nav.Parent ?? (Control)this;
                 int slim = SlimNavWidth, textMin = MinNavTextWidth;
                 int maxN = Math.Max(slim, Math.Min(Theme.S(300), host.ClientSize.Width - Theme.S(360)));
@@ -765,7 +776,9 @@ namespace ClclModerno
             int navW = NavWidth;
             bool slim = navW <= SlimNavWidth + Theme.S(4);
             if (_nav.CompactIcons != slim) { _nav.CompactIcons = slim; _nav.Invalidate(); }
+            _nav.CanToggle = CanExpandNav;
             _nav.SetBounds(0, 0, navW, hostH);
+            _navSplit.Visible = !_navCollapsed;
             _navSplit.SetBounds(navW - Theme.S(3), 0, _navSplit.Width, hostH);
             _navSplit.BringToFront();
             int cw = Math.Max(1, hostW - navW);
