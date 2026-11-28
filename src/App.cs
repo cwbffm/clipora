@@ -44,7 +44,7 @@ namespace ClclModerno
         bool _historySaveFailed;
         readonly System.Windows.Forms.Timer _updateTimer = new System.Windows.Forms.Timer { Interval = 60000 };
         DateTime _nextUpdateCheck;
-        AutomaticUpdate.Package _pendingUpdate;
+
         bool _downloadingUpdate;
         bool _exiting;
 
@@ -909,7 +909,7 @@ namespace ClclModerno
             _settingsOpen = true;
             bool wasHidden = !_popup.Visible;
             bool previewBefore = _store.Settings.ShowPreview;
-            var f = new SettingsForm(_store);
+            var f = new SettingsForm(_store) { InstallUpdate = InstallUpdate };
             Action<SettingsForm> onClosed = null;
             onClosed = done =>
             {
@@ -1044,26 +1044,30 @@ namespace ClclModerno
         {
             if (!_store.Settings.AutoUpdate)
             {
-                if (_pendingUpdate != null) _pendingUpdate.Dispose();
-                _pendingUpdate = null;
                 _nextUpdateCheck = DateTime.MinValue;
                 return;
             }
 
-            if (_downloadingUpdate || _pendingUpdate != null || DateTime.UtcNow < _nextUpdateCheck ||
-                !AutomaticUpdate.Supports(Application.ExecutablePath)) return;
+            if (_downloadingUpdate || DateTime.UtcNow < _nextUpdateCheck) return;
             _downloadingUpdate = true;
             _nextUpdateCheck = DateTime.UtcNow.AddHours(6);
-            var update = await System.Threading.Tasks.Task.Run(() => AutomaticUpdate.Download());
+            var update = await System.Threading.Tasks.Task.Run(() => Updater.CheckLatest());
             _downloadingUpdate = false;
-            if (_exiting || !_store.Settings.AutoUpdate)
-            {
-                if (update != null) update.Dispose();
-                return;
-            }
-            _pendingUpdate = update;
-            if (update != null) _tray.ShowBalloonTip(5000, I18n.T("Clipora"),
-                I18n.T("Atualização pronta. Ela será instalada ao escolher Sair."), ToolTipIcon.Info);
+            if (!_exiting && _store.Settings.AutoUpdate && update.HasUpdate)
+                _tray.ShowBalloonTip(5000, I18n.T("Clipora"),
+                    I18n.T("Nova versão disponível em Configurações → Sobre."), ToolTipIcon.Info);
+        }
+
+        string InstallUpdate(AutomaticUpdate.Package package)
+        {
+            if (_snip.IsBusy) return I18n.T("Conclua a captura antes de instalar.");
+            SaveAll();
+            if (_historySaveFailed || _store.HistoryReadFailed)
+                return I18n.T("O Clipora não pôde confirmar o salvamento do histórico. A instalação foi adiada.");
+            if (!package.Launch(Application.ExecutablePath))
+                return I18n.T("Não foi possível iniciar o instalador.");
+            Shutdown();
+            return null;
         }
 
         void Exit()
@@ -1073,16 +1077,14 @@ namespace ClclModerno
                 I18n.T("O histórico ainda não foi salvo. Deseja sair mesmo assim?"),
                 I18n.T("Clipora — Histórico"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            Shutdown();
+        }
+
+        void Shutdown()
+        {
             _exiting = true;
             _updateTimer.Stop();
             _updateTimer.Dispose();
-            if (_pendingUpdate != null)
-            {
-                if (_store.Settings.AutoUpdate && !_historySaveFailed && !_store.HistoryReadFailed)
-                    _pendingUpdate.Launch(Application.ExecutablePath);
-                _pendingUpdate.Dispose();
-                _pendingUpdate = null;
-            }
             Native.UnwatchForeground(_fgHook); _fgHook = IntPtr.Zero;
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
             HotkeyBox.EditingChanged -= OnHotkeyEditingChanged;

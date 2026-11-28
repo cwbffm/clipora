@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -767,6 +767,8 @@ namespace ClclModerno
         readonly Store _store;
         readonly Action<Bitmap> _copy;
         bool _busy;
+
+        public bool IsBusy { get { return _busy; } }
 
         public SnipService(Store store, Action<Bitmap> copyToClipboard) { _store = store; _copy = copyToClipboard; }
 

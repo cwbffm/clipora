@@ -58,9 +58,11 @@ namespace ClclModerno
             return request;
         }
 
-        public static Package Download()
+        public static Package Download(Action<int> progress, out string error)
         {
             string dir = null;
+            error = null;
+            string stage = "consulta ao GitHub";
             try
             {
                 var request = Request(Updater.ApiUrl);
@@ -71,12 +73,13 @@ namespace ClclModerno
                 {
                     var buffer = new char[262145];
                     int length = reader.ReadBlock(buffer, 0, buffer.Length);
-                    if (length == buffer.Length) return null;
+                    if (length == buffer.Length) throw new IOException("Resposta muito grande.");
                     json = new string(buffer, 0, length);
                 }
                 Version version;
                 var asset = FindPackage(json, Updater.CurrentVersion, out version);
-                if (asset == null) return null;
+                if (asset == null) throw new IOException("Pacote compatível indisponível.");
+                stage = "download do instalador";
                 dir = Path.Combine(Path.GetTempPath(), "Clipora-update-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(dir);
                 string setup = Path.Combine(dir, "Setup.exe");
@@ -86,21 +89,27 @@ namespace ClclModerno
                 {
                     var buffer = new byte[65536];
                     long total = 0;
+                    int lastPercent = -1;
                     int n;
                     while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
                     {
                         total += n;
                         if (total > asset.size) throw new IOException("Tamanho inesperado.");
                         output.Write(buffer, 0, n);
+                        int percent = (int)(total * 100 / asset.size);
+                        if (progress != null && percent != lastPercent) progress(percent);
+                        lastPercent = percent;
                     }
                     if (total != asset.size) throw new IOException("Download incompleto.");
                 }
+                stage = "verificação SHA-256";
                 string hash = asset.digest.Substring(7);
                 if (!Verify(setup, hash)) throw new IOException("SHA-256 divergente.");
                 return new Package(dir, hash, version);
             }
             catch
             {
+                error = stage;
                 if (dir != null) Clean(dir);
                 return null;
             }
@@ -213,7 +222,12 @@ namespace ClclModerno
                 if (result != 0) System.Windows.Forms.MessageBox.Show("A atualização do Clipora não foi concluída. Código: " + result, "Clipora");
                 return result;
             }
-            catch { return 7; }
+            catch
+            {
+                try { if (File.Exists(args[3])) Process.Start(args[3]); } catch { }
+                System.Windows.Forms.MessageBox.Show("O Clipora não conseguiu concluir a instalação da atualização.", "Clipora");
+                return 7;
+            }
             finally { Clean(AppDomain.CurrentDomain.BaseDirectory); }
         }
     }

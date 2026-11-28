@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.7
+------------
+• Atualização iniciada em Configurações → Sobre, com progresso e verificação do instalador.
+• O Clipora instala e reabre após confirmação. A consulta automática apenas avisa.
+
 Versão 1.0.6
 ------------
 • A tela Sobre exibe a versão do executável no título e no selo.

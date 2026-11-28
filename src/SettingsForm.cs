@@ -30,6 +30,7 @@ namespace ClclModerno
         readonly ToggleSwitch _acrylic = new ToggleSwitch();
         readonly Segmented _density = new Segmented();
         readonly ToggleSwitch _autoUpdate = new ToggleSwitch();
+        public Func<AutomaticUpdate.Package, string> InstallUpdate;
         readonly ToggleSwitch _anims = new ToggleSwitch();
         public bool ClearRequested, TemplatesImported;
         /// <summary>Janela dona das caixas de diálogo (a janela principal, quando as Configurações estão embutidas).</summary>
@@ -628,42 +629,78 @@ namespace ClclModerno
 
             var checkUpd = new DarkButton { Text = I18n.T("Verificar atualizações"), Glyph = "\uE72C", Primary = true };
             checkUpd.SetBounds(data.Right + Theme.S(12), y, Theme.S(220), Theme.S(36));
-            bool checkingUpd = false;
-            checkUpd.Click += (o, e) =>
+            var updateStatus = MakeLabel("", Theme.Small, "sub");
+            updateStatus.SetBounds(Theme.S(28), y + Theme.S(46), aw, Theme.S(42));
+            updateStatus.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            var installUpd = new DarkButton { Text = I18n.T("Atualizar agora"), Glyph = "", Primary = true, Visible = false };
+            var githubUpd = new DarkButton { Text = I18n.T("Baixar pelo GitHub"), Visible = false };
+            installUpd.SetBounds(Theme.S(28), y + Theme.S(88), Theme.S(190), Theme.S(36));
+            githubUpd.SetBounds(installUpd.Right + Theme.S(10), installUpd.Top, Theme.S(190), Theme.S(36));
+            AutomaticUpdate.Package ready = null;
+            bool supported = AutomaticUpdate.Supports(Application.ExecutablePath);
+            string releaseUrl = Updater.ReleasesUrl;
+            Disposed += (o, e) => { if (ready != null) ready.Dispose(); };
+            githubUpd.Click += (o, e) =>
             {
-                if (checkingUpd) return;
-                checkingUpd = true;
-                checkUpd.Text = I18n.T("Verificando…");
-                System.Threading.ThreadPool.QueueUserWorkItem(_ =>
-                {
-                    var res = Updater.CheckLatest();
-                    try
-                    {
-                        if (!IsDisposed) BeginInvoke((Action)(() =>
-                        {
-                            checkingUpd = false;
-                            checkUpd.Text = I18n.T("Verificar atualizações");
-                            if (!res.Ok)
-                                DarkDialog.Confirm(DlgOwner ?? this, I18n.T("Não foi possível verificar atualizações agora. Verifique sua conexão ou tente novamente mais tarde."), true);
-                            else if (res.HasUpdate)
-                            {
-                                if (DarkDialog.Confirm(DlgOwner ?? this, I18n.F("Nova versão disponível: {0}! Deseja abrir a página de download no GitHub?", res.LatestTag)))
-                                    try { Process.Start(res.DownloadUrl); } catch { }
-                            }
-                            else
-                                DarkDialog.Confirm(DlgOwner ?? this, I18n.F("Você já está usando a versão mais recente ({0}).", Updater.CurrentVersionText), true);
-                        }));
-                    }
-                    catch { checkingUpd = false; }
-                });
+                try { Process.Start(releaseUrl); }
+                catch { updateStatus.Text = I18n.T("Não foi possível abrir o GitHub."); }
             };
-            _rebindLang.Add(() => { if (!checkingUpd) checkUpd.Text = I18n.T("Verificar atualizações"); });
-            pg.Controls.Add(checkUpd);
+            checkUpd.Click += async (o, e) =>
+            {
+                checkUpd.Enabled = installUpd.Enabled = false;
+                installUpd.Visible = githubUpd.Visible = false;
+                if (ready != null) { ready.Dispose(); ready = null; }
+                installUpd.Text = I18n.T("Atualizar agora");
+                updateStatus.Text = I18n.T("Verificando…");
+                var result = await System.Threading.Tasks.Task.Run(() => Updater.CheckLatest());
+                if (IsDisposed || Disposing) return;
+                checkUpd.Enabled = installUpd.Enabled = true;
+                if (!result.Ok)
+                    updateStatus.Text = I18n.T("Falha ao consultar o GitHub. Tente novamente.");
+                else if (!result.HasUpdate)
+                    updateStatus.Text = I18n.F("Você já está usando a versão mais recente ({0}).", Updater.CurrentVersionText);
+                else
+                {
+                    releaseUrl = result.DownloadUrl;
+                    updateStatus.Text = I18n.F("Versão disponível: {0}.", result.LatestTag);
+                    installUpd.Visible = supported && InstallUpdate != null;
+                    githubUpd.Visible = true;
+                }
+            };
+            installUpd.Click += async (o, e) =>
+            {
+                if (ready != null)
+                {
+                    string error = InstallUpdate(ready);
+                    if (error != null) updateStatus.Text = error;
+                    return;
+                }
+                checkUpd.Enabled = installUpd.Enabled = false;
+                updateStatus.Text = I18n.T("Preparando download…");
+                string failure = null;
+                var progress = new Progress<int>(percent =>
+                {
+                    if (!IsDisposed && !Disposing && !installUpd.Enabled)
+                        updateStatus.Text = percent == 100 ? I18n.T("Verificando o instalador…") : I18n.F("Baixando atualização… {0}%", percent);
+                });
+                var package = await System.Threading.Tasks.Task.Run(() => AutomaticUpdate.Download(((IProgress<int>)progress).Report, out failure));
+                if (IsDisposed || Disposing)
+                {
+                    if (package != null) package.Dispose();
+                    return;
+                }
+                checkUpd.Enabled = installUpd.Enabled = true;
+                ready = package;
+                installUpd.Text = I18n.T(ready == null ? "Tentar novamente" : "Reiniciar e instalar");
+                updateStatus.Text = ready == null
+                    ? I18n.F("Falha na etapa de {0}. Tente novamente ou baixe pelo GitHub.", failure)
+                    : I18n.T("Instalador verificado. Salve outras alterações em Configurações antes de reiniciar.");
+            };
+            _rebindLang.Add(() => checkUpd.Text = I18n.T("Verificar atualizações"));
+            pg.Controls.AddRange(new Control[] { checkUpd, updateStatus, installUpd, githubUpd });
             _autoUpdate.Checked = s.AutoUpdate;
-            _autoUpdate.Enabled = AutomaticUpdate.Supports(Application.ExecutablePath);
-            y = Row(pg, y + Theme.S(52), "Atualizar automaticamente",
-                _autoUpdate.Enabled ? "Baixa em segundo plano e instala quando você escolhe Sair."
-                    : "Disponível no modo portátil e nas instalações feitas para o usuário atual.", _autoUpdate, 0);
+            y = Row(pg, y + Theme.S(136), "Avisar sobre novas versões",
+                "Consulta publicações em segundo plano. A instalação começa quando você confirma em Sobre.", _autoUpdate, 0);
 
             // ---------- Botões ----------
             _bar = new Panel { Bounds = new Rectangle(cx, ClientSize.Height - Theme.S(66), cw, Theme.S(66)), Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
