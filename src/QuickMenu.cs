@@ -336,6 +336,26 @@ namespace ClclModerno
             public bool ClipPinned, IsDanger;
             public Color ClipColor { get; set; }
             public bool PointerOver { get; private set; }
+            public Action<MenuRow> PreviewRequested;
+            bool _previewPressed;
+            public Rectangle PreviewBounds
+            {
+                get { return new Rectangle(Math.Max(0, Width - Theme.S(52)), (Height - Theme.S(24)) / 2, Theme.S(42), Theme.S(24)); }
+            }
+
+            protected override void OnMouseDown(MouseEventArgs e)
+            {
+                _previewPressed = e.Button == MouseButtons.Left && PreviewRequested != null && PreviewBounds.Contains(e.Location);
+                if (!_previewPressed) base.OnMouseDown(e);
+            }
+
+            protected override void OnMouseUp(MouseEventArgs e)
+            {
+                if (!_previewPressed) { base.OnMouseUp(e); return; }
+                _previewPressed = false;
+                if (e.Button == MouseButtons.Left && PreviewBounds.Contains(e.Location) && PreviewRequested != null)
+                    PreviewRequested(this);
+            }
 
             public void SetPointerOver(bool value)
             {
@@ -549,6 +569,47 @@ namespace ClclModerno
             return s.Length > take ? sub.TrimEnd() + "…" : sub;
         }
 
+        void ToggleTextPreview(MenuRow row)
+        {
+            var owner = row.Owner;
+            var clip = row.Tag as ClipItem;
+            if (owner == null || !owner.Items.Contains(row) || clip == null ||
+                clip.Kind != ClipKind.Text || clip.Sensitive && !clip.Reveal || string.IsNullOrEmpty(clip.Text)) return;
+
+            int next = owner.Items.IndexOf(row) + 1;
+            var previous = owner.Items.Cast<ToolStripItem>().FirstOrDefault(item => item.Tag is MenuRow);
+            bool close = previous != null && ReferenceEquals(previous.Tag, row);
+            if (previous != null)
+            {
+                owner.Items.Remove(previous);
+                previous.Dispose();
+                next = owner.Items.IndexOf(row) + 1;
+            }
+            if (!close)
+            {
+                int length = Math.Min(600, clip.Text.Length);
+                if (length < clip.Text.Length && char.IsHighSurrogate(clip.Text[length - 1])) length--;
+                string text = clip.Text.Substring(0, length);
+                if (length < clip.Text.Length) text += "…";
+                var label = new Label
+                {
+                    AutoSize = false, AutoEllipsis = true, UseMnemonic = false,
+                    BackColor = Theme.Surface2, ForeColor = Theme.Text, Font = Theme.Ui,
+                    Padding = new Padding(Theme.S(10), Theme.S(5), Theme.S(10), Theme.S(5)),
+                    AccessibleName = I18n.T("Prévia do texto"), Text = text
+                };
+                var host = new ToolStripControlHost(label)
+                {
+                    Tag = row, AutoSize = false,
+                    Size = new Size(Math.Max(Theme.S(90), row.Width - Theme.S(24)), Theme.S(76)),
+                    Margin = new Padding(Theme.S(10), Theme.S(2), Theme.S(10), Theme.S(4))
+                };
+                owner.Items.Insert(next, host);
+            }
+            if (owner.Visible && owner is ToolStripDropDown)
+                owner.Location = FitPosition(owner.Location, owner.Size, Screen.FromControl(owner).WorkingArea);
+        }
+
         // ---------- itens ----------
         ToolStripMenuItem ClipEntry(ClipItem it, int number)
         {
@@ -566,10 +627,10 @@ namespace ClclModerno
                 : null;
             mi.Image = mi.Image ?? Glyph(t.Glyph, t.Color, true);
             mi.ImageScaling = ToolStripItemImageScaling.SizeToFit;
-            if (it.Kind == ClipKind.Text && !(it.Sensitive && !it.Reveal))
+            if (it.Kind == ClipKind.Text)
             {
-                var tip = it.Text.Length > 500 ? it.Text.Substring(0, 500) + "…" : it.Text;
-                mi.ToolTipText = tip;
+                mi.AutoToolTip = false;
+                if ((!it.Sensitive || it.Reveal) && !string.IsNullOrEmpty(it.Text)) mi.PreviewRequested = ToggleTextPreview;
             }
             else if (it.Kind == ClipKind.Files) mi.ToolTipText = it.Text;
             else if (!it.Sensitive || it.Reveal) mi.ToolTipText = it.Preview;

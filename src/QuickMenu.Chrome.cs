@@ -261,6 +261,7 @@ namespace ClclModerno
                 Keys k = keyData & Keys.KeyCode;
                 if (k == Keys.Escape) EscPressed = true;
                 if (k == Keys.Menu || k == Keys.LMenu || k == Keys.RMenu) return true;
+                if (keyData == Keys.Space && TryPreviewSelected()) return true;
                 return base.ProcessDialogKey(keyData);
             }
 
@@ -269,6 +270,7 @@ namespace ClclModerno
                 Keys k = keyData & Keys.KeyCode;
                 if (k == Keys.Escape) EscPressed = true;
                 if (k == Keys.Menu || k == Keys.LMenu || k == Keys.RMenu) return true;
+                if (keyData == Keys.Space && TryPreviewSelected()) return true;
                 return base.ProcessCmdKey(ref msg, keyData);
             }
 
@@ -283,6 +285,16 @@ namespace ClclModerno
             {
                 if (TypeChar(c)) return true;
                 return base.ProcessMnemonic(c);
+            }
+
+            bool TryPreviewSelected()
+            {
+                if (ContainsFocus && Controls.OfType<Control>().Any(c => c.ContainsFocus)) return false;
+                var row = Items.OfType<MenuRow>().FirstOrDefault(item => item.Selected && item.PreviewRequested != null)
+                    ?? _hoverRow;
+                if (row == null || row.PreviewRequested == null) return false;
+                row.PreviewRequested(row);
+                return true;
             }
 
             bool TypeChar(char c)
@@ -446,11 +458,18 @@ namespace ClclModerno
                     TextRenderer.DrawText(e.Graphics, row.ClipKey, Theme.BadgeFont, capRect, activeRow ? Theme.AccentText : Theme.SubText, flags | TextFormatFlags.HorizontalCenter);
                     bounds.X += keyWidth + gap;
                     int rightReserve = Theme.S(row.HasDropDownItems ? 26 : 12) + (row.ClipPinned ? Theme.S(18) : 0);
+                    if (row.PreviewRequested != null)
+                    {
+                        rightReserve += Theme.S(48);
+                        var preview = row.PreviewBounds;
+                        Theme.FillAndDrawRound(e.Graphics, activeRow ? Theme.Selected : Theme.Surface2, Theme.Border, preview, Theme.Sf(6));
+                        Theme.Text1(e.Graphics, I18n.T("Ver"), Theme.SmallBold, Theme.AccentText, preview, TextFormatFlags.HorizontalCenter);
+                    }
                     bounds.Width = Math.Max(0, e.Item.Width - bounds.X - rightReserve);
                     TextRenderer.DrawText(e.Graphics, row.ClipLabel, e.TextFont, bounds, e.TextColor, flags | TextFormatFlags.EndEllipsis);
                     if (row.ClipPinned)
                     {
-                        int px = e.Item.Width - Theme.S(row.HasDropDownItems ? 40 : 24);
+                        int px = e.Item.Width - Theme.S(row.HasDropDownItems ? 40 : 24) - (row.PreviewRequested != null ? Theme.S(48) : 0);
                         Theme.Glyph(e.Graphics, Theme.GPin, new Rectangle(px, 0, Theme.S(16), e.Item.Height), Theme.Pin, Theme.IconSmall);
                     }
                     return;

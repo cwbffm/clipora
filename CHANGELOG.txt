@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.19
+-------------
+• Prévia de texto sob demanda no Alt+C, pelo botão Ver ou pela tecla Espaço na linha selecionada.
+
 Versão 1.0.18
 -------------
 • Falhas ao gravar configurações e modelos são sinalizadas, inclusive no salvamento em segundo plano.
