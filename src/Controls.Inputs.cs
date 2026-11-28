@@ -291,7 +291,7 @@ namespace ClclModerno
     /// <summary>Botão arredondado.</summary>
     internal class DarkButton : PaintedControl
     {
-        public bool Primary, Danger, Ghost;
+        public bool Primary, Danger;
         public string Glyph;
         bool _hover, _down;
         public DarkButton() { Height = Theme.S(34); Cursor = Cursors.Hand; Font = Theme.Ui; }
@@ -306,22 +306,11 @@ namespace ClclModerno
             Fill.Bg(this, g, Parent != null ? Parent.BackColor : Theme.Bg);
             Theme.Smooth(g);
             var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
-            if (Ghost)
-            {
-                if (Enabled && (_hover || _down))
-                {
-                    Color gb = _down ? Theme.Blend(Theme.Hover, Theme.IsDark ? Color.Black : Color.Gray, 0.12f) : Theme.Hover;
-                    Theme.FillRound(g, gb, r, Theme.Sf(8));
-                }
-            }
-            else
-            {
-                Color bg = !Enabled ? Theme.Surface2 : Primary ? (_hover ? Theme.Accent : Theme.AccentDim) : (_hover ? Theme.Hover : Theme.Surface);
-                if (Enabled && _down) bg = Theme.Blend(bg, Theme.IsDark ? Color.Black : Color.Gray, 0.12f);
-                Theme.FillRound(g, bg, r, Theme.Sf(8));
-                if (!Primary) Theme.DrawRound(g, _hover && Enabled ? Color.FromArgb(145, Danger ? Theme.Danger : Theme.Accent) : Theme.Border, r, Theme.Sf(8));
-            }
-            Color ink = !Enabled ? Theme.Faint : Danger ? Theme.Danger : (Primary ? Theme.OnAccent : (Ghost && !_hover ? Theme.SubText : Theme.Text));
+            Color bg = !Enabled ? Theme.Surface2 : Primary ? (_hover ? Theme.Accent : Theme.AccentDim) : (_hover ? Theme.Hover : Theme.Surface);
+            if (Enabled && _down) bg = Theme.Blend(bg, Theme.IsDark ? Color.Black : Color.Gray, 0.12f);
+            Theme.FillRound(g, bg, r, Theme.Sf(8));
+            if (!Primary) Theme.DrawRound(g, _hover && Enabled ? Color.FromArgb(145, Danger ? Theme.Danger : Theme.Accent) : Theme.Border, r, Theme.Sf(8));
+            Color ink = !Enabled ? Theme.Faint : Danger ? Theme.Danger : (Primary ? Theme.OnAccent : Theme.Text);
             if (string.IsNullOrEmpty(Glyph)) TextRenderer.DrawText(g, Text, Font, Rectangle.Inflate(ClientRectangle, -Theme.S(4), 0), ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
             else if (string.IsNullOrEmpty(Text) || Width < Theme.S(64)) Theme.Glyph(g, Glyph, ClientRectangle, ink);
             else

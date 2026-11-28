@@ -38,8 +38,6 @@ namespace ClclModerno
         readonly ItemList _history = new ItemList();
         readonly EdgePanel _histPanel = new EdgePanel { Tag = "opaque" };
         readonly EdgePanel _columns = new EdgePanel();
-        readonly DarkButton _optionsButton = new DarkButton();
-        readonly ContextMenuStrip _windowOptions = new ContextMenuStrip();
         readonly FilterChips _chips = new FilterChips();
         readonly Breadcrumb _histCrumb = new Breadcrumb { RootName = "Histórico", Dock = DockStyle.Top, Visible = false };
         readonly List<KeyValuePair<string, string>> _histStack = new List<KeyValuePair<string, string>>();
@@ -130,17 +128,6 @@ namespace ClclModerno
             };
             _columns.Resize += (sender, ev) => _columns.Invalidate();
             _histPanel.Controls.Add(_columns);
-            _optionsButton.TabStop = false;
-            _optionsButton.Ghost = true;
-            _optionsButton.Text = "⋮";
-            _optionsButton.AccessibleName = I18n.T("Opções da janela");
-            Controls.Add(_optionsButton);
-            _windowOptions.Renderer = new DarkMenuRenderer();
-            _windowOptions.ShowImageMargin = false;
-            _windowOptions.Padding = new Padding(Theme.S(4));
-            _windowOptions.Font = Theme.Ui;
-            _windowOptions.HandleCreated += (s, e) => Native.ApplyFrame(_windowOptions.Handle, Theme.IsDark, true);
-            _optionsButton.Click += (sender, ev) => _windowOptions.Show(_optionsButton, new Point(0, _optionsButton.Height));
             _histCrumb.Navigate += NavigateHistoryBreadcrumb;
             _histPanel.Controls.Add(_histCrumb);
             _histPanel.Controls.Add(_chips);
@@ -219,7 +206,7 @@ namespace ClclModerno
             _menu.Closed += (s, e) => _search.Box.Focus();
 
             Deactivate += (s, e) => { if (CanAutoHide) BeginInvoke((Action)(() => ClickedOutside(Native.GetForegroundWindow()))); };
-            Disposed += (sender, e) => { I18n.Changed -= ApplyLanguage; Theme.Changed -= OnThemeChanged; _windowOptions.Dispose(); if (_animTimer != null) _animTimer.Dispose(); };
+            Disposed += (sender, e) => { I18n.Changed -= ApplyLanguage; Theme.Changed -= OnThemeChanged; if (_animTimer != null) _animTimer.Dispose(); };
             Theme.Changed += OnThemeChanged;
             ApplySize();
             Theme.Restyle(this);
@@ -390,7 +377,7 @@ namespace ClclModerno
             foreach (var c in list) host.Controls.Add(c);
             host.Resize += (s, e) => f.LayoutNav();
             f.LayoutNav();
-            foreach (Control c in new Control[] { _search, _sidebar, _navSplit, _optionsButton, _histPanel, _tplPanel, _emojiPanel, _preview, _split, _footer }) c.Visible = false;
+            foreach (Control c in new Control[] { _search, _sidebar, _navSplit, _histPanel, _tplPanel, _emojiPanel, _preview, _split, _footer }) c.Visible = false;
             _embedded = host;
             Controls.Add(host);
             host.BringToFront();
@@ -412,7 +399,7 @@ namespace ClclModerno
             _embedded = null; _settings = null;
             _header.Caption = "Clipora";
             _header.Invalidate();
-            foreach (Control c in new Control[] { _search, _sidebar, _navSplit, _optionsButton, _footer }) c.Visible = true;
+            foreach (Control c in new Control[] { _search, _sidebar, _navSplit, _footer }) c.Visible = true;
             _preview.Visible = PreviewOn; _split.Visible = PreviewOn;
             if (_boundsBeforeEmbed.HasValue && !Maximized) { _applyingSize = true; Bounds = _boundsBeforeEmbed.Value; _applyingSize = false; }
             _boundsBeforeEmbed = null;
@@ -651,8 +638,6 @@ namespace ClclModerno
             int searchW = Math.Max(Theme.S(80), contentW - Theme.S(20));
             int searchH = Theme.S(SearchBox.PanelHeight);
             _search.SetBounds(searchLeft, bodyTop, searchW, searchH);
-            _optionsButton.SetBounds(_header.Right - Theme.S(136), _header.Top + Theme.S(3), Theme.S(28), Theme.S(28));
-            _optionsButton.BringToFront();
 
             int top = _search.Bottom + Theme.S(6);
             bool slimNav = navWidth <= SlimNavWidth + Theme.S(4);

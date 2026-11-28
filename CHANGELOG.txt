@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.9
+------------
+• Removido o botão de três pontos da barra superior da janela principal.
+
 Versão 1.0.8
 ------------
 • Removido o botão de mostrar ou ocultar a prévia da janela principal.
