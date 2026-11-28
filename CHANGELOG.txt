@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.10
+------------
+• Barras laterais com ícones revisados e rótulos em uma linha.
+• A gravação do histórico trata a falha 0x80070497 com uma substituição alternativa que protege o arquivo anterior.
+
 Versão 1.0.9
 ------------
 • Removido o botão de três pontos da barra superior da janela principal.

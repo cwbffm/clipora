@@ -1046,6 +1046,27 @@ namespace ClclModerno
             return n;
         }
 
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "MoveFileExW",
+            CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+        static extern bool MoveFileEx(string source, string destination, uint flags);
+
+        static void ReplaceSavedFile(string temporary, string destination)
+        {
+            try { File.Replace(temporary, destination, null); }
+            catch (IOException ex)
+            {
+                // ERROR_UNABLE_TO_REMOVE_REPLACED: use a same-directory rename without deleting the old file first.
+                if ((ex.HResult & 0xffff) != 1175) throw;
+                const uint replaceExisting = 1, writeThrough = 8;
+                if (!MoveFileEx(temporary, destination, replaceExisting | writeThrough))
+                {
+                    int code = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
+                    throw new IOException(new System.ComponentModel.Win32Exception(code).Message,
+                        unchecked((int)0x80070000) | code);
+                }
+            }
+        }
+
         static void SafeWrite(string path, byte[] data)
         {
             var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -1060,14 +1081,14 @@ namespace ClclModerno
                 {
                     try
                     {
-                        if (File.Exists(path)) File.Replace(tmp, path, null);
+                        if (File.Exists(path)) ReplaceSavedFile(tmp, path);
                         else File.Move(tmp, path);
                         return;
                     }
                     catch (IOException ex)
                     {
                         int code = ex.HResult & 0xffff;
-                        if (attempt >= 5 || (code != 32 && code != 33)) throw;
+                        if (attempt >= 5 || (code != 32 && code != 33 && code != 1175)) throw;
                         System.Threading.Thread.Sleep(40 << attempt);
                     }
                 }

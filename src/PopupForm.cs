@@ -90,7 +90,7 @@ namespace ClclModerno
             _search.Box.TextChanged += (sender, e) => _searchCue.Visible = !_search.Box.Focused && _search.Box.TextLength == 0;
             _tabs.Tabs = new[] { I18n.T("Histórico"), I18n.T("Modelos"), I18n.T("Emojis"), I18n.T("Símbolos") };
             _nav.Items = _tabs.Tabs;
-            _nav.Glyphs = new[] { Theme.GClock, Theme.GFolder, "", "" };
+            _nav.Glyphs = new[] { Theme.GClock, Theme.GFolder, "\uE899", "\uE8D2" };
             _nav.Changed += index => _tabs.Selected = index;
             _captureNav.Text = I18n.T("Captura de tela");
             _settingsNav.Text = I18n.T("Configurações");

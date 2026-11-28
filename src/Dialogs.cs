@@ -482,7 +482,7 @@ namespace ClclModerno
                 {
                     groupTop = -1;
                 }
-                if (k < index) y += Theme.S(34);
+                if (k < index) y += Theme.S(38);
             }
             return y;
         }
@@ -490,7 +490,7 @@ namespace ClclModerno
         {
             int gt;
             int pad = CompactIcons ? Theme.S(8) : Theme.S(10);
-            return new Rectangle(pad, ItemTop(i, out gt), Math.Max(Theme.S(24), Width - pad * 2), Theme.S(32));
+            return new Rectangle(pad, ItemTop(i, out gt), Math.Max(Theme.S(24), Width - pad * 2), Theme.S(36));
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
@@ -500,7 +500,7 @@ namespace ClclModerno
             {
                 _hover = h;
                 Invalidate();
-                _tip.SetToolTip(this, CompactIcons && h >= 0 && h < Items.Length ? Items[h] : "");
+                _tip.SetToolTip(this, h >= 0 ? Items[h] : "");
             }
         }
         protected override void OnMouseLeave(EventArgs e) { if (_hover != -1) { _hover = -1; _tip.SetToolTip(this, ""); Invalidate(); } }
@@ -541,7 +541,7 @@ namespace ClclModerno
             for (int i = 0; i < Items.Length; i++)
             {
                 int gt;
-                int iy = ItemTop(i, out gt);
+                ItemTop(i, out gt);
                 if (gt >= 0)
                 {
                     var gr = new Rectangle(Theme.S(18), gt, Math.Max(1, Width - Theme.S(32)), Theme.S(20));
@@ -569,7 +569,7 @@ namespace ClclModerno
                     if (i < Glyphs.Length) Theme.Glyph(g, Glyphs[i], new Rectangle(r.X + Theme.S(10), r.Y, Theme.S(22), r.Height), fg);
                     var textBounds = new Rectangle(r.X + Theme.S(38), r.Y, Math.Max(1, r.Width - Theme.S(46)), r.Height);
                     TextRenderer.DrawText(g, Items[i], sel ? Theme.UiBold : Theme.Ui, textBounds, fg,
-                        TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                        TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 }
             }
         }
