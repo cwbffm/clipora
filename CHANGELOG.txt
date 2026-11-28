@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.12
+------------
+• Barras laterais com ícones preenchidos de 18 px, linhas de 40 px e 12 px entre o ícone e o texto.
+
 Versão 1.0.11
 ------------
 • Botão para recolher ou expandir as barras laterais da janela principal e de Configurações.

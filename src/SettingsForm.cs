@@ -86,7 +86,7 @@ namespace ClclModerno
             Action syncAboutClip = null;
             _nav.VersionBadge = Updater.CurrentVersionText;
             _nav.Items = new[] { I18n.T("Geral"), I18n.T("Aparência"), I18n.T("Menu rápido"), I18n.T("Histórico e privacidade"), I18n.T("Modelos e pastas"), I18n.T("Captura de tela"), I18n.T("Notas da versão"), I18n.T("Sobre") };
-            _nav.Glyphs = new[] { Theme.GSettings, "\uE790", "\uE8FD", "\uE72E", Theme.GFolder, "\uE722", "\uE8A5", "\uE946" };
+            _nav.Glyphs = new[] { "settings", "appearance", "menu", "privacy", "folder", "camera", "notes", "info" };
             _nav.Groups = new[] { I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("SISTEMA"), I18n.T("SISTEMA") };
             _nav.SetBounds(0, 0, Theme.S(226), ClientSize.Height);
             _nav.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
