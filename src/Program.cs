@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.3.0")]
-[assembly: AssemblyFileVersion("1.0.3.0")]
+[assembly: AssemblyVersion("1.0.4.0")]
+[assembly: AssemblyFileVersion("1.0.4.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -116,7 +116,7 @@ namespace ClclModerno
             // Emojis & 5 Temas adaptativos
             EmojiData.Load();
             check("EmojiData carregado", EmojiData.All.Count > 1000 && EmojiData.Search("coração", 0).Count > 0);
-            check("4 temas padronizados", Theme.PresetNames.Length == 4);
+            check("5 temas padronizados", Theme.PresetNames.Length == 5);
             Theme.Preset = 0; Theme.AccentChoice = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply();
             var darkMint = Theme.Bg;
             Theme.Mode = ThemeMode.Light; Theme.Apply();
@@ -128,6 +128,10 @@ namespace ClclModerno
             check("Preto sempre escuro", Theme.IsDark && Theme.Bg == Color.FromArgb(0x08, 0x08, 0x0A));
             Theme.Preset = 3; Theme.Mode = ThemeMode.Dark; Theme.Apply();
             check("Branco sempre claro", !Theme.IsDark && Theme.Surface.ToArgb() == Color.White.ToArgb());
+            Theme.Preset = Theme.DefaultPreset; Theme.Mode = ThemeMode.Dark; Theme.Apply();
+            check("Grafite Âmbar tem destaque âmbar no modo escuro", Theme.IsDark && Theme.Accent == Color.FromArgb(0xF5, 0xBA, 0x55));
+            Theme.Mode = ThemeMode.Light; Theme.Apply();
+            check("Grafite Âmbar adapta ao modo claro", !Theme.IsDark && Theme.Accent == Color.FromArgb(0x9B, 0x57, 0x0A));
             Theme.CustomAccent = Color.FromArgb(0x12, 0xAB, 0x34); Theme.AccentChoice = 7; Theme.Apply();
             check("Cor RGB personalizada aplicada", Theme.Accent == Color.FromArgb(0x12, 0xAB, 0x34));
             Theme.AccentChoice = 0; Theme.Preset = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply();
@@ -301,6 +305,8 @@ namespace ClclModerno
         {
             if (args.Length >= 2 && args[0] == "--preview") { Preview.Run(args[1]); return 0; }
             if (args.Length >= 1 && args[0] == "--selftest") return SelfTest();
+
+            if (args.Length > 0 && args[0] == "--apply-update") return AutomaticUpdate.Apply(args);
 
             bool created;
             using (var mutex = new Mutex(true, "Clipora_SingleInstance", out created))

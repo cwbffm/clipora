@@ -283,13 +283,16 @@ namespace ClclModerno
 
         static void DrawListRow(Graphics g, Rectangle r, bool sel, bool hover)
         {
-            float rad = Theme.Sf(9);
-            var card = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1f, r.Height - 1f);
-            Color fill = sel ? Theme.Selected : (hover ? Theme.Hover : Theme.Surface);
-            Color border = sel ? Color.FromArgb(175, Theme.Accent) : Theme.Border;
-            Theme.FillAndDrawRound(g, fill, border, card, rad, 1f);
-            if (sel)
-                Theme.FillRound(g, Theme.Accent, new RectangleF(r.X + Theme.S(3), r.Y + Theme.S(10), Theme.S(3), Math.Max(Theme.S(8), r.Height - Theme.S(20))), Theme.Sf(1.5f));
+            var row = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1f, r.Height - 1f);
+            if (sel || hover)
+            {
+                Color border = sel ? Theme.Blend(Theme.DesktopBorder, Theme.Accent, 0.32f) : Theme.DesktopBorder;
+                Theme.FillAndDrawRound(g, sel ? Theme.Selected : Theme.Hover, border, row, Theme.Sf(6));
+            }
+            else
+            {
+                g.DrawLine(Theme.PenOf(Theme.Border), r.Left + Theme.S(8), r.Bottom - 1, r.Right - Theme.S(8), r.Bottom - 1);
+            }
         }
 
         void DrawTemplateItem(Graphics g, object o, Rectangle r, bool sel, bool hover, int index)

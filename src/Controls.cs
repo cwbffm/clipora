@@ -29,6 +29,14 @@ namespace ClclModerno
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
         }
 
+        public bool UseBackdrop { get; set; }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            if (UseBackdrop) Fill.Bg(this, e.Graphics, Theme.Surface);
+            else base.OnPaintBackground(e);
+        }
+
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == ResizeEdge.WM_NCHITTEST && ResizeEdge.IsOnEdge(this, m.LParam)) { m.Result = (IntPtr)ResizeEdge.HTTRANSPARENT; return; }
@@ -763,6 +771,7 @@ namespace ClclModerno
             var g = e.Graphics;
             Fill.Bg(this, g, Theme.Bg);
             Theme.Smooth(g);
+            Theme.DrawDesktopTint(g, ClientRectangle, 0f);
             int lsz = Theme.S(18);
             if (_logo == null || _logoSz != lsz) { if (_logo != null) _logo.Dispose(); _logo = Theme.AppBitmap(lsz); _logoSz = lsz; }
             g.DrawImage(_logo, Theme.S(12), (Height - lsz) / 2, lsz, lsz);

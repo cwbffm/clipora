@@ -1,0 +1,220 @@
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+using Microsoft.Win32;
+
+namespace ClclModerno
+{
+    internal static class AutomaticUpdate
+    {
+        const int MaxPackage = 100 * 1024 * 1024;
+        const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F6E3C21-5B4A-4D7E-9A1C-4C1B0FA10001}_is1";
+
+        public sealed class Release
+        {
+            public string tag_name { get; set; }
+            public bool draft { get; set; }
+            public bool prerelease { get; set; }
+            public Asset[] assets { get; set; }
+        }
+
+        public sealed class Asset
+        {
+            public string name { get; set; }
+            public string state { get; set; }
+            public string browser_download_url { get; set; }
+            public string digest { get; set; }
+            public long size { get; set; }
+        }
+
+        public static Asset FindPackage(string json, Version installed, out Version version)
+        {
+            version = null;
+            var release = new JavaScriptSerializer().Deserialize<Release>(json);
+            if (release == null || release.draft || release.prerelease ||
+                !Regex.IsMatch(release.tag_name ?? "", @"^v\d+\.\d+\.\d+$") ||
+                !Updater.TryParseVersion(release.tag_name, out version) || version <= installed ||
+                release.assets == null) return null;
+            string name = "Clipora-" + version + "-Setup.exe";
+            string url = "https://github.com/" + Updater.Repo + "/releases/download/" + release.tag_name + "/" + name;
+            return release.assets.FirstOrDefault(a => a != null && a.name == name && a.state == "uploaded" &&
+                a.browser_download_url == url && a.size > 0 && a.size <= MaxPackage &&
+                Regex.IsMatch(a.digest ?? "", @"^sha256:[a-fA-F0-9]{64}$"));
+        }
+
+        static HttpWebRequest Request(string url)
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            request.UserAgent = "Clipora/" + Updater.CurrentVersionText;
+            request.Timeout = 10000;
+            request.ReadWriteTimeout = 10000;
+            return request;
+        }
+
+        public static Package Download()
+        {
+            string dir = null;
+            try
+            {
+                var request = Request(Updater.ApiUrl);
+                request.Accept = "application/vnd.github+json";
+                string json;
+                using (var response = request.GetResponse())
+                using (var reader = new StreamReader(response.GetResponseStream()))
+                {
+                    var buffer = new char[262145];
+                    int length = reader.ReadBlock(buffer, 0, buffer.Length);
+                    if (length == buffer.Length) return null;
+                    json = new string(buffer, 0, length);
+                }
+                Version version;
+                var asset = FindPackage(json, Updater.CurrentVersion, out version);
+                if (asset == null) return null;
+                dir = Path.Combine(Path.GetTempPath(), "Clipora-update-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(dir);
+                string setup = Path.Combine(dir, "Setup.exe");
+                using (var response = Request(asset.browser_download_url).GetResponse())
+                using (var input = response.GetResponseStream())
+                using (var output = File.Create(setup))
+                {
+                    var buffer = new byte[65536];
+                    long total = 0;
+                    int n;
+                    while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        total += n;
+                        if (total > asset.size) throw new IOException("Tamanho inesperado.");
+                        output.Write(buffer, 0, n);
+                    }
+                    if (total != asset.size) throw new IOException("Download incompleto.");
+                }
+                string hash = asset.digest.Substring(7);
+                if (!Verify(setup, hash)) throw new IOException("SHA-256 divergente.");
+                return new Package(dir, hash, version);
+            }
+            catch
+            {
+                if (dir != null) Clean(dir);
+                return null;
+            }
+        }
+
+        public static bool Verify(string file, string expected)
+        {
+            using (var stream = File.OpenRead(file))
+            using (var sha = SHA256.Create())
+                return string.Equals(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", ""),
+                    expected, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool Supports(string exe)
+        {
+            var dir = Path.GetDirectoryName(exe);
+            if (File.Exists(Path.Combine(dir, "portable.flag")) || File.Exists(Path.Combine(dir, "Clipora.portable"))) return true;
+            using (var key = Registry.CurrentUser.OpenSubKey(UninstallKey))
+            {
+                var location = key == null ? null : key.GetValue("InstallLocation") as string;
+                return !string.IsNullOrEmpty(location) &&
+                    string.Equals(location.TrimEnd('\\'), dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        static string Quote(string value) { return "\"" + value + "\""; }
+
+        public sealed class Package : IDisposable
+        {
+            readonly string _dir, _hash;
+            readonly Version _version;
+            bool _launched;
+
+            public Package(string dir, string hash, Version version)
+            {
+                _dir = dir; _hash = hash; _version = version;
+            }
+
+            public bool Launch(string exe)
+            {
+                try
+                {
+                    string helper = Path.Combine(_dir, "Update.exe");
+                    File.Copy(exe, helper, true);
+                    using (var owner = Process.GetCurrentProcess())
+                    using (var process = Process.Start(new ProcessStartInfo(helper,
+                        "--apply-update " + owner.Id.ToString(CultureInfo.InvariantCulture) + " " +
+                        owner.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture) + " " +
+                        Quote(exe) + " " + _hash + " " + _version)
+                    { UseShellExecute = false, CreateNoWindow = true }))
+                        return _launched = process != null;
+                }
+                catch { return false; }
+            }
+
+            public void Dispose() { if (!_launched) Clean(_dir); }
+        }
+
+        static void Clean(string dir)
+        {
+            try { File.Delete(Path.Combine(dir, "Setup.exe")); } catch { }
+            try { File.Delete(Path.Combine(dir, "Update.exe")); } catch { }
+            try { Directory.Delete(dir); } catch { }
+        }
+
+        public static int Install(string setup, string hash, string exe, Version version, bool portable)
+        {
+            if (!Verify(setup, hash)) return 2;
+            string dir = Path.GetDirectoryName(exe);
+            var before = FileVersionInfo.GetVersionInfo(exe);
+            if (version <= new Version(before.FileMajorPart, before.FileMinorPart, before.FileBuildPart)) return 3;
+            string args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RESTARTEXITCODE=3010 /CURRENTUSER /NOFORCECLOSEAPPLICATIONS /DIR=" +
+                Quote(dir) + (portable ? " /PORTABLE" : "");
+            using (var process = Process.Start(new ProcessStartInfo(setup, args) { UseShellExecute = false, CreateNoWindow = true }))
+            {
+                if (process == null) return 4;
+                process.WaitForExit();
+                if (process.ExitCode != 0) return process.ExitCode;
+            }
+            var installed = FileVersionInfo.GetVersionInfo(exe);
+            return version == new Version(installed.FileMajorPart, installed.FileMinorPart, installed.FileBuildPart) ? 0 : 5;
+        }
+
+        public static int Apply(string[] args)
+        {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+            string name = Path.GetFileName(baseDir);
+            string parent = Path.GetDirectoryName(baseDir);
+            if (args.Length != 6 || !Regex.IsMatch(name, @"^Clipora-update-[a-f0-9]{32}$") ||
+                !string.Equals(parent, Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(Path.GetFileName(System.Reflection.Assembly.GetExecutingAssembly().Location),
+                    "Update.exe", StringComparison.OrdinalIgnoreCase)) return 1;
+            string setup = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Setup.exe");
+            try
+            {
+                int pid; long started; Version version;
+                string exe = args[3];
+                if (!int.TryParse(args[1], out pid) || !long.TryParse(args[2], out started) ||
+                    !Version.TryParse(args[5], out version) || !Supports(exe)) return 1;
+                try
+                {
+                    using (var owner = Process.GetProcessById(pid))
+                        if (owner.StartTime.ToUniversalTime().Ticks == started && !owner.WaitForExit(30000)) return 6;
+                }
+                catch (ArgumentException) { }
+                string dir = Path.GetDirectoryName(exe);
+                bool portable = File.Exists(Path.Combine(dir, "portable.flag")) || File.Exists(Path.Combine(dir, "Clipora.portable"));
+                int result = Install(setup, args[4], exe, version, portable);
+                if (File.Exists(exe) && result != 3010) Process.Start(exe);
+                if (result != 0) System.Windows.Forms.MessageBox.Show("A atualização do Clipora não foi concluída. Código: " + result, "Clipora");
+                return result;
+            }
+            catch { return 7; }
+            finally { Clean(AppDomain.CurrentDomain.BaseDirectory); }
+        }
+    }
+}

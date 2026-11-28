@@ -26,17 +26,17 @@ namespace ClclModerno
         readonly Store _store;
         readonly Label _searchCue = new Label { Tag = "searchCue" };
         readonly SearchBox _search = new SearchBox(true);
-        readonly PopupHeader _header = new PopupHeader();
+        readonly PopupHeader _header = new PopupHeader { Tag = "glass" };
         Point _shownAt;
         Size _shownSize;
         readonly TabStrip _tabs = new TabStrip();
-        readonly EdgePanel _sidebar = new EdgePanel { Tag = "surface" };
+        readonly EdgePanel _sidebar = new EdgePanel { Tag = "glass", UseBackdrop = true };
         readonly SideNav _nav = new SideNav { ShowBrand = false };
         readonly DarkButton _captureNav = new DarkButton { Text = "Captura de tela", Glyph = "\uE722", Tag = "surface" };
         readonly DarkButton _settingsNav = new DarkButton { Text = "Configurações", Glyph = Theme.GSettings, Tag = "surface" };
         readonly ToolTip _navTip = new ToolTip();
         readonly ItemList _history = new ItemList();
-        readonly EdgePanel _histPanel = new EdgePanel();
+        readonly EdgePanel _histPanel = new EdgePanel { Tag = "opaque" };
         readonly EdgePanel _columns = new EdgePanel();
         readonly DarkButton _optionsButton = new DarkButton();
         readonly ContextMenuStrip _windowOptions = new ContextMenuStrip();
@@ -235,7 +235,7 @@ namespace ClclModerno
         /// <summary>Lê o que está atrás da janela, desfoca e monta o fundo.</summary>
         void CaptureBackdrop()
         {
-            if (AcrylicLevel == 0 || !Native.IsWindows || Width < 10 || Height < 10) { DropBackdrop(); return; }
+            if (AcrylicLevel == 0 || !Native.IsWindows || SystemInformation.HighContrast || SystemInformation.TerminalServerSession || Width < 10 || Height < 10) { DropBackdrop(); return; }
             bool visible = Visible && IsHandleCreated;
             if (visible && !Native.ExcludeFromCapture(Handle, true)) return; // Windows antigo: mantém o fundo atual
             Bitmap raw = null;
@@ -295,6 +295,7 @@ namespace ClclModerno
 
         void DropBackdrop()
         {
+            ++_backdropTicket;
             if (_backdrop != null) { _backdrop.Dispose(); _backdrop = null; }
             if (_blur != null) { _blur.Dispose(); _blur = null; }
         }
@@ -657,7 +658,7 @@ namespace ClclModerno
             int top = _search.Bottom + Theme.S(6);
             bool slimNav = navWidth <= SlimNavWidth + Theme.S(4);
             _sidebar.SetBounds(edge, _header.Bottom, navWidth - edge, Math.Max(0, ClientSize.Height - _header.Bottom - edge));
-            int buttonHeight = Theme.S(34), navPad = slimNav ? Theme.S(8) : Theme.S(10);
+            int buttonHeight = Theme.S(32), navPad = slimNav ? Theme.S(8) : Theme.S(10);
             int bottom = _sidebar.Height - navPad;
             string wantCap = slimNav ? "" : I18n.T("Captura de tela");
             string wantCfg = slimNav ? "" : I18n.T("Configurações");

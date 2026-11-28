@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -21,11 +21,12 @@ namespace ClclModerno
         public static Color CustomAccent = Color.FromArgb(0x06, 0xB6, 0xD4);
         public static readonly string[] AccentNames = { "Do tema (padrão)", "Cor do Windows", "Verde Menta", "Laranja", "Azul", "Roxo", "Rosa", "Personalizada (RGB)" };
 
-        // ---------- Temas padronizados (4 temas) ----------
-        public static int Preset = 0;
+        // ---------- Temas padronizados ----------
+        public const int DefaultPreset = 4;
+        public static int Preset = DefaultPreset;
         public static readonly string[] PresetNames =
         {
-            "Verde Menta", "Cinza Fosco", "Preto", "Branco"
+            "Verde Menta", "Cinza Fosco", "Preto", "Branco", "Grafite Âmbar"
         };
         class Pal
         {
@@ -81,6 +82,20 @@ namespace ClclModerno
                 Border = H(0xD5DCE6), Text = H(0x11161F), Sub = H(0x526071), Faint = H(0x8593A5),
                 Accent = H(0x2563EB), AccentText = H(0x1D4ED8), Pin = H(0xD97706), Danger = H(0xDC2626)
             },
+            // 4: Grafite Âmbar
+            new Pal
+            {
+                Dark = true, Adaptive = true,
+                Bg = H(0x101116), Surface = H(0x191B24), Surface2 = H(0x232632), Hover = H(0x262934), Selected = H(0x342A1C),
+                Border = H(0x313440), Text = H(0xF3F4F8), Sub = H(0xABB0C1), Faint = H(0x9399AC),
+                Accent = H(0xF5BA55), AccentText = H(0xFFD78A), Pin = H(0xFBBF24), Danger = H(0xF87171),
+                LightAlt = new Pal
+                {
+                    Dark = false, Bg = H(0xF4F2EF), Surface = H(0xFFFCF8), Surface2 = H(0xEEEAE5), Hover = H(0xEFE9E0), Selected = H(0xF7E6C8),
+                    Border = H(0xDDD6CC), Text = H(0x242228), Sub = H(0x57545D), Faint = H(0x68636C),
+                    Accent = H(0x9B570A), AccentText = H(0x794004), Pin = H(0xA45D0A), Danger = H(0xB42331)
+                }
+            }
         };
         static Pal ResolvePreset(int i)
         {
@@ -245,6 +260,26 @@ namespace ClclModerno
         /// <summary>Cor do texto sobre a cor de destaque (escuro em destaques claros/vibrantes como Verde Menta, amarelo e cinza claro).</summary>
         public static Color OnAccent { get { var c = AccentDim; double l = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255; return l > 0.56 ? Color.FromArgb(0x0F, 0x12, 0x11) : Color.White; } }
 
+        public static bool AmberDesktop { get { return IsDark && Preset == DefaultPreset; } }
+        public static Color DesktopCard { get { return AmberDesktop ? H(0x191B23) : Surface; } }
+        public static Color DesktopBorder { get { return AmberDesktop ? H(0x303340) : Border; } }
+
+        public static void DrawDesktopTint(Graphics g, Rectangle bounds, float angle)
+        {
+            if (!AmberDesktop || bounds.Width < 2 || bounds.Height < 2) return;
+            var graphite = H(0x1B1D26);
+            using (var tint = new LinearGradientBrush(bounds, graphite, graphite, angle))
+            {
+                tint.InterpolationColors = new ColorBlend
+                {
+                    Colors = new[] { Color.FromArgb(205, Blend(graphite, Accent, 0.055f)),
+                        Color.FromArgb(213, graphite), Color.FromArgb(223, H(0x15161E)) },
+                    Positions = new[] { 0f, 0.38f, 1f }
+                };
+                g.FillRectangle(tint, bounds);
+            }
+        }
+
         public static Color Blend(Color a, Color b, float t)
         {
             return Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
@@ -263,10 +298,10 @@ namespace ClclModerno
             }
             else if (root is Label)
             {
-                root.BackColor = role == "searchCue" ? Surface2 : role == "surface" ? Surface : Bg;
+                root.BackColor = role == "searchCue" ? Surface2 : role == "desktopCard" ? DesktopCard : role == "surface" ? Surface : Bg;
                 root.ForeColor = role == "statusOk" ? AccentText : role == "statusErr" ? Danger : role == "sub" || role == "searchCue" ? SubText : role == "faint" ? Faint : Text;
             }
-            else root.BackColor = role == "surface" ? Surface : Bg;
+            else root.BackColor = role == "desktopCard" ? DesktopCard : role == "surface" ? Surface : Bg;
             if (root is Form) { root.ForeColor = Text; Native.ApplyFrame(root.Handle, IsDark, root is PopupForm && !((PopupForm)root).IsMaximized); }
             root.Invalidate(true);
         }

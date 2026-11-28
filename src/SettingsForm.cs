@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -27,7 +27,9 @@ namespace ClclModerno
         readonly string _origLang;
         Color _customAccent;
         readonly PresetPicker _presets = new PresetPicker();
-        readonly Segmented _acrylic = new Segmented(), _density = new Segmented();
+        readonly ToggleSwitch _acrylic = new ToggleSwitch();
+        readonly Segmented _density = new Segmented();
+        readonly ToggleSwitch _autoUpdate = new ToggleSwitch();
         readonly ToggleSwitch _anims = new ToggleSwitch();
         public bool ClearRequested, TemplatesImported;
         /// <summary>Janela dona das caixas de diálogo (a janela principal, quando as Configurações estão embutidas).</summary>
@@ -70,7 +72,7 @@ namespace ClclModerno
             _origLang = s.Language ?? "auto";
             _customAccent = Color.FromArgb(s.CustomAccent);
             Text = I18n.T("Configurações — Clipora");
-            ClientSize = new Size(Theme.S(860), Theme.S(640));
+            ClientSize = new Size(Theme.S(940), Theme.S(680));
             ShowInTaskbar = true;
             TopMost = false;
             FormBorderStyle = FormBorderStyle.Sizable;
@@ -217,38 +219,26 @@ namespace ClclModerno
 
             // ---------- Aparência ----------
             pg = _pages[1]; y = PageTitle(pg, "Aparência");
-            HeroBanner heroLook;
-            Func<string> lookTitle = () => Theme.PresetNames[Math.Max(0, Math.Min(Theme.PresetNames.Length - 1, _presets.Selected))] + " · " + I18n.T(Theme.IsDark ? "Escuro" : "Claro");
-            y = Hero(pg, y, Theme.PresetNames[Math.Max(0, Math.Min(Theme.PresetNames.Length - 1, s.ThemePreset))] + " · " + I18n.T(Theme.IsDark ? "Escuro" : "Claro"),
-                "4 temas padronizados + cor de destaque aplicados em todas as janelas do Clipora.", "Ativo", out heroLook);
             _theme.Options = I18n.TA(new[] { "Automático", "Claro", "Escuro" });
             _theme.Selected = s.ThemeMode;
-            _theme.Enabled = Theme.PresetIsAdaptive(s.ThemePreset);
             Action<int> syncThemeModeUi = presetIdx =>
             {
-                bool adaptive = Theme.PresetIsAdaptive(presetIdx);
-                _theme.Enabled = adaptive;
+                _theme.Enabled = Theme.PresetIsAdaptive(presetIdx);
                 _theme.Invalidate();
-                string desc = adaptive
-                    ? I18n.T("4 temas padronizados + cor de destaque aplicados em todas as janelas do Clipora.")
-                    : I18n.T(Theme.IsDark ? "Tema Preto fixo no modo escuro." : "Tema Branco fixo no modo claro.") + I18n.T(" Personalize a cor de destaque abaixo.");
-                heroLook.Set(lookTitle(), desc, I18n.T("Ativo"));
             };
             _theme.Changed += i => { Theme.Mode = (ThemeMode)i; Theme.Apply(); _presets.Invalidate(); _accent.Colors[0] = Theme.PresetPreviewAccent(_presets.Selected); _accent.Invalidate(); syncThemeModeUi(_presets.Selected); };
-            y = Block(pg, y, "Modo", "Automático acompanha o claro/escuro do Windows (ativo para Verde Menta e Cinza Fosco; Preto e Branco são fixos).", _theme);
             _presets.Selected = s.ThemePreset;
             _presets.Height = _presets.NeededHeight(Theme.S(500));
             _presets.Changed += i => { Theme.Preset = i; Theme.Apply(); _accent.Colors[0] = Theme.PresetPreviewAccent(i); _accent.Invalidate(); syncThemeModeUi(i); };
             syncThemeModeUi(s.ThemePreset);
-            y = Block(pg, y, "Tema", "Aplicado em todo o Clipora (janela principal, Alt+C, emojis, configurações e captura de tela).", _presets);
-            _density.Options = I18n.TA(new[] { "Cards ricos (2 linhas)", "Compacta (1 linha)" });
-            _density.Selected = s.Compact ? 1 : 0;
-            y = Block(pg, y, "Estilo do histórico", "Cards ricos mostram miniatura de imagem, swatch de cor, etiqueta de tipo e origem.", _density);
-            _acrylic.Options = I18n.TA(new[] { "Desligado", "Suave", "Forte" });
-            _acrylic.Selected = s.Acrylic;
-            y = Block(pg, y, "Fundo translúcido (acrílico)", "A janela mostra, desfocado, o que está atrás dela — como no Windows 11.", _acrylic);
-            _anims.Checked = s.Animations;
-            y = Row(pg, y, "Animações", "Abertura suave, rolagem suave e transições ao passar o mouse.", _anims, 0);
+            y = SectionTitle(pg, y, "Tema");
+            var themeCard = AppearanceCard(pg, y, Theme.S(218));
+            _presets.SetBounds(Theme.S(10), Theme.S(10), themeCard.Width - Theme.S(20), _presets.Height);
+            _presets.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _theme.SetBounds(Theme.S(10), _presets.Bottom, themeCard.Width - Theme.S(20), Theme.S(30));
+            _theme.Anchor = _presets.Anchor;
+            themeCard.Controls.AddRange(new Control[] { _presets, _theme });
+            y = themeCard.Bottom + Theme.S(10);
             _accent.Colors = new[]
             {
                 Theme.PresetPreviewAccent(s.ThemePreset), Color.Empty,
@@ -275,22 +265,62 @@ namespace ClclModerno
             };
             _accent.Changed += i => { Theme.AccentChoice = i; Theme.CustomAccent = _customAccent; Theme.Apply(); };
             _accent.Clicked += i => { if (i == 7) pickRgb(); };
-            var accentRow = new Panel { Height = Theme.S(34) };
-            _accent.Location = new Point(0, Theme.S(2));
-            var rgbBtn = new DarkButton { Text = I18n.T("Cor RGB…"), Glyph = "\uE790" };
-            rgbBtn.SetBounds(_accent.Right + Theme.S(10), 0, Theme.S(112), Theme.S(34));
+            y = SectionTitle(pg, y, "Cor de destaque");
+            var accentRow = AppearanceCard(pg, y, Theme.S(54));
+            _accent.Location = new Point(Theme.S(10), Theme.S(12));
+            var rgbBtn = new DarkButton { Text = I18n.T("Cor RGB…"), Glyph = "" };
+            rgbBtn.SetBounds(_accent.Right + Theme.S(10), Theme.S(10), Theme.S(106), Theme.S(34));
             rgbBtn.Click += (o, e) => pickRgb();
-            accentRow.Width = rgbBtn.Right;
-            accentRow.Controls.Add(_accent);
-            accentRow.Controls.Add(rgbBtn);
-            y = Block(pg, y, "Cor de destaque", "Escolha uma bolinha rápida ou clique em Cor RGB… para selecionar qualquer cor.", accentRow);
+            accentRow.Controls.AddRange(new Control[] { _accent, rgbBtn });
+            accentRow.Resize += (sender, e) =>
+            {
+                int available = accentRow.ClientSize.Width - rgbBtn.Width - Theme.S(30);
+                _accent.Width = Math.Max(Theme.S(144), Math.Min(Theme.S(288), available));
+                rgbBtn.Left = _accent.Right + Theme.S(10);
+            };
+            y = accentRow.Bottom + Theme.S(10);
+
+            _density.Options = I18n.TA(new[] { "Cartões", "Lista compacta" });
+            _density.Selected = s.Compact ? 1 : 0;
+            _acrylic.Checked = s.Acrylic > 0;
+            _anims.Checked = s.Animations;
             _preview.Checked = s.ShowPreview;
-            y = Row(pg, y, "Painel de prévia", "Mostra o conteúdo completo do item ao lado da lista (Ctrl+I).", _preview, 0);
+
+            y = SectionTitle(pg, y, "Preferências");
+            var materials = AppearanceCard(pg, y, Theme.S(140));
+            var layout = AppearanceCard(pg, y, Theme.S(140));
+            CardLabel(materials, "Material e movimento", 10);
+            CardLabel(layout, "Layout", 10);
+            CardSwitch(materials, "Efeito de vidro", _acrylic, 42);
+            CardSwitch(materials, "Animações", _anims, 84);
+            CardSwitch(layout, "Painel de prévia", _preview, 38);
+            CardLabel(layout, "Estilo do histórico", 76);
+            _density.SetBounds(Theme.S(12), Theme.S(100), layout.Width - Theme.S(24), Theme.S(30));
+            _density.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            layout.Controls.Add(_density);
             _tone.Colors = EmojiData.ToneColors;
             _tone.Names = I18n.TA(EmojiData.ToneNames);
             _tone.Width = Theme.S(6 * 36);
             _tone.Selected = s.SkinTone;
-            y = Block(pg, y, "Tom de pele dos emojis", "Aplicado aos emojis de pessoas e mãos.", _tone);
+            int groupTop = y;
+            y = Block(pg, layout.Bottom + Theme.S(12), "Tom de pele dos emojis", "Aplicado aos emojis de pessoas e mãos.", _tone);
+            var toneControls = pg.Controls.Cast<Control>().Where(control => control.Top >= layout.Bottom + Theme.S(12)).ToArray();
+            var toneOffsets = toneControls.Select(control => control.Top - layout.Bottom).ToArray();
+            Action placeGroups = () =>
+            {
+                int width = Math.Max(Theme.S(160), pg.Width - Theme.S(76));
+                int gap = Theme.S(12);
+                bool sideBySide = width >= Theme.S(530);
+                int leftWidth = sideBySide ? (width - gap) / 2 : width;
+                materials.SetBounds(Theme.S(28), groupTop, leftWidth, materials.Height);
+                layout.SetBounds(sideBySide ? materials.Right + gap : materials.Left,
+                    sideBySide ? groupTop : materials.Bottom + gap,
+                    sideBySide ? width - gap - leftWidth : width, layout.Height);
+                for (int i = 0; i < toneControls.Length; i++) toneControls[i].Top = layout.Bottom + toneOffsets[i];
+            };
+            materials.Anchor = layout.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            pg.SizeChanged += (sender, e) => placeGroups();
+            placeGroups();
 
             // ---------- Histórico ----------
             pg = _pages[3]; y = PageTitle(pg, "Histórico e privacidade");
@@ -628,6 +658,11 @@ namespace ClclModerno
             };
             _rebindLang.Add(() => { if (!checkingUpd) checkUpd.Text = I18n.T("Verificar atualizações"); });
             pg.Controls.Add(checkUpd);
+            _autoUpdate.Checked = s.AutoUpdate;
+            _autoUpdate.Enabled = AutomaticUpdate.Supports(Application.ExecutablePath);
+            y = Row(pg, y + Theme.S(52), "Atualizar automaticamente",
+                _autoUpdate.Enabled ? "Baixa em segundo plano e instala quando você escolhe Sair."
+                    : "Disponível no modo portátil e nas instalações feitas para o usuário atual.", _autoUpdate, 0);
 
             // ---------- Botões ----------
             _bar = new Panel { Bounds = new Rectangle(cx, ClientSize.Height - Theme.S(66), cw, Theme.S(66)), Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
@@ -812,6 +847,41 @@ namespace ClclModerno
             return divY + Theme.S(12);
         }
 
+        Panel AppearanceCard(Panel parent, int y, int height)
+        {
+            var card = new Panel { Tag = "desktopCard", BackColor = Theme.DesktopCard };
+            card.SetBounds(Theme.S(28), y, Math.Max(1, parent.Width - Theme.S(76)), height);
+            card.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            card.Paint += (sender, e) =>
+            {
+                Theme.Smooth(e.Graphics);
+                Theme.DrawRound(e.Graphics, Theme.DesktopBorder,
+                    new RectangleF(0.5f, 0.5f, card.Width - 1, card.Height - 1), Theme.Sf(9));
+            };
+            parent.Controls.Add(card);
+            return card;
+        }
+
+        Label CardLabel(Panel card, string text, int y)
+        {
+            var label = MakeLabel(I18n.T(text), Theme.UiBold, "desktopCard");
+            label.SetBounds(Theme.S(12), Theme.S(y), card.Width - Theme.S(24), Theme.S(22));
+            label.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _rebindLang.Add(() => label.Text = I18n.T(text));
+            card.Controls.Add(label);
+            return label;
+        }
+
+        void CardSwitch(Panel card, string text, ToggleSwitch toggle, int y)
+        {
+            var label = CardLabel(card, text, y);
+            label.Width -= toggle.Width + Theme.S(12);
+            toggle.AccessibleName = label.Text;
+            toggle.Location = new Point(card.Width - toggle.Width - Theme.S(12), Theme.S(y));
+            toggle.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            card.Controls.Add(toggle);
+        }
+
         void Apply()
         {
             var s = _store.Settings;
@@ -825,7 +895,8 @@ namespace ClclModerno
             s.Language = _lang.SelectedIndex >= 0 && _lang.SelectedIndex < I18n.Codes.Length ? I18n.Codes[_lang.SelectedIndex] : "auto";
             s.ThemePreset = _presets.Selected;
             s.Compact = _density.Selected == 1;
-            s.Acrylic = _acrylic.Selected;
+            s.Acrylic = _acrylic.Checked ? 1 : 0;
+            if (_autoUpdate.Enabled) s.AutoUpdate = _autoUpdate.Checked;
             s.Animations = _anims.Checked;
             s.AccentChoice = _accent.Selected;
             s.CustomAccent = _customAccent.ToArgb();

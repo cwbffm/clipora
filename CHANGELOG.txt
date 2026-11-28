@@ -1,5 +1,11 @@
-﻿CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
+CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
+
+Versão 1.0.4
+------------
+• Tema Grafite Âmbar refinado e opções de Aparência organizadas em cartões.
+• Atualização automática opcional. O Clipora baixa a versão e instala ao escolher Sair.
+• Atualização pelo aplicativo disponível no modo portátil e na instalação por usuário.
 
 Versão 1.0.3
 ------------

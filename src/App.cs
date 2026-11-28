@@ -42,6 +42,11 @@ namespace ClclModerno
         DateTime _ignoreUntil;
         bool _hotkeyOk;
         bool _historySaveFailed;
+        readonly System.Windows.Forms.Timer _updateTimer = new System.Windows.Forms.Timer { Interval = 60000 };
+        DateTime _nextUpdateCheck;
+        AutomaticUpdate.Package _pendingUpdate;
+        bool _downloadingUpdate;
+        bool _exiting;
 
         public App()
         {
@@ -119,6 +124,8 @@ namespace ClclModerno
             _secretTimer.Start();
             _syncTimer.Tick += (s, e) => { if (_store.PullSync()) { RefreshTemplateFeatures(); _popup.RefreshData(); ScheduleSave(); } };
             _syncTimer.Start();
+            _updateTimer.Tick += (sender, args) => CheckAutomaticUpdate();
+            _updateTimer.Start();
 
             var menu = new ContextMenuStrip { Renderer = new DarkMenuRenderer(), ShowImageMargin = false, Font = Theme.Ui, Padding = new Padding(Theme.S(4)) };
             menu.HandleCreated += (s, e) => Native.ApplyFrame(menu.Handle, Theme.IsDark, true);
@@ -1033,6 +1040,32 @@ namespace ClclModerno
             try { _store.SaveSettings(); } catch { }
         }
 
+        async void CheckAutomaticUpdate()
+        {
+            if (!_store.Settings.AutoUpdate)
+            {
+                if (_pendingUpdate != null) _pendingUpdate.Dispose();
+                _pendingUpdate = null;
+                _nextUpdateCheck = DateTime.MinValue;
+                return;
+            }
+
+            if (_downloadingUpdate || _pendingUpdate != null || DateTime.UtcNow < _nextUpdateCheck ||
+                !AutomaticUpdate.Supports(Application.ExecutablePath)) return;
+            _downloadingUpdate = true;
+            _nextUpdateCheck = DateTime.UtcNow.AddHours(6);
+            var update = await System.Threading.Tasks.Task.Run(() => AutomaticUpdate.Download());
+            _downloadingUpdate = false;
+            if (_exiting || !_store.Settings.AutoUpdate)
+            {
+                if (update != null) update.Dispose();
+                return;
+            }
+            _pendingUpdate = update;
+            if (update != null) _tray.ShowBalloonTip(5000, I18n.T("Clipora"),
+                I18n.T("Atualização pronta. Ela será instalada ao escolher Sair."), ToolTipIcon.Info);
+        }
+
         void Exit()
         {
             SaveAll();
@@ -1040,6 +1073,16 @@ namespace ClclModerno
                 I18n.T("O histórico ainda não foi salvo. Deseja sair mesmo assim?"),
                 I18n.T("Clipora — Histórico"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            _exiting = true;
+            _updateTimer.Stop();
+            _updateTimer.Dispose();
+            if (_pendingUpdate != null)
+            {
+                if (_store.Settings.AutoUpdate && !_historySaveFailed && !_store.HistoryReadFailed)
+                    _pendingUpdate.Launch(Application.ExecutablePath);
+                _pendingUpdate.Dispose();
+                _pendingUpdate = null;
+            }
             Native.UnwatchForeground(_fgHook); _fgHook = IntPtr.Zero;
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
             HotkeyBox.EditingChanged -= OnHotkeyEditingChanged;

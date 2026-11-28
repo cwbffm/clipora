@@ -468,7 +468,7 @@ namespace ClclModerno
         }
         int ItemTop(int index, out int groupTop)
         {
-            int y = Theme.S(ShowBrand ? 56 : 12);
+            int y = Theme.S(ShowBrand ? 56 : 8);
             groupTop = -1;
             for (int k = 0; k <= index; k++)
             {
@@ -476,13 +476,13 @@ namespace ClclModerno
                 {
                     if (k > 0) y += Theme.S(10);
                     groupTop = y;
-                    y += Theme.S(22);
+                    y += Theme.S(20);
                 }
                 else if (k == index)
                 {
                     groupTop = -1;
                 }
-                if (k < index) y += Theme.S(38);
+                if (k < index) y += Theme.S(34);
             }
             return y;
         }
@@ -490,7 +490,7 @@ namespace ClclModerno
         {
             int gt;
             int pad = CompactIcons ? Theme.S(8) : Theme.S(10);
-            return new Rectangle(pad, ItemTop(i, out gt), Math.Max(Theme.S(24), Width - pad * 2), Theme.S(36));
+            return new Rectangle(pad, ItemTop(i, out gt), Math.Max(Theme.S(24), Width - pad * 2), Theme.S(32));
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
@@ -508,7 +508,8 @@ namespace ClclModerno
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(Theme.Surface);
+            Fill.Bg(this, g, Theme.Surface);
+            Theme.DrawDesktopTint(g, ClientRectangle, 90f);
             Theme.Smooth(g);
             g.DrawLine(Theme.PenOf(Theme.Border), Width - 1, 0, Width - 1, Height);
             if (ShowBrand)
@@ -551,8 +552,8 @@ namespace ClclModerno
                 bool sel = i == _sel, hov = i == _hover;
                 if (sel)
                 {
-                    Theme.FillRound(g, Theme.Selected, r, Theme.Sf(8));
-                    Theme.FillRound(g, Theme.Accent, new RectangleF(r.X + Theme.S(2), r.Y + Theme.S(8), Theme.S(3), r.Height - Theme.S(16)), Theme.Sf(1.5f));
+                    var outline = Theme.Blend(Theme.DesktopBorder, Theme.Accent, 0.38f);
+                    Theme.FillAndDrawRound(g, Theme.Selected, outline, r, Theme.Sf(7));
                 }
                 else if (hov)
                 {

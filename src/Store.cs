@@ -255,7 +255,7 @@ namespace ClclModerno
         public string RecentEmojis = "";
         public string FavEmojis = "";
         public string RecentSymbols = "";
-        public int ThemeMode = 0;      // 0 automático, 1 claro, 2 escuro
+        public int ThemeMode = (int)ClclModerno.ThemeMode.Dark;      // 0 automático, 1 claro, 2 escuro
         public string Language = "auto"; // auto, pt, en, es
         public int AccentChoice = 0;
         public int CustomAccent = unchecked((int)0xFF06B6D4); // cor RGB personalizada
@@ -285,10 +285,11 @@ namespace ClclModerno
         public bool WinPrtScnSaved = false; public int WinPrtScnPrev = -1;     // fechar a janela ao clicar fora / ao escolher um item
         public bool CloseToTray = true;   // o X manda para a bandeja (senão, encerra o programa)
         public bool AlwaysOnTop = false;
-        public int Acrylic = 0;        // 0 desligado, 1 suave, 2 forte
-        public int ThemePreset = 0; // Obsidian Mint (padrão)
+        public bool AutoUpdate;
+        public int Acrylic = 1;        // 0 desligado, 1 suave, 2 forte
+        public int ThemePreset = Theme.DefaultPreset;
         public int TextSize = 1;       // 0 pequeno, 1 normal, 2 grande
-        public bool Compact = false;
+        public bool Compact = true;
         public bool Animations = true;
         public int SnipMods = 0, SnipKey = 0x2C; // Print Screen
         public bool SnipAutoSave = false;
@@ -482,6 +483,7 @@ namespace ClclModerno
                     case "WinPrtScnPrev": s.WinPrtScnPrev = iv; break;
                     case "CloseToTray": s.CloseToTray = v == "1"; break;
                     case "AlwaysOnTop": s.AlwaysOnTop = v == "1"; break;
+                    case "AutoUpdate": s.AutoUpdate = v == "1"; break;
                     case "Acrylic": s.Acrylic = Math.Max(0, Math.Min(2, iv)); break;
                     case "ThemePreset": rawPreset = iv; s.ThemePreset = Math.Max(0, Math.Min(Theme.PresetNames.Length - 1, iv)); break;
                     case "TextSize": s.TextSize = Math.Max(0, Math.Min(2, iv)); break;
@@ -504,8 +506,8 @@ namespace ClclModerno
                 }
             }
             if (!menuScaleSaved && s.MenuFontPx == 12) s.MenuFontPx = 0;
-            if (!layoutSaved) { s.ThemePreset = 0; s.AccentChoice = 0; s.Acrylic = 0; s.ShowPreview = true; s.PreviewW = 0; }
-            if (!redesignSaved) { s.ThemePreset = 0; s.AccentChoice = 0; s.Compact = false; s.ShowPreview = true; }
+            if (!layoutSaved) { s.ThemePreset = 0; s.AccentChoice = 0; s.Acrylic = 1; s.ShowPreview = true; s.PreviewW = 0; }
+            if (!redesignSaved) { s.ThemePreset = 0; s.AccentChoice = 0; s.Compact = true; s.ShowPreview = true; }
             if (!menuVisibleSaved) s.MenuVisibleItems = s.MenuItems >= 20 ? 20 : 10;
             if (!themes4Saved)
             {
@@ -568,6 +570,7 @@ namespace ClclModerno
             sb.AppendLine("WinPrtScnPrev=" + s.WinPrtScnPrev);
             sb.AppendLine("CloseToTray=" + (s.CloseToTray ? 1 : 0));
             sb.AppendLine("AlwaysOnTop=" + (s.AlwaysOnTop ? 1 : 0));
+            sb.AppendLine("AutoUpdate=" + (s.AutoUpdate ? 1 : 0));
             sb.AppendLine("Acrylic=" + s.Acrylic);
             sb.AppendLine("MintLayout=1");
             sb.AppendLine("Redesign5=1");

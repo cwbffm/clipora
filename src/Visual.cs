@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -91,7 +91,13 @@ namespace ClclModerno
         public static void Bg(Control c, Graphics g, Color tint)
         {
             // áreas marcadas como opacas (ex.: Configurações) não usam o fundo translúcido
-            for (var p = c; p != null; p = p.Parent) if ((p.Tag as string) == "opaque") { g.Clear(tint); return; }
+            bool glass = false;
+            for (var p = c; p != null; p = p.Parent)
+            {
+                if ((p.Tag as string) == "opaque") { g.Clear(tint); return; }
+                if ((p.Tag as string) == "glass") glass = true;
+            }
+            if (!glass) { g.Clear(tint); return; }
             var host = c.FindForm() as IBackdropHost;
             var bd = host != null ? host.Backdrop : null;
             bool isBg = tint.ToArgb() == Theme.Bg.ToArgb(), isSurface = tint.ToArgb() == Theme.Surface.ToArgb();
