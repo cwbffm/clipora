@@ -241,7 +241,7 @@ namespace ClclModerno
             _presets.Changed += i => { Theme.Preset = i; Theme.Apply(); _accent.Colors[0] = Theme.PresetPreviewAccent(i); _accent.Invalidate(); syncThemeModeUi(i); };
             syncThemeModeUi(s.ThemePreset);
             y = SectionTitle(pg, y, "Tema");
-            var themeCard = AppearanceCard(pg, y, Theme.S(218));
+            var themeCard = SettingsCard(pg, y, Theme.S(218));
             _presets.SetBounds(Theme.S(10), Theme.S(10), themeCard.Width - Theme.S(20), _presets.Height);
             _presets.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             _theme.SetBounds(Theme.S(10), _presets.Bottom, themeCard.Width - Theme.S(20), Theme.S(30));
@@ -275,7 +275,7 @@ namespace ClclModerno
             _accent.Changed += i => { Theme.AccentChoice = i; Theme.CustomAccent = _customAccent; Theme.Apply(); };
             _accent.Clicked += i => { if (i == 7) pickRgb(); };
             y = SectionTitle(pg, y, "Cor de destaque");
-            var accentRow = AppearanceCard(pg, y, Theme.S(54));
+            var accentRow = SettingsCard(pg, y, Theme.S(54));
             _accent.Location = new Point(Theme.S(10), Theme.S(12));
             var rgbBtn = new DarkButton { Text = I18n.T("Cor RGB…"), Glyph = "" };
             rgbBtn.SetBounds(_accent.Right + Theme.S(10), Theme.S(10), Theme.S(106), Theme.S(34));
@@ -296,8 +296,8 @@ namespace ClclModerno
             _preview.Checked = s.ShowPreview;
 
             y = SectionTitle(pg, y, "Preferências");
-            var materials = AppearanceCard(pg, y, Theme.S(140));
-            var layout = AppearanceCard(pg, y, Theme.S(140));
+            var materials = SettingsCard(pg, y, Theme.S(140));
+            var layout = SettingsCard(pg, y, Theme.S(140));
             CardLabel(materials, "Material e movimento", 10);
             CardLabel(layout, "Layout", 10);
             CardSwitch(materials, "Efeito de vidro", _acrylic, 42);
@@ -844,15 +844,6 @@ namespace ClclModerno
             return h.Bottom + Theme.S(18);
         }
 
-        void AddDivider(Panel p, int y)
-        {
-            int w = p.Width - Theme.S(56) - Theme.S(20);
-            var div = new SettingsDivider();
-            div.SetBounds(Theme.S(28), y, w, 1);
-            div.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            p.Controls.Add(div);
-        }
-
         int SectionTitle(Panel page, int y, string title)
         {
             var label = MakeLabel(I18n.T(title).ToUpperInvariant(), Theme.BadgeFont, "faint");
@@ -863,50 +854,67 @@ namespace ClclModerno
             return label.Bottom + Theme.S(6);
         }
 
-        /// <summary>Título + descrição à esquerda, controle à direita (com divisor limpo).</summary>
-        int Row(Panel p, int y, string title, string desc, Control ctl, int ctlWidth)
+        int Row(Panel page, int y, string title, string desc, Control control, int controlWidth)
         {
-            int w = p.Width - Theme.S(56) - Theme.S(20);
-            var t = MakeLabel(I18n.T(title), Theme.UiBold);
-            var d = MakeLabel(I18n.T(desc), Theme.Small, "sub");
-            _rebindLang.Add(() => { t.Text = I18n.T(title); d.Text = I18n.T(desc); });
-            ctl.AccessibleName = t.Text;
-            if (ctlWidth > 0) ctl.Width = ctlWidth;
-            int textWidth = Math.Max(1, w - ctl.Width - Theme.S(20));
-            t.SetBounds(Theme.S(28), y, textWidth, Theme.S(22));
-            d.SetBounds(Theme.S(28), y + Theme.S(22), textWidth, Theme.S(36));
-            int h = ctl is TextBoxBase || ctl is NumericUpDown ? ctl.PreferredSize.Height : ctl.Height;
-            ctl.SetBounds(Theme.S(28) + w - ctl.Width, y + Theme.S(6), ctl.Width, h);
-            t.Anchor = d.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            ctl.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            p.Controls.Add(t); p.Controls.Add(d); p.Controls.Add(ctl);
-            int divY = y + Theme.S(64);
-            AddDivider(p, divY);
-            return divY + Theme.S(12);
+            var card = SettingsCard(page, y, Theme.S(70));
+            var labels = AddSettingLabels(card, title, desc, control);
+            if (controlWidth > 0) control.Width = controlWidth;
+            int preferredWidth = control.Width;
+            int height = control is TextBoxBase || control is NumericUpDown ? control.PreferredSize.Height : control.Height;
+            card.Controls.Add(control);
+            Action layout = () =>
+            {
+                int pad = Theme.S(12);
+                int width = Math.Max(1, Math.Min(preferredWidth, card.Width / 2 - pad));
+                int textWidth = Math.Max(1, card.Width - width - pad * 3);
+                labels.Item1.SetBounds(pad, Theme.S(7), textWidth, Theme.S(22));
+                labels.Item2.SetBounds(pad, Theme.S(30), textWidth, Theme.S(35));
+                control.SetBounds(card.Width - pad - width, (card.Height - height) / 2, width, height);
+            };
+            card.SizeChanged += (sender, e) => layout();
+            layout();
+            return card.Bottom + Theme.S(6);
         }
 
-        /// <summary>Título + descrição, controle embaixo ocupando a largura (com divisor limpo).</summary>
-        int Block(Panel p, int y, string title, string desc, Control ctl)
+        int Block(Panel page, int y, string title, string desc, Control control)
         {
-            int w = p.Width - Theme.S(56) - Theme.S(20);
-            var t = MakeLabel(I18n.T(title), Theme.UiBold);
-            var d = MakeLabel(I18n.T(desc), Theme.Small, "sub");
-            _rebindLang.Add(() => { t.Text = I18n.T(title); d.Text = I18n.T(desc); });
-            t.SetBounds(Theme.S(28), y, w, Theme.S(22));
-            d.SetBounds(Theme.S(28), y + Theme.S(22), w, Theme.S(34));
-            var segmented = ctl as Segmented;
-            int cw = segmented != null ? Math.Min(w, Theme.S(500)) : ctl is TextBoxBase || ctl is PresetPicker ? w : ctl.Width;
-            ctl.SetBounds(Theme.S(28), y + Theme.S(56), cw, ctl.Height);
-            t.Anchor = d.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            ctl.Anchor = ctl is TextBoxBase || ctl is PresetPicker ? AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right : AnchorStyles.Top | AnchorStyles.Left;
-            p.Controls.Add(t); p.Controls.Add(d); p.Controls.Add(ctl);
-            if (segmented != null) p.SizeChanged += (sender, e) => segmented.Width = Math.Max(1, Math.Min(p.Width - Theme.S(76), Theme.S(500)));
-            int divY = ctl.Bottom + Theme.S(14);
-            AddDivider(p, divY);
-            return divY + Theme.S(12);
+            int controlHeight = control.Height;
+            int preferredWidth = control.Width;
+            var card = SettingsCard(page, y, Theme.S(74) + controlHeight);
+            var labels = AddSettingLabels(card, title, desc, control);
+            card.Controls.Add(control);
+            Action layout = () =>
+            {
+                int pad = Theme.S(12);
+                int available = Math.Max(1, card.Width - pad * 2);
+                int width = control is Segmented ? Math.Min(available, Theme.S(500))
+                    : control is TextBoxBase || control is PresetPicker ? available : Math.Min(available, preferredWidth);
+                labels.Item1.SetBounds(pad, Theme.S(8), available, Theme.S(22));
+                labels.Item2.SetBounds(pad, Theme.S(30), available, Theme.S(32));
+                control.SetBounds(pad, Theme.S(62), width, controlHeight);
+            };
+            card.SizeChanged += (sender, e) => layout();
+            layout();
+            return card.Bottom + Theme.S(6);
         }
 
-        Panel AppearanceCard(Panel parent, int y, int height)
+        Tuple<Label, Label> AddSettingLabels(Panel card, string title, string desc, Control control)
+        {
+            var heading = MakeLabel(I18n.T(title), Theme.UiBold, "desktopCard");
+            var description = MakeLabel(I18n.T(desc), Theme.Small, "desktopCardSub");
+            Action bind = () =>
+            {
+                heading.Text = I18n.T(title);
+                description.Text = I18n.T(desc);
+                control.AccessibleName = heading.Text;
+            };
+            bind();
+            _rebindLang.Add(bind);
+            card.Controls.AddRange(new Control[] { heading, description });
+            return Tuple.Create(heading, description);
+        }
+
+        Panel SettingsCard(Panel parent, int y, int height)
         {
             var card = new Panel { Tag = "desktopCard", BackColor = Theme.DesktopCard };
             card.SetBounds(Theme.S(28), y, Math.Max(1, parent.Width - Theme.S(76)), height);
@@ -914,7 +922,7 @@ namespace ClclModerno
             card.Paint += (sender, e) =>
             {
                 Theme.Smooth(e.Graphics);
-                Theme.DrawRound(e.Graphics, Theme.DesktopBorder,
+                Theme.FillAndDrawRound(e.Graphics, Theme.DesktopCard, Theme.DesktopBorder,
                     new RectangleF(0.5f, 0.5f, card.Width - 1, card.Height - 1), Theme.Sf(9));
             };
             parent.Controls.Add(card);
@@ -994,7 +1002,7 @@ namespace ClclModerno
                 g.Clear(Theme.Bg);
                 Theme.Smooth(g);
                 var r = new RectangleF(0.5f, 0.5f, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
-                Theme.FillAndDrawRound(g, Theme.Surface, Theme.Border, r, Theme.Sf(10));
+                Theme.FillAndDrawRound(g, Theme.DesktopCard, Theme.DesktopBorder, r, Theme.Sf(9));
                 int tileSz = Theme.S(36);
                 var tile = new Rectangle(Theme.S(14), Theme.S(14), tileSz, tileSz);
                 Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 38 : 24, Theme.Accent), tile, Theme.Sf(9));

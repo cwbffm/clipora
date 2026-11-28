@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.14
+------------
+• Cartões, bordas e espaçamento padronizados nas oito abas de Configurações.
+• Controles de configuração se adaptam à largura disponível.
+
 Versão 1.0.13
 ------------
 • Seletor de idioma, campos de atalho e opções segmentadas refinados em Configurações.
