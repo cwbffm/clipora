@@ -600,19 +600,14 @@ namespace ClclModerno
         void LoadHistory()
         {
             if (!File.Exists(P("historico.dat"))) return;
-            byte[] raw = File.ReadAllBytes(P("historico.dat"));
-            if (raw.Length >= 4 && BitConverter.ToInt32(raw, 0) == MagicEncrypted)
-            {
-                var enc = new byte[raw.Length - 4];
-                Buffer.BlockCopy(raw, 4, enc, 0, enc.Length);
-                raw = System.Security.Cryptography.ProtectedData.Unprotect(enc, Entropy, System.Security.Cryptography.DataProtectionScope.CurrentUser);
-            }
+            byte[] raw = Unprotect(File.ReadAllBytes(P("historico.dat")));
             using (var r = new BinaryReader(new MemoryStream(raw), Encoding.UTF8))
             {
                 if (r.ReadInt32() != 0x434C434D) throw new InvalidDataException("Formato de histórico inválido.");
-                if (r.ReadInt32() != 1) throw new InvalidDataException("Versão de histórico incompatível.");
+                int version = r.ReadInt32();
+                if (version != 1 && version != 2) throw new InvalidDataException("Versão de histórico incompatível.");
                 int n = r.ReadInt32();
-                if (n < 0 || n > (r.BaseStream.Length - r.BaseStream.Position) / 24)
+                if (n < 0 || n > (r.BaseStream.Length - r.BaseStream.Position) / 20)
                     throw new InvalidDataException("Contagem de itens inválida.");
                 for (int i = 0; i < n; i++)
                 {
@@ -622,12 +617,25 @@ namespace ClclModerno
                     it.Pinned = r.ReadBoolean();
                     it.Text = r.ReadString();
                     it.Source = r.ReadString();
-                    int len = r.ReadInt32();
-                    if (len < 0 || len > r.BaseStream.Length - r.BaseStream.Position - 8)
-                        throw new InvalidDataException("Tamanho de imagem inválido.");
-                    if (len > 0) it.ImagePng = r.ReadBytes(len);
+                    if (version == 1)
+                    {
+                        int len = r.ReadInt32();
+                        if (len < 0 || len > r.BaseStream.Length - r.BaseStream.Position - 8)
+                            throw new InvalidDataException("Tamanho de imagem inválido.");
+                        if (len > 0) it.ImagePng = r.ReadBytes(len);
+                    }
+                    else
+                    {
+                        string name = r.ReadString();
+                        if (name.Length > 0)
+                        {
+                            it.ImagePng = ReadImageFile(name); // imagem que sumiu: o item fica sem imagem, o resto carrega
+                            if (it.ImagePng != null) RememberImageName(it.ImagePng, name);
+                        }
+                    }
                     it.ImageW = r.ReadInt32();
                     it.ImageH = r.ReadInt32();
+                    if (it.Kind == ClipKind.Image && it.ImagePng == null) continue;
                     History.Add(it);
                 }
             }
@@ -645,32 +653,114 @@ namespace ClclModerno
             return () => WriteHistory(items);
         }
 
+        // O histórico (texto) fica em historico.dat; cada imagem fica num arquivo próprio em "imagens\",
+        // gravado uma única vez. Assim cada salvamento regrava só o texto, e não todas as capturas de novo.
+        const string ImageDir = "imagens";
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], string> _imageNames =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<byte[], string>();
+        readonly object _historyWriteLock = new object();
+
+        static void RememberImageName(byte[] png, string name)
+        {
+            string old;
+            if (!_imageNames.TryGetValue(png, out old)) try { _imageNames.Add(png, name); } catch (ArgumentException) { }
+        }
+
+        static string ImageNameOf(byte[] png)
+        {
+            string name;
+            if (_imageNames.TryGetValue(png, out name)) return name;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                var h = sha.ComputeHash(png);
+                var sb = new StringBuilder(40);
+                for (int i = 0; i < 16; i++) sb.Append(h[i].ToString("x2"));
+                name = sb.Append(".img").ToString();
+            }
+            RememberImageName(png, name);
+            return name;
+        }
+
+        static bool ValidImageName(string name)
+        {
+            return name.Length == 36 && name.EndsWith(".img") && name.Substring(0, 32).All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'));
+        }
+
+        byte[] ReadImageFile(string name)
+        {
+            if (!ValidImageName(name)) return null;
+            try
+            {
+                var path = Path.Combine(P(ImageDir), name);
+                if (!File.Exists(path)) return null;
+                return Unprotect(File.ReadAllBytes(path));
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+            catch (System.Security.Cryptography.CryptographicException) { return null; }
+        }
+
+        static byte[] Protect(byte[] data)
+        {
+            if (!Native.IsWindows) return data;
+            // Criptografa com a conta do Windows (DPAPI): só o seu usuário consegue ler
+            var enc = System.Security.Cryptography.ProtectedData.Protect(data, Entropy, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+            var outp = new byte[enc.Length + 4];
+            Buffer.BlockCopy(BitConverter.GetBytes(MagicEncrypted), 0, outp, 0, 4);
+            Buffer.BlockCopy(enc, 0, outp, 4, enc.Length);
+            return outp;
+        }
+
+        static byte[] Unprotect(byte[] raw)
+        {
+            if (raw.Length < 4 || BitConverter.ToInt32(raw, 0) != MagicEncrypted) return raw;
+            var enc = new byte[raw.Length - 4];
+            Buffer.BlockCopy(raw, 4, enc, 0, enc.Length);
+            return System.Security.Cryptography.ProtectedData.Unprotect(enc, Entropy, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+        }
+
         void WriteHistory(List<ClipItem> items)
         {
-            using (var ms = new MemoryStream())
+            lock (_historyWriteLock)
             {
-                using (var w = new BinaryWriter(ms, Encoding.UTF8, true))
+                var dir = P(ImageDir);
+                var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (var ms = new MemoryStream())
                 {
-                    w.Write(0x434C434D); w.Write(1); w.Write(items.Count);
-                    foreach (var it in items)
+                    using (var w = new BinaryWriter(ms, Encoding.UTF8, true))
                     {
-                        w.Write((byte)it.Kind); w.Write(it.Time.Ticks); w.Write(it.Pinned);
-                        w.Write(it.Text ?? ""); w.Write(it.Source ?? "");
-                        w.Write(it.ImagePng == null ? 0 : it.ImagePng.Length);
-                        if (it.ImagePng != null) w.Write(it.ImagePng);
-                        w.Write(it.ImageW); w.Write(it.ImageH);
+                        w.Write(0x434C434D); w.Write(2); w.Write(items.Count);
+                        foreach (var it in items)
+                        {
+                            w.Write((byte)it.Kind); w.Write(it.Time.Ticks); w.Write(it.Pinned);
+                            w.Write(it.Text ?? ""); w.Write(it.Source ?? "");
+                            string name = "";
+                            if (it.ImagePng != null && it.ImagePng.Length > 0)
+                            {
+                                name = ImageNameOf(it.ImagePng);
+                                var file = Path.Combine(dir, name);
+                                if (!File.Exists(file))
+                                {
+                                    Directory.CreateDirectory(dir);
+                                    SafeWrite(file, Protect(it.ImagePng)); // só na primeira vez
+                                }
+                                used.Add(name);
+                            }
+                            w.Write(name);
+                            w.Write(it.ImageW); w.Write(it.ImageH);
+                        }
                     }
+                    SafeWrite(P("historico.dat"), Protect(ms.ToArray()));
                 }
-                byte[] data = ms.ToArray();
-                if (Native.IsWindows)
+                // apaga imagens que saíram do histórico (só depois de o histórico novo estar salvo)
+                try
                 {
-                    // Criptografa com a conta do Windows (DPAPI): só o seu usuário consegue ler
-                    var enc = System.Security.Cryptography.ProtectedData.Protect(data, Entropy, System.Security.Cryptography.DataProtectionScope.CurrentUser);
-                    data = new byte[enc.Length + 4];
-                    Buffer.BlockCopy(BitConverter.GetBytes(MagicEncrypted), 0, data, 0, 4);
-                    Buffer.BlockCopy(enc, 0, data, 4, enc.Length);
+                    if (Directory.Exists(dir))
+                        foreach (var f in Directory.GetFiles(dir, "*.img"))
+                            if (!used.Contains(Path.GetFileName(f))) try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
                 }
-                SafeWrite(P("historico.dat"), data);
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
         }
 
@@ -1052,24 +1142,37 @@ namespace ClclModerno
 
         static void ReplaceSavedFile(string temporary, string destination)
         {
-            try { File.Replace(temporary, destination, null); }
-            catch (IOException ex)
+            // arquivo marcado como "somente leitura" impede a troca para sempre: tira a marca
+            try
             {
-                // ERROR_UNABLE_TO_REMOVE_REPLACED: use a same-directory rename without deleting the old file first.
-                if ((ex.HResult & 0xffff) != 1175) throw;
+                var attr = File.GetAttributes(destination);
+                if ((attr & FileAttributes.ReadOnly) != 0) File.SetAttributes(destination, attr & ~FileAttributes.ReadOnly);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            try { File.Replace(temporary, destination, null); }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException) && !(ex is UnauthorizedAccessException)) throw;
+                // File.Replace falhou (arquivo em uso, 0x80070497...): troca por renomeação, sem apagar o anterior antes
                 const uint replaceExisting = 1, writeThrough = 8;
                 if (!MoveFileEx(temporary, destination, replaceExisting | writeThrough))
                 {
                     int code = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
-                    throw new IOException(new System.ComponentModel.Win32Exception(code).Message,
+                    throw new IOException(new System.ComponentModel.Win32Exception(code).Message + " (" + ex.Message + ")",
                         unchecked((int)0x80070000) | code);
                 }
             }
         }
 
+        /// <summary>
+        /// Grava num arquivo temporário e troca pelo definitivo. Se outro programa (antivírus, indexação do
+        /// Windows, OneDrive, backup) estiver lendo o arquivo naquele instante, espera um pouco e tenta de novo.
+        /// </summary>
         static void SafeWrite(string path, byte[] data)
         {
             var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            int[] waits = { 50, 100, 200, 300, 500, 700, 1000 }; // até ~3 s no total
             try
             {
                 using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -1085,18 +1188,28 @@ namespace ClclModerno
                         else File.Move(tmp, path);
                         return;
                     }
-                    catch (IOException ex)
+                    catch (Exception ex)
                     {
-                        int code = ex.HResult & 0xffff;
-                        if (attempt >= 5 || (code != 32 && code != 33 && code != 1175)) throw;
-                        System.Threading.Thread.Sleep(40 << attempt);
+                        if (attempt >= waits.Length || !Transient(ex)) throw;
+                        System.Threading.Thread.Sleep(waits[attempt]);
                     }
                 }
             }
             finally
             {
-                try { File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             }
+        }
+
+        /// <summary>Erros que costumam passar sozinhos: arquivo em uso, bloqueado ou com acesso negado por um instante.</summary>
+        static bool Transient(Exception ex)
+        {
+            if (ex is UnauthorizedAccessException) return true;
+            var io = ex as IOException;
+            if (io == null || io is FileNotFoundException || io is DirectoryNotFoundException || io is PathTooLongException) return false;
+            int code = io.HResult & 0xffff;
+            // 5 acesso negado · 32/33 arquivo em uso/bloqueado · 1175/1176/1177 falhas da troca de arquivo
+            return code == 5 || code == 32 || code == 33 || code == 1175 || code == 1176 || code == 1177;
         }
 
         // ---------- Operações ----------

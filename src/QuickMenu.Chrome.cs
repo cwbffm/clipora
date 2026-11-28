@@ -261,7 +261,6 @@ namespace ClclModerno
                 Keys k = keyData & Keys.KeyCode;
                 if (k == Keys.Escape) EscPressed = true;
                 if (k == Keys.Menu || k == Keys.LMenu || k == Keys.RMenu) return true;
-                if (keyData == Keys.Space && TryPreviewSelected()) return true;
                 return base.ProcessDialogKey(keyData);
             }
 
@@ -270,7 +269,6 @@ namespace ClclModerno
                 Keys k = keyData & Keys.KeyCode;
                 if (k == Keys.Escape) EscPressed = true;
                 if (k == Keys.Menu || k == Keys.LMenu || k == Keys.RMenu) return true;
-                if (keyData == Keys.Space && TryPreviewSelected()) return true;
                 return base.ProcessCmdKey(ref msg, keyData);
             }
 
@@ -285,16 +283,6 @@ namespace ClclModerno
             {
                 if (TypeChar(c)) return true;
                 return base.ProcessMnemonic(c);
-            }
-
-            bool TryPreviewSelected()
-            {
-                if (ContainsFocus && Controls.OfType<Control>().Any(c => c.ContainsFocus)) return false;
-                var row = Items.OfType<MenuRow>().FirstOrDefault(item => item.Selected && item.PreviewRequested != null)
-                    ?? _hoverRow;
-                if (row == null || row.PreviewRequested == null) return false;
-                row.PreviewRequested(row);
-                return true;
             }
 
             bool TypeChar(char c)
@@ -458,18 +446,11 @@ namespace ClclModerno
                     TextRenderer.DrawText(e.Graphics, row.ClipKey, Theme.BadgeFont, capRect, activeRow ? Theme.AccentText : Theme.SubText, flags | TextFormatFlags.HorizontalCenter);
                     bounds.X += keyWidth + gap;
                     int rightReserve = Theme.S(row.HasDropDownItems ? 26 : 12) + (row.ClipPinned ? Theme.S(18) : 0);
-                    if (row.PreviewRequested != null)
-                    {
-                        rightReserve += Theme.S(48);
-                        var preview = row.PreviewBounds;
-                        Theme.FillAndDrawRound(e.Graphics, activeRow ? Theme.Selected : Theme.Surface2, Theme.Border, preview, Theme.Sf(6));
-                        Theme.Text1(e.Graphics, I18n.T("Ver"), Theme.SmallBold, Theme.AccentText, preview, TextFormatFlags.HorizontalCenter);
-                    }
                     bounds.Width = Math.Max(0, e.Item.Width - bounds.X - rightReserve);
                     TextRenderer.DrawText(e.Graphics, row.ClipLabel, e.TextFont, bounds, e.TextColor, flags | TextFormatFlags.EndEllipsis);
                     if (row.ClipPinned)
                     {
-                        int px = e.Item.Width - Theme.S(row.HasDropDownItems ? 40 : 24) - (row.PreviewRequested != null ? Theme.S(48) : 0);
+                        int px = e.Item.Width - Theme.S(row.HasDropDownItems ? 40 : 24);
                         Theme.Glyph(e.Graphics, Theme.GPin, new Rectangle(px, 0, Theme.S(16), e.Item.Height), Theme.Pin, Theme.IconSmall);
                     }
                     return;
@@ -568,17 +549,61 @@ namespace ClclModerno
         /// <summary>Prévia de imagem ao passar o mouse num item do menu.</summary>
         class PreviewTip : Form
         {
-            Image _img; string _caption;
+            Image _img;
+            string _caption, _text;
+            readonly Timer _textDelay = new Timer { Interval = 550 };
+            Action _pendingText;
             public PreviewTip()
             {
                 FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; TopMost = true;
+                _textDelay.Tick += (sender, e) =>
+                {
+                    _textDelay.Stop();
+                    var action = _pendingText;
+                    _pendingText = null;
+                    if (action != null) action();
+                };
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             }
             protected override bool ShowWithoutActivation { get { return true; } }
             protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x80 | 0x08000000 | 0x8; return cp; } } // toolwindow, noactivate, topmost
 
+            public void QueueText(ClipItem item, ToolStripItem row, Func<Rectangle> rowBounds)
+            {
+                Hide();
+                if (item.Sensitive && !item.Reveal || string.IsNullOrWhiteSpace(item.Text)) return;
+                _pendingText = () =>
+                {
+                    if (row.IsDisposed || row.Owner == null || !row.Owner.Visible || item.Sensitive && !item.Reveal) return;
+                    var near = rowBounds();
+                    if (!near.Contains(Cursor.Position)) return;
+                    ShowText(item.Text, near);
+                };
+                _textDelay.Start();
+            }
+
+            void ShowText(string value, Rectangle near)
+            {
+                int length = Math.Min(260, value.Length);
+                if (length < value.Length && char.IsHighSurrogate(value[length - 1])) length--;
+                _text = value.Substring(0, length).Replace("\r", " ").Replace("\n", " ").Trim();
+                if (length < value.Length) _text += "…";
+                var area = Screen.FromRectangle(near).WorkingArea;
+                int gap = Theme.S(8);
+                int leftRoom = near.Left - area.Left - gap, rightRoom = area.Right - near.Right - gap;
+                bool right = rightRoom >= Theme.S(280) || rightRoom >= leftRoom;
+                int width = Math.Min(Theme.S(350), right ? rightRoom : leftRoom);
+                if (width < Theme.S(155)) return;
+                int height = Theme.S(84);
+                Bounds = new Rectangle(right ? near.Right + gap : near.Left - gap - width,
+                    Math.Max(area.Top, Math.Min(near.Top, area.Bottom - height)), width, height);
+                Invalidate();
+                if (!Visible) Show();
+            }
+
             public void ShowImage(ClipItem it, Rectangle near)
             {
+                Hide();
                 if (_img != null) { _img.Dispose(); _img = null; }
                 try { _img = it.FullImage(); } catch { }
                 if (_img == null) return;
@@ -596,10 +621,20 @@ namespace ClclModerno
                 if (!Visible) Show();
             }
 
-            public new void Hide() { if (Visible) base.Hide(); }
+            public new void Hide()
+            {
+                _textDelay.Stop();
+                _pendingText = null;
+                _text = null;
+                if (Visible) base.Hide();
+            }
             protected override void Dispose(bool disposing)
             {
-                if (disposing && _img != null) { _img.Dispose(); _img = null; }
+                if (disposing)
+                {
+                    _textDelay.Dispose();
+                    if (_img != null) { _img.Dispose(); _img = null; }
+                }
                 base.Dispose(disposing);
             }
 
@@ -608,6 +643,13 @@ namespace ClclModerno
                 var g = e.Graphics;
                 g.Clear(Theme.Surface);
                 g.DrawRectangle(Theme.PenOf(Theme.Border), 0, 0, Width - 1, Height - 1);
+                if (_text != null)
+                {
+                    var body = new Rectangle(Theme.S(10), Theme.S(9), Width - Theme.S(20), Height - Theme.S(18));
+                    TextRenderer.DrawText(g, _text, Theme.Ui, body, Theme.Text,
+                        TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                    return;
+                }
                 if (_img == null) return;
                 int pad = Theme.S(8);
                 var box = new Rectangle(pad, pad, Width - pad * 2, Height - pad * 2 - Theme.S(24));

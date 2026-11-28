@@ -1,6 +1,13 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.20
+-------------
+• Gravação do histórico mais confiável: se o antivírus, a indexação do Windows ou o OneDrive estiver usando o arquivo, o Clipora espera e tenta de novo, inclusive em "acesso negado".
+• Imagens do histórico ficam em arquivos próprios, gravados uma única vez. Cada salvamento regrava só o texto, mais rápido e leve.
+• O aviso de falha mostra o motivo, e o erros.log registra a mensagem completa do erro.
+• No Alt+C, a prévia do texto aparece ao lado do menu ao parar o mouse sobre um item, no lugar do botão Ver.
+
 Versão 1.0.19
 -------------
 • Prévia de texto sob demanda no Alt+C, pelo botão Ver ou pela tecla Espaço na linha selecionada.

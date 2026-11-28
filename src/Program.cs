@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.19.0")]
-[assembly: AssemblyFileVersion("1.0.19.0")]
+[assembly: AssemblyVersion("1.0.20.0")]
+[assembly: AssemblyFileVersion("1.0.20.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -101,6 +101,49 @@ namespace ClclModerno
                 bool xmlBlocked = false;
                 try { st2.ImportTemplates(badXml); } catch (System.Xml.XmlException) { xmlBlocked = true; }
                 check("ImportTemplates bloqueia DTD/XXE", xmlBlocked);
+
+                // Histórico v2: imagens em arquivos separados, gravadas uma vez só
+                var png = new byte[3000]; new Random(7).NextBytes(png);
+                st2.Add(new ClipItem { Kind = ClipKind.Image, ImagePng = png, ImageW = 10, ImageH = 20, Text = "img" });
+                st2.PrepareHistorySave()();
+                var imgDir = Path.Combine(tempDir, "imagens");
+                var imgs = Directory.Exists(imgDir) ? Directory.GetFiles(imgDir, "*.img") : new string[0];
+                check("Imagem do histórico em arquivo separado", imgs.Length == 1);
+                var stamp = imgs.Length == 1 ? File.GetLastWriteTimeUtc(imgs[0]) : DateTime.MinValue;
+                System.Threading.Thread.Sleep(30);
+                st2.Add(new ClipItem { Text = "Outro texto" });
+                st2.PrepareHistorySave()();
+                check("Imagem não é regravada a cada salvamento", imgs.Length == 1 && File.GetLastWriteTimeUtc(imgs[0]) == stamp);
+                var st4 = new Store(tempDir); st4.Load();
+                var backImg = st4.History.FirstOrDefault(h => h.Kind == ClipKind.Image);
+                check("Histórico v2 roundtrip com imagem", backImg != null && backImg.ImagePng.SequenceEqual(png) && backImg.ImageW == 10 && backImg.ImageH == 20 && st4.History.Count == 3);
+                st4.History.RemoveAll(h => h.Kind == ClipKind.Image);
+                st4.PrepareHistorySave()();
+                check("Imagem removida do histórico some da pasta", Directory.GetFiles(imgDir, "*.img").Length == 0);
+                // arquivo marcado como somente leitura não impede salvar
+                var histFile = Path.Combine(tempDir, "historico.dat");
+                File.SetAttributes(histFile, FileAttributes.ReadOnly);
+                bool roOk = true;
+                try { st4.PrepareHistorySave()(); } catch { roOk = false; }
+                try { File.SetAttributes(histFile, FileAttributes.Normal); } catch { }
+                check("Salva mesmo com historico.dat somente leitura", roOk);
+
+                // formato antigo (v1, imagem dentro do arquivo) continua abrindo
+                using (var ms1 = new MemoryStream())
+                {
+                    using (var w1 = new BinaryWriter(ms1, System.Text.Encoding.UTF8, true))
+                    {
+                        w1.Write(0x434C434D); w1.Write(1); w1.Write(2);
+                        w1.Write((byte)ClipKind.Text); w1.Write(DateTime.Now.Ticks); w1.Write(false); w1.Write("texto antigo"); w1.Write(""); w1.Write(0); w1.Write(0); w1.Write(0);
+                        w1.Write((byte)ClipKind.Image); w1.Write(DateTime.Now.Ticks); w1.Write(true); w1.Write("img"); w1.Write("Paint"); w1.Write(png.Length); w1.Write(png); w1.Write(4); w1.Write(5);
+                    }
+                    File.WriteAllBytes(histFile, ms1.ToArray());
+                }
+                var st5 = new Store(tempDir); st5.Load();
+                check("Histórico antigo (v1) continua abrindo", st5.History.Count == 2 && st5.History[0].Text == "texto antigo" && st5.History[1].ImagePng.SequenceEqual(png) && st5.History[1].Pinned);
+                st5.PrepareHistorySave()();
+                var st6 = new Store(tempDir); st6.Load();
+                check("Histórico antigo é convertido ao salvar", st6.History.Count == 2 && st6.History[1].ImagePng.SequenceEqual(png) && Directory.GetFiles(imgDir, "*.img").Length == 1);
 
                 // Quarentena de histórico corrompido
                 File.WriteAllBytes(Path.Combine(tempDir, "historico.dat"), new byte[] { 1, 2, 3, 4, 5, 6 });

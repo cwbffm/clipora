@@ -1027,16 +1027,31 @@ namespace ClclModerno
                     try
                     {
                         File.AppendAllText(Path.Combine(_store.Dir, "erros.log"),
-                            DateTimeOffset.Now.ToString("o") + " SaveHistory " + failure.GetType().FullName +
-                            " 0x" + failure.HResult.ToString("X8") + Environment.NewLine);
+                            DateTimeOffset.Now.ToString("o") + " SaveHistory " + Describe(failure) + Environment.NewLine);
                     }
                     catch (IOException) { }
                     catch (UnauthorizedAccessException) { }
                     _tray.ShowBalloonTip(6000, I18n.T("Clipora — Histórico"),
-                        I18n.T("Falha ao salvar o histórico. Verifique o espaço em disco e as permissões da pasta de dados."),
+                        I18n.T("Falha ao salvar o histórico. Verifique o espaço em disco e as permissões da pasta de dados.") +
+                            "\n" + Shorten(failure.Message, 140),
                         ToolTipIcon.Warning);
                 }
             }
+        }
+
+        static string Shorten(string s, int max) { s = (s ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim(); return s.Length <= max ? s : s.Substring(0, max - 1) + "…"; }
+
+        /// <summary>Tipo, código e mensagem do erro (e da causa interna), numa linha, para o erros.log.</summary>
+        static string Describe(Exception failure)
+        {
+            var sb = new System.Text.StringBuilder();
+            for (var e = failure; e != null; e = e.InnerException)
+            {
+                if (sb.Length > 0) sb.Append(" <- ");
+                sb.Append(e.GetType().FullName).Append(" 0x").Append(e.HResult.ToString("X8")).Append(": ")
+                  .Append((e.Message ?? "").Replace('\r', ' ').Replace('\n', ' '));
+            }
+            return sb.ToString();
         }
 
         string SavePreferences() { return SavePreferenceSnapshot(_store.SaveTemplates); }
@@ -1057,7 +1072,7 @@ namespace ClclModerno
             try
             {
                 File.AppendAllText(Path.Combine(_store.Dir, "erros.log"), DateTimeOffset.Now.ToString("o") +
-                    " " + operation + " " + failure.GetType().FullName + " 0x" + failure.HResult.ToString("X8") + Environment.NewLine);
+                    " " + operation + " " + Describe(failure) + Environment.NewLine);
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
