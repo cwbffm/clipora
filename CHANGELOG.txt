@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.6
+------------
+• A tela Sobre exibe a versão do executável no título e no selo.
+
 Versão 1.0.5
 ------------
 • Versão para validar a atualização automática a partir da 1.0.4.

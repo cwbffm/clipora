@@ -580,8 +580,9 @@ namespace ClclModerno
             EmojiData.Load();
             int aw = pg.Width - Theme.S(56) - Theme.S(20);
             HeroBanner heroAbout;
-            y = Hero(pg, y, "Clipora 1.0.3 — Fork moderno do CLCL + Lightshot",
+            y = Hero(pg, y, I18n.F("Clipora {0} — Fork moderno do CLCL + Lightshot", Updater.CurrentVersionText),
                 "100% local e offline · área de transferência ágil + captura de tela com anotações.", "v" + Updater.CurrentVersionText, out heroAbout);
+            _rebindLang.Add(() => heroAbout.Set(I18n.F("Clipora {0} — Fork moderno do CLCL + Lightshot", Updater.CurrentVersionText), heroAbout.DescText, heroAbout.BadgeText));
 
             var abIntro = MakeLabel(
                 I18n.T("Aplicativo leve e 100% offline para Windows que reúne, em um único lugar, o fluxo ágil de área de transferência do CLCL (Nakka) e a captura de tela com anotações instantâneas no estilo Lightshot."),
