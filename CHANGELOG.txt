@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.5
+------------
+• Versão para validar a atualização automática a partir da 1.0.4.
+
 Versão 1.0.4
 ------------
 • Tema Grafite Âmbar refinado e opções de Aparência organizadas em cartões.

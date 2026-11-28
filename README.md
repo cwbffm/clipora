@@ -4,7 +4,7 @@ Gerenciador de área de transferência moderno + captura de tela com anotações
 
 ## Baixar para Windows
 
-[Baixar o instalador do Clipora 1.0.4](https://github.com/cwbffm/clipora/releases/download/v1.0.4/Clipora-1.0.4-Setup.exe) · [Notas da versão](https://github.com/cwbffm/clipora/releases/tag/v1.0.4)
+[Baixar o instalador do Clipora 1.0.5](https://github.com/cwbffm/clipora/releases/download/v1.0.5/Clipora-1.0.5-Setup.exe) · [Notas da versão](https://github.com/cwbffm/clipora/releases/tag/v1.0.5)
 
 O assistente permite escolher entre instalação no Windows e modo portátil. Após abrir o Clipora, pressione **Alt+C** para acessar o histórico ou **Print Screen** para iniciar uma captura.
 
