@@ -492,7 +492,46 @@ namespace ClclModerno
         int _sel, _hover = -1;
         readonly ToolTip _tip = new ToolTip();
         public event Action<int> Changed;
-        public SideNav() { Cursor = Cursors.Hand; Tag = "surface"; }
+        public SideNav()
+        {
+            Cursor = Cursors.Hand;
+            Tag = "surface";
+            SetStyle(ControlStyles.Selectable, true);
+            TabStop = true;
+            AccessibleRole = AccessibleRole.List;
+            AccessibleName = I18n.T("Navegação");
+        }
+
+        protected override bool IsInputKey(Keys keyData)
+        {
+            var key = keyData & Keys.KeyCode;
+            return key == Keys.Up || key == Keys.Down || key == Keys.Home || key == Keys.End ||
+                key == Keys.Enter || key == Keys.Space || base.IsInputKey(keyData);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) && CanToggle && ToggleRequested != null)
+            {
+                ToggleRequested();
+                e.Handled = e.SuppressKeyPress = true;
+                return;
+            }
+            if (Items.Length == 0) return;
+            int next = e.KeyCode == Keys.Home ? 0 : e.KeyCode == Keys.End ? Items.Length - 1 :
+                e.KeyCode == Keys.Up ? Math.Max(0, Selected - 1) :
+                e.KeyCode == Keys.Down ? Math.Min(Items.Length - 1, Selected + 1) : -1;
+            if (next < 0) return;
+            Selected = next;
+            var slot = Slot(next);
+            if (slot.Top < NavigationTop) SetScroll(_scroll + slot.Top - NavigationTop);
+            else if (slot.Bottom > Height) SetScroll(_scroll + slot.Bottom - Height);
+            e.Handled = e.SuppressKeyPress = true;
+        }
+
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
@@ -609,6 +648,7 @@ namespace ClclModerno
                 }
             }
             if (_hover == -2 && CanToggle) Theme.FillRound(g, Theme.Hover, ToggleBounds, Theme.Sf(7));
+            if (Focused && ShowFocusCues && CanToggle) Theme.DrawRound(g, Theme.Accent, ToggleBounds, Theme.Sf(7));
             Theme.Glyph(g, CompactIcons ? "" : "", ToggleBounds,
                 CanToggle ? Theme.SubText : Theme.Faint);
             _scroll = Math.Min(_scroll, ScrollLimit);

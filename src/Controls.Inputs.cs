@@ -408,7 +408,37 @@ namespace ClclModerno
         int _sel, _hover = -1;
         readonly ToolTip _tip = new ToolTip();
         public event Action<int> Changed;
-        public Segmented() { Height = Theme.S(34); Cursor = Cursors.Hand; }
+        public Segmented()
+        {
+            Height = Theme.S(34);
+            Cursor = Cursors.Hand;
+            SetStyle(ControlStyles.Selectable, true);
+            TabStop = true;
+            AccessibleRole = AccessibleRole.List;
+        }
+
+        protected override bool IsInputKey(Keys keyData)
+        {
+            var key = keyData & Keys.KeyCode;
+            return key == Keys.Left || key == Keys.Right || key == Keys.Up || key == Keys.Down ||
+                key == Keys.Home || key == Keys.End || base.IsInputKey(keyData);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (Options.Length == 0) return;
+            int next = e.KeyCode == Keys.Home ? 0 : e.KeyCode == Keys.End ? Options.Length - 1 :
+                e.KeyCode == Keys.Left || e.KeyCode == Keys.Up ? Math.Max(0, Selected - 1) :
+                e.KeyCode == Keys.Right || e.KeyCode == Keys.Down ? Math.Min(Options.Length - 1, Selected + 1) : -1;
+            if (next < 0) return;
+            Selected = next;
+            AccessibleDescription = Options[next];
+            e.Handled = e.SuppressKeyPress = true;
+        }
+
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
         protected override void Dispose(bool disposing) { if (disposing) _tip.Dispose(); base.Dispose(disposing); }
         public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; Invalidate(); if (Changed != null) Changed(value); } } }
         Rectangle Slot(int i)
@@ -471,7 +501,7 @@ namespace ClclModerno
                 bool sel = i == _sel;
                 bool iconOnly = Glyphs != null && i < Glyphs.Length && !string.IsNullOrEmpty(Glyphs[i]);
                 if (Underline && sel) g.FillRectangle(Theme.BrushOf(EmojiPanel.FocusColor), r.Left, Height - Theme.S(3), r.Width, Theme.S(2));
-                else if (sel) { Theme.FillAndDrawRound(g, Enabled ? Theme.Selected : Theme.Surface, Enabled ? Theme.Blend(Theme.Border, Theme.Accent, 0.40f) : Theme.Border, r, Theme.Sf(7)); }
+                else if (sel) { Theme.FillAndDrawRound(g, Enabled ? Theme.Selected : Theme.Surface, Focused && ShowFocusCues ? Theme.Accent : Enabled ? Theme.Blend(Theme.Border, Theme.Accent, 0.40f) : Theme.Border, r, Theme.Sf(7)); }
                 else if (Enabled && i == _hover) Theme.FillRound(g, Theme.Hover, r, Theme.Sf(7));
                 if (iconOnly)
                     Theme.Glyph(g, Glyphs[i], r, !Enabled ? Theme.Faint : sel ? Theme.AccentText : (i == _hover ? Theme.Text : Theme.SubText));

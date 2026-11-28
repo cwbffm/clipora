@@ -1,6 +1,13 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.18
+-------------
+• Falhas ao gravar configurações e modelos são sinalizadas, inclusive no salvamento em segundo plano.
+• Navegação lateral e seletores segmentados podem ser operados pelo teclado.
+• Captura sinaliza erros do Windows e usa um único bitmap de tela inteira para a seleção.
+• A desinstalação aguarda o fechamento do Clipora, e a exportação informa o conteúdo do backup.
+
 Versão 1.0.17
 ------------
 • Aparência reorganizada em uma coluna: Tema, Cor de destaque, Vidro e movimento e Layout.

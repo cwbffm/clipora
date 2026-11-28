@@ -21,7 +21,7 @@ namespace ClclModerno
         public bool Ocr;
 
         readonly Bitmap _shot;
-        readonly Bitmap _dimShot;
+
         readonly Rectangle _vs;
         readonly Store _store;
         Rectangle _sel = Rectangle.Empty;          // seleção (coordenadas da sobreposição)
@@ -64,13 +64,7 @@ namespace ClclModerno
         public SnipOverlay(Bitmap shot, Rectangle vs, Store store, List<Rectangle> windows = null)
         {
             _shot = shot; _vs = vs; _store = store;
-            _dimShot = new Bitmap(shot.Width, shot.Height, PixelFormat.Format32bppPArgb);
-            using (var gd = Graphics.FromImage(_dimShot))
-            using (var dim = new SolidBrush(Color.FromArgb(130, 0, 0, 0)))
-            {
-                gd.DrawImageUnscaled(shot, 0, 0);
-                gd.FillRectangle(dim, 0, 0, shot.Width, shot.Height);
-            }
+
             _windows = (windows ?? new List<Rectangle>()).Select(w => { w.Offset(-vs.X, -vs.Y); return Rectangle.Intersect(w, new Rectangle(0, 0, vs.Width, vs.Height)); }).Where(w => w.Width > 20 && w.Height > 20).ToList();
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
@@ -97,7 +91,7 @@ namespace ClclModerno
             if (Native.IsWindows) Native.ForceForeground(Handle);
         }
 
-        protected override void Dispose(bool disposing) { if (disposing) { _blink.Dispose(); if (_dimShot != null) _dimShot.Dispose(); } base.Dispose(disposing); }
+        protected override void Dispose(bool disposing) { if (disposing) { _blink.Dispose(); } base.Dispose(disposing); }
 
         int Px(float v) { return (int)Math.Round(v * Theme.Scale); }
 
@@ -485,7 +479,8 @@ namespace ClclModerno
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.DrawImage(_dimShot, e.ClipRectangle, e.ClipRectangle, GraphicsUnit.Pixel);
+            g.DrawImage(_shot, e.ClipRectangle, e.ClipRectangle, GraphicsUnit.Pixel);
+            g.FillRectangle(Theme.BrushOf(Color.FromArgb(130, 0, 0, 0)), e.ClipRectangle);
             Theme.Smooth(g);
             _btns.Clear();
             var hoveredWindow = _sel.IsEmpty && _drag == Drag.None ? WindowAt(_cur) : Rectangle.Empty;

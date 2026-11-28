@@ -178,7 +178,7 @@ namespace ClclModerno
             _startup.Checked = s.StartWithWindows;
             y = Row(pg, y, "Iniciar com o Windows", "Abre o Clipora automaticamente ao ligar o PC.", _startup, 0);
 
-            y = SectionTitle(pg, y, "Backup completo");
+            y = SectionTitle(pg, y, "Backup de configurações e modelos");
             var bkDesc = MakeLabel(I18n.T("Salve ou restaure todas as configurações, temas, atalhos, favoritos, pastas e modelos em um único arquivo."), Theme.Small, "sub");
             _rebindLang.Add(() => bkDesc.Text = I18n.T("Salve ou restaure todas as configurações, temas, atalhos, favoritos, pastas e modelos em um único arquivo."));
             bkDesc.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(36)); pg.Controls.Add(bkDesc); y += Theme.S(42);
@@ -189,6 +189,7 @@ namespace ClclModerno
             impBk.SetBounds(expBk.Right + Theme.S(10), y, Theme.S(185), Theme.S(34));
             Action doExportBackup = () =>
             {
+                if (!DarkDialog.Confirm(DlgOwner, I18n.T("O backup inclui configurações e modelos em um arquivo sem criptografia. O histórico da área de transferência fica fora do arquivo. Deseja exportar?"))) return;
                 Apply();
                 using (var d = new SaveFileDialog { Filter = "Clipora Backup|*.clipora;*.xml", FileName = "clipora-backup-" + DateTime.Now.ToString("yyyy-MM-dd") + ".clipora" })
                     if (d.ShowDialog(DlgOwner) == DialogResult.OK)

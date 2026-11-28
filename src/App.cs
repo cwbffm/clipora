@@ -42,6 +42,7 @@ namespace ClclModerno
         DateTime _ignoreUntil;
         bool _hotkeyOk;
         bool _historySaveFailed;
+        string _lastPreferenceError;
         readonly System.Windows.Forms.Timer _updateTimer = new System.Windows.Forms.Timer { Interval = 60000 };
         DateTime _nextUpdateCheck;
 
@@ -928,7 +929,9 @@ namespace ClclModerno
                         if (done.SyncChanged) { _store.StartSync(); _popup.RefreshData(); }
                         ApplyStartup();
                         UpdateTray();
-                        SaveAll();
+                        string saveError = SaveAll();
+                        if (saveError != null)
+                            DarkDialog.Confirm(_popup, saveError, true);
                         if (!_hotkeyOk) Warn(_store.Settings.HotkeyText + " já é usado por outro programa. Escolha outro atalho.");
                         else if (!_snipOk) Warn(Settings.HotkeyToText(_store.Settings.SnipMods, _store.Settings.SnipKey) + " (captura de tela) já é usado por outro programa.");
                         else if (!_prevOk) Warn(Settings.HotkeyToText(_store.Settings.PrevMods, _store.Settings.PrevKey) + " (colar item anterior) já é usado por outro programa.");
@@ -985,30 +988,32 @@ namespace ClclModerno
             if (_historyWrite != null && !_historyWrite.IsCompleted) { ScheduleSave(); return; }
             var write = _store.PrepareHistorySave();
             var writeTemplates = _store.PrepareTemplatesSave();
+            Exception historyFailure = null;
             var task = System.Threading.Tasks.Task.Run(() =>
             {
-                write();
-                lock (_prefLock)
-                {
-                    try { writeTemplates(); } catch { }
-                    try { _store.SaveSettings(); } catch { }
-                }
+                try { write(); } catch (Exception ex) { historyFailure = ex; }
+                lock (_prefLock) return SavePreferenceSnapshot(writeTemplates);
             });
             _historyWrite = task;
-            Exception failure = null;
-            try { await task; }
-            catch (Exception ex) { failure = ex; }
-            if (_historyWrite == task) ReportHistorySave(failure);
+            string preferenceError = await task;
+            if (_historyWrite != task) return;
+            ReportHistorySave(historyFailure);
+            if (preferenceError != null && preferenceError != _lastPreferenceError) Warn(preferenceError);
+            _lastPreferenceError = preferenceError;
         }
 
-        void SaveAll()
+        string SaveAll()
         {
             var previous = _historyWrite;
             _historyWrite = null;
             if (previous != null) { try { previous.Wait(); } catch (AggregateException) { } }
             try { _store.PrepareHistorySave()(); ReportHistorySave(null); }
             catch (Exception ex) { ReportHistorySave(ex); }
-            lock (_prefLock) SavePreferences();
+            lock (_prefLock)
+            {
+                _lastPreferenceError = SavePreferences();
+                return _lastPreferenceError;
+            }
         }
 
         void ReportHistorySave(Exception failure)
@@ -1034,10 +1039,28 @@ namespace ClclModerno
             }
         }
 
-        void SavePreferences()
+        string SavePreferences() { return SavePreferenceSnapshot(_store.SaveTemplates); }
+
+        string SavePreferenceSnapshot(Action saveTemplates)
         {
-            try { _store.SaveTemplates(); } catch { }
-            try { _store.SaveSettings(); } catch { }
+            bool templatesFailed = false, settingsFailed = false;
+            try { saveTemplates(); } catch (Exception ex) { templatesFailed = true; LogPreferenceFailure("SaveTemplates", ex); }
+            try { _store.SaveSettings(); } catch (Exception ex) { settingsFailed = true; LogPreferenceFailure("SaveSettings", ex); }
+            if (templatesFailed && settingsFailed) return I18n.T("Não foi possível salvar os modelos e as configurações.");
+            if (templatesFailed) return I18n.T("Não foi possível salvar os modelos.");
+            if (settingsFailed) return I18n.T("Não foi possível salvar as configurações.");
+            return null;
+        }
+
+        void LogPreferenceFailure(string operation, Exception failure)
+        {
+            try
+            {
+                File.AppendAllText(Path.Combine(_store.Dir, "erros.log"), DateTimeOffset.Now.ToString("o") +
+                    " " + operation + " " + failure.GetType().FullName + " 0x" + failure.HResult.ToString("X8") + Environment.NewLine);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         async void CheckAutomaticUpdate()
@@ -1061,7 +1084,9 @@ namespace ClclModerno
         string InstallUpdate(AutomaticUpdate.Package package)
         {
             if (_snip.IsBusy) return I18n.T("Conclua a captura antes de instalar.");
-            SaveAll();
+            string preferenceError = SaveAll();
+            if (preferenceError != null)
+                return preferenceError + " " + I18n.T("A instalação foi adiada.");
             if (_historySaveFailed || _store.HistoryReadFailed)
                 return I18n.T("O Clipora não pôde confirmar o salvamento do histórico. A instalação foi adiada.");
             if (!package.Launch(Application.ExecutablePath))
@@ -1072,7 +1097,10 @@ namespace ClclModerno
 
         void Exit()
         {
-            SaveAll();
+            string preferenceError = SaveAll();
+            if (preferenceError != null && MessageBox.Show(preferenceError + " " + I18n.T("Deseja sair mesmo assim?"),
+                "Clipora", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             if ((_historySaveFailed || (_store.HistoryReadFailed && _store.History.Count > 0)) && MessageBox.Show(
                 I18n.T("O histórico ainda não foi salvo. Deseja sair mesmo assim?"),
                 I18n.T("Clipora — Histórico"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -43,16 +43,25 @@ namespace ClclModerno
 
         [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
         [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
-        [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, int rop);
+        [DllImport("gdi32.dll", SetLastError = true)] static extern bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, int rop);
 
         /// <summary>Copia uma área da tela (coordenadas físicas) para um bitmap, incluindo janelas transparentes.</summary>
         public static void CopyScreen(Graphics target, Rectangle area)
         {
             if (!Native.IsWindows) { target.CopyFromScreen(area.X, area.Y, 0, 0, area.Size); return; }
             IntPtr screen = GetDC(IntPtr.Zero);
-            IntPtr dst = target.GetHdc();
-            try { BitBlt(dst, 0, 0, area.Width, area.Height, screen, area.X, area.Y, 0x00CC0020 /*SRCCOPY*/ | 0x40000000 /*CAPTUREBLT*/); }
-            finally { target.ReleaseHdc(dst); ReleaseDC(IntPtr.Zero, screen); }
+            if (screen == IntPtr.Zero) throw new InvalidOperationException("O Windows não disponibilizou a área de captura.");
+            try
+            {
+                IntPtr dst = target.GetHdc();
+                try
+                {
+                    if (!BitBlt(dst, 0, 0, area.Width, area.Height, screen, area.X, area.Y, 0x00CC0020 | 0x40000000))
+                        throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "O Windows não conseguiu copiar a tela.");
+                }
+                finally { target.ReleaseHdc(dst); }
+            }
+            finally { ReleaseDC(IntPtr.Zero, screen); }
         }
 
         public static Rectangle VirtualScreen()
