@@ -981,7 +981,7 @@ namespace ClclModerno
             Shown += (s, e) => { box.SelectionStart = 0; box.SelectionLength = 0; close.Focus(); };
         }
 
-        static string LoadChangelogText()
+        internal static string LoadChangelogText()
         {
             try
             {

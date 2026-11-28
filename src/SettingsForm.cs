@@ -549,32 +549,37 @@ namespace ClclModerno
 
             // ---------- Notas da versão ----------
             pg = _pages[6]; y = PageTitle(pg, "Notas da versão");
-            int nw = pg.Width - Theme.S(56) - Theme.S(20);
             HeroBanner heroNotes;
             y = Hero(pg, y, "Clipora " + Updater.CurrentVersionText,
                 "Histórico de novidades e melhorias de cada versão.", "v" + Updater.CurrentVersionText, out heroNotes);
-
-            Action<string, string, string, int> addNoteCard = (glyph, verTitle, bodyText, cardH) =>
+            int notesTop = y;
+            Panel notesPage = pg;
+            var cards = new List<KeyValuePair<AboutCard, string>>();
+            var entries = System.Text.RegularExpressions.Regex.Matches(ChangelogDialog.LoadChangelogText(),
+                @"(?ms)^Versão ([\d.]+)[ \t]*\r?\n-+[ \t]*\r?\n(.*?)(?=^Versão [\d.]+|\z)");
+            foreach (System.Text.RegularExpressions.Match entry in entries)
             {
-                var c = new AboutCard(glyph, verTitle, bodyText);
-                c.SetBounds(Theme.S(28), y, nw, Theme.S(cardH));
-                c.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-                pg.Controls.Add(c);
-                y = c.Bottom + Theme.S(12);
+                string body = entry.Groups[2].Value.Trim();
+                var card = new AboutCard("", "v" + entry.Groups[1].Value, body);
+                notesPage.Controls.Add(card);
+                cards.Add(new KeyValuePair<AboutCard, string>(card, body));
+            }
+            Action placeNotes = () =>
+            {
+                int top = notesTop;
+                int width = Math.Max(Theme.S(96), notesPage.ClientSize.Width - Theme.S(76));
+                foreach (var entry in cards)
+                {
+                    int textWidth = Math.Max(1, width - Theme.S(80));
+                    int textHeight = TextRenderer.MeasureText(entry.Value, Theme.Ui, new Size(textWidth, int.MaxValue),
+                        TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
+                    int height = Math.Max(Theme.S(70), textHeight + Theme.S(48));
+                    entry.Key.SetBounds(Theme.S(28), top, width, height);
+                    top = entry.Key.Bottom + Theme.S(10);
+                }
             };
-            addNoteCard("\uE74E", "v1.0.3",
-                "• A gravação do histórico tenta novamente se o arquivo estiver bloqueado temporariamente.\n" +
-                "• Arquivo temporário exclusivo a cada gravação e código de diagnóstico em caso de falha.", 110);
-            addNoteCard("\uE895", "v1.0.2",
-                "• Verificação de atualizações sob demanda em Configurações.\n" +
-                "• Aba Notas da versão disponível offline.", 100);
-            addNoteCard("\uE70F", "v1.0.1",
-                "• Edição rápida de texto no Histórico e no Alt+C, com contador de caracteres e linhas.\n" +
-                "• Opção Salvar e colar (Ctrl+Enter) no editor.", 110);
-            addNoteCard("\uE734", "v1.0.0",
-                "• Área de transferência ágil (menu rápido configurável + janela completa com cards ricos, modelos em pastas, variáveis, abreviações e 30 transformações).\n" +
-                "• Captura de tela (Lightshot) com 10 ferramentas, conta-gotas, fixar na tela e OCR 100% offline.\n" +
-                "• 3.786 emojis com Trilho Direito Inteligente, favoritos ★, 13 categorias de símbolos, 4 temas + RGB, 10 idiomas, DPAPI e backup completo (.clipora).", 148);
+            notesPage.SizeChanged += (sender, e) => placeNotes();
+            placeNotes();
 
             // ---------- Sobre ----------
             pg = _pages[7]; y = PageTitle(pg, "Sobre");

@@ -12,7 +12,7 @@ namespace ClclModerno
     internal partial class PopupForm
     {
         // ---------------- Rodapé ----------------
-        internal class FooterButton { public string Id, Text, Glyph, Tip; public bool Primary, Active; public Rectangle Bounds; }
+        internal class FooterButton { public string Id, Text; public bool Primary; public Rectangle Bounds; }
 
         class Footer : PaintedControl
         {
@@ -32,11 +32,10 @@ namespace ClclModerno
             public bool ShowEmojiName = true;
             public readonly List<FooterButton> Buttons = new List<FooterButton>();
             int _hover = -1;
-            readonly ToolTip _tip = new ToolTip();
 
             protected override void Dispose(bool disposing)
             {
-                if (disposing) { _flashTimer.Dispose(); _tip.Dispose(); }
+                if (disposing) _flashTimer.Dispose();
                 base.Dispose(disposing);
             }
 
@@ -46,7 +45,7 @@ namespace ClclModerno
                 for (int i = Buttons.Count - 1; i >= 0; i--)
                 {
                     var b = Buttons[i];
-                    int w = b.Glyph != null ? Theme.S(32) : TextRenderer.MeasureText(g, b.Text, Theme.Small).Width + Theme.S(16);
+                    int w = TextRenderer.MeasureText(g, b.Text, Theme.Small).Width + Theme.S(16);
                     x -= w;
                     b.Bounds = new Rectangle(x, Theme.S(6), w, Height - Theme.S(12));
                     x -= Theme.S(4);
@@ -59,7 +58,6 @@ namespace ClclModerno
                 if (h != _hover)
                 {
                     _hover = h; Cursor = h >= 0 ? Cursors.Hand : Cursors.Default; Invalidate();
-                    _tip.SetToolTip(this, h >= 0 ? Buttons[h].Tip ?? "" : "");
                 }
             }
             protected override void OnMouseLeave(EventArgs e) { _hover = -1; Invalidate(); }
@@ -100,9 +98,7 @@ namespace ClclModerno
                     right = Math.Min(right, b.Bounds.Left - Theme.S(6));
                     if (b.Primary) Theme.FillRound(g, _hover == i ? Theme.Accent : Theme.AccentDim, b.Bounds, Theme.Sf(7));
                     else if (b.Text != null) { Theme.FillRound(g, _hover == i ? Theme.Hover : Theme.Surface2, b.Bounds, Theme.Sf(7)); }
-                    else if (_hover == i || b.Active) Theme.FillRound(g, b.Active ? Theme.Selected : Theme.Hover, b.Bounds, Theme.Sf(7));
-                    if (b.Glyph != null) Theme.Glyph(g, b.Glyph, b.Bounds, b.Active ? Theme.AccentText : Theme.SubText);
-                    else TextRenderer.DrawText(g, b.Text, Theme.Small, b.Bounds, b.Primary ? Theme.OnAccent : Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    TextRenderer.DrawText(g, b.Text, Theme.Small, b.Bounds, b.Primary ? Theme.OnAccent : Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 }
                 int x = Theme.S(14);
                 if (Emoji != null && ShowEmojiName)

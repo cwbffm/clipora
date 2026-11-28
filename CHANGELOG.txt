@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.8
+------------
+• Removido o botão de mostrar ou ocultar a prévia da janela principal.
+• As notas da versão em Configurações agora incluem todo o histórico distribuído com o aplicativo.
+
 Versão 1.0.7
 ------------
 • Atualização iniciada em Configurações → Sobre, com progresso e verificação do instalador.

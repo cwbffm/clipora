@@ -140,7 +140,6 @@ namespace ClclModerno
             _windowOptions.Padding = new Padding(Theme.S(4));
             _windowOptions.Font = Theme.Ui;
             _windowOptions.HandleCreated += (s, e) => Native.ApplyFrame(_windowOptions.Handle, Theme.IsDark, true);
-            _windowOptions.Items.Add(I18n.T("Mostrar ou ocultar prévia"), null, (o,e) => TogglePreview());
             _optionsButton.Click += (sender, ev) => _windowOptions.Show(_optionsButton, new Point(0, _optionsButton.Height));
             _histCrumb.Navigate += NavigateHistoryBreadcrumb;
             _histPanel.Controls.Add(_histCrumb);
@@ -1033,7 +1032,6 @@ namespace ClclModerno
                 _footer.Buttons.Add(new FooterButton { Id = "newtpl", Text = "+ Modelo", Primary = true });
                 _footer.Buttons.Add(new FooterButton { Id = "newfolder", Text = "+ Pasta" });
             }
-            _footer.Buttons.Add(new FooterButton { Id = "preview", Glyph = "", Tip = PreviewOn ? "Ocultar painel de prévia (Ctrl+I)" : "Mostrar painel de prévia (Ctrl+I)", Active = PreviewOn });
             if (t == TabHistory) _footer.Hint = "Duplo clique/Enter colar · Ctrl+clique seleciona vários";
             else if (t == TabTemplates) _footer.Hint = _search.Box.Text.Length > 0 ? "Duplo clique ou Enter: colar/abrir · Ctrl+M mover" : "Arraste um modelo para uma pasta · Ctrl+M mover · ⌫ voltar";
             else if (t == TabEmoji) _footer.Hint = "Enter inserir · botão direito: tons de pele";
@@ -1044,7 +1042,6 @@ namespace ClclModerno
         void OnFooterButton(string id)
         {
             if (id == "settings") { if (OpenSettings != null) OpenSettings(); }
-            else if (id == "preview") TogglePreview();
             else if (id == "capture") { HidePopup(); if (CaptureRequested != null) CaptureRequested(); }
             else if (id == "newtpl") EditTemplateDialog(null, null, _folder);
             else if (id == "newfolder") NewFolder();
