@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.15
+------------
+• Cantos arredondados nos cartões das oito abas de Configurações.
+• Campos numéricos e lista de programas ignorados com moldura arredondada e destaque de foco.
+
 Versão 1.0.14
 ------------
 • Cartões, bordas e espaçamento padronizados nas oito abas de Configurações.

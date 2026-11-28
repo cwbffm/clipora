@@ -820,7 +820,7 @@ namespace ClclModerno
             Close();
         }
 
-        static void StyleNum(NumericUpDown n) { n.BorderStyle = BorderStyle.FixedSingle; n.Font = Theme.Ui; n.TextAlign = HorizontalAlignment.Center; }
+        static void StyleNum(NumericUpDown n) { n.BorderStyle = BorderStyle.None; n.Font = Theme.Ui; n.TextAlign = HorizontalAlignment.Center; }
 
         int PageTitle(Panel p, string title)
         {
@@ -860,8 +860,8 @@ namespace ClclModerno
             var labels = AddSettingLabels(card, title, desc, control);
             if (controlWidth > 0) control.Width = controlWidth;
             int preferredWidth = control.Width;
-            int height = control is TextBoxBase || control is NumericUpDown ? control.PreferredSize.Height : control.Height;
-            card.Controls.Add(control);
+            int height = control is NumericUpDown ? Theme.S(34) : control.Height;
+            var field = FrameSettingField(card, control);
             Action layout = () =>
             {
                 int pad = Theme.S(12);
@@ -869,7 +869,7 @@ namespace ClclModerno
                 int textWidth = Math.Max(1, card.Width - width - pad * 3);
                 labels.Item1.SetBounds(pad, Theme.S(7), textWidth, Theme.S(22));
                 labels.Item2.SetBounds(pad, Theme.S(30), textWidth, Theme.S(35));
-                control.SetBounds(card.Width - pad - width, (card.Height - height) / 2, width, height);
+                field.SetBounds(card.Width - pad - width, (card.Height - height) / 2, width, height);
             };
             card.SizeChanged += (sender, e) => layout();
             layout();
@@ -882,7 +882,7 @@ namespace ClclModerno
             int preferredWidth = control.Width;
             var card = SettingsCard(page, y, Theme.S(74) + controlHeight);
             var labels = AddSettingLabels(card, title, desc, control);
-            card.Controls.Add(control);
+            var field = FrameSettingField(card, control);
             Action layout = () =>
             {
                 int pad = Theme.S(12);
@@ -891,7 +891,7 @@ namespace ClclModerno
                     : control is TextBoxBase || control is PresetPicker ? available : Math.Min(available, preferredWidth);
                 labels.Item1.SetBounds(pad, Theme.S(8), available, Theme.S(22));
                 labels.Item2.SetBounds(pad, Theme.S(30), available, Theme.S(32));
-                control.SetBounds(pad, Theme.S(62), width, controlHeight);
+                field.SetBounds(pad, Theme.S(62), width, controlHeight);
             };
             card.SizeChanged += (sender, e) => layout();
             layout();
@@ -914,17 +914,67 @@ namespace ClclModerno
             return Tuple.Create(heading, description);
         }
 
+        static void PaintSettingsSurface(Graphics g, Rectangle bounds, Color fill, Color border, float radius)
+        {
+            if (bounds.Width < 2 || bounds.Height < 2) return;
+            Theme.Smooth(g);
+            Theme.FillAndDrawRound(g, fill, border,
+                new RectangleF(0.5f, 0.5f, bounds.Width - 1, bounds.Height - 1), Theme.Sf(radius));
+        }
+
+        sealed class RoundedSettingPanel : Panel
+        {
+            readonly bool _field;
+
+            public RoundedSettingPanel(bool field)
+            {
+                _field = field;
+                Tag = field ? "surface" : "desktopCard";
+                BackColor = field ? Theme.Surface : Theme.DesktopCard;
+                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                    ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            }
+
+            protected override void OnPaintBackground(PaintEventArgs e)
+            {
+                e.Graphics.Clear(Parent == null ? Theme.Bg : Parent.BackColor);
+                PaintSettingsSurface(e.Graphics, ClientRectangle, BackColor,
+                    _field && ContainsFocus ? Theme.Accent : Theme.DesktopBorder, _field ? 9 : 14);
+            }
+        }
+
+        static Control FrameSettingField(Panel card, Control control)
+        {
+            if (!(control is TextBoxBase) && !(control is NumericUpDown))
+            {
+                card.Controls.Add(control);
+                return control;
+            }
+
+            var frame = new RoundedSettingPanel(true);
+            var text = control as TextBoxBase;
+            if (text != null) text.BorderStyle = BorderStyle.None;
+            frame.Controls.Add(control);
+            frame.Resize += (sender, e) =>
+            {
+                int pad = Theme.S(8);
+                bool multiline = text != null && text.Multiline;
+                int height = multiline ? Math.Max(1, frame.Height - pad * 2) : control.PreferredSize.Height;
+                control.SetBounds(pad, Math.Max(0, (frame.Height - height) / 2),
+                    Math.Max(1, frame.Width - pad * 2), height);
+            };
+            frame.MouseDown += (sender, e) => { if (e.Button == MouseButtons.Left) control.Focus(); };
+            frame.Enter += (sender, e) => frame.Invalidate();
+            frame.Leave += (sender, e) => frame.Invalidate();
+            card.Controls.Add(frame);
+            return frame;
+        }
+
         Panel SettingsCard(Panel parent, int y, int height)
         {
-            var card = new Panel { Tag = "desktopCard", BackColor = Theme.DesktopCard };
+            var card = new RoundedSettingPanel(false);
             card.SetBounds(Theme.S(28), y, Math.Max(1, parent.Width - Theme.S(76)), height);
             card.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            card.Paint += (sender, e) =>
-            {
-                Theme.Smooth(e.Graphics);
-                Theme.FillAndDrawRound(e.Graphics, Theme.DesktopCard, Theme.DesktopBorder,
-                    new RectangleF(0.5f, 0.5f, card.Width - 1, card.Height - 1), Theme.Sf(9));
-            };
             parent.Controls.Add(card);
             return card;
         }
@@ -1000,9 +1050,7 @@ namespace ClclModerno
             {
                 var g = e.Graphics;
                 g.Clear(Theme.Bg);
-                Theme.Smooth(g);
-                var r = new RectangleF(0.5f, 0.5f, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
-                Theme.FillAndDrawRound(g, Theme.DesktopCard, Theme.DesktopBorder, r, Theme.Sf(9));
+                PaintSettingsSurface(g, ClientRectangle, Theme.DesktopCard, Theme.DesktopBorder, 14);
                 int tileSz = Theme.S(36);
                 var tile = new Rectangle(Theme.S(14), Theme.S(14), tileSz, tileSz);
                 Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 38 : 24, Theme.Accent), tile, Theme.Sf(9));
