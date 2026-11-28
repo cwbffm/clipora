@@ -351,14 +351,16 @@ namespace ClclModerno
             _images.Checked = s.SaveImages;
             y = Row(pg, y, "Guardar imagens", "Inclui imagens e prints no histórico.", _images, 0);
             _ignore.Text = string.Join("\r\n", (s.IgnoreApps ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries));
-            _ignore.Height = Theme.S(84);
+            _ignore.Height = Theme.S(122);
             y = Block(pg, y, "Programas ignorados", "Um por linha, nome do executável sem .exe (ex.: KeePass). Nada copiado neles entra no histórico.", _ignore);
             var lock1 = MakeLabel(I18n.T("🔒  O histórico é salvo criptografado com a sua conta do Windows. Conteúdo marcado como privado por gerenciadores de senha é sempre ignorado."), Theme.Small, "sub");
-            lock1.SetBounds(Theme.S(28), y, Theme.S(480), Theme.S(40)); pg.Controls.Add(lock1); y += Theme.S(48);
+            var privacyNotice = SettingsNotice(pg, y + Theme.S(8), lock1);
+            y = privacyNotice.Bottom + Theme.S(16);
             var clear = new DarkButton { Text = I18n.T("Limpar histórico"), Danger = true };
             clear.SetBounds(Theme.S(28), y, Theme.S(160), Theme.S(34));
             clear.Click += (o, e) => { if (DarkDialog.Confirm(DlgOwner, I18n.T("Apagar todo o histórico, exceto os itens fixados?"))) { ClearRequested = true; clear.Text = I18n.T("Será limpo ✓"); } };
             pg.Controls.Add(clear);
+            privacyNotice.SizeChanged += (sender, e) => clear.Top = privacyNotice.Bottom + Theme.S(16);
 
             // ---------- Modelos ----------
             pg = _pages[4]; y = PageTitle(pg, "Modelos e pastas");
@@ -438,8 +440,8 @@ namespace ClclModerno
             usePrt.SetBounds(Theme.S(28), y, Theme.S(150), Theme.S(32));
             usePrt.Click += (o, e) => _snipKey.SetValue(0, 0x2C);
             pg.Controls.Add(usePrt);
-            var restorePrt = new DarkButton { Text = I18n.T("Restaurar Print Screen do Windows"), Font = Theme.Small };
-            restorePrt.SetBounds(usePrt.Right + Theme.S(10), y, Theme.S(230), Theme.S(32));
+            var restorePrt = new DarkButton { Text = I18n.T("Restaurar no Windows"), AccessibleName = I18n.T("Restaurar Print Screen do Windows"), Font = Theme.Small };
+            restorePrt.SetBounds(usePrt.Right + Theme.S(10), y, Theme.S(140), Theme.S(32));
             restorePrt.Click += (o, e) =>
             {
                 try
@@ -458,18 +460,31 @@ namespace ClclModerno
             _snipSave.Checked = s.SnipAutoSave;
             y = Row(pg, y, "Salvar automaticamente", "Além de copiar, guarda cada captura como PNG na pasta abaixo.", _snipSave, 0);
             _snipFolder = string.IsNullOrEmpty(s.CaptureFolder) ? SnipService.DefaultFolder : s.CaptureFolder;
-            var sfl = MakeLabel(_snipFolder, Theme.Small, "sub");
-            sfl.SetBounds(Theme.S(28), y - Theme.S(8), Theme.S(330), Theme.S(34)); pg.Controls.Add(sfl);
+            var captureFolder = SettingsCard(pg, y + Theme.S(6), Theme.S(80));
+            CardLabel(captureFolder, "Pasta de salvamento", 10);
+            var sfl = MakeLabel(_snipFolder, Theme.Small, "desktopCardSub");
+            sfl.AutoEllipsis = true;
             var sfb = new DarkButton { Text = I18n.T("Escolher pasta…") };
-            sfb.SetBounds(Theme.S(370), y - Theme.S(10), Theme.S(150), Theme.S(32));
             sfb.Click += (o, e) =>
             {
                 using (var d = new FolderBrowserDialog { SelectedPath = _snipFolder, Description = I18n.T("Captura de tela") })
                     if (d.ShowDialog(DlgOwner) == DialogResult.OK) { _snipFolder = d.SelectedPath; sfl.Text = _snipFolder; }
             };
-            pg.Controls.Add(sfb); y += Theme.S(40);
+            captureFolder.Controls.AddRange(new Control[] { sfl, sfb });
+            Action placeFolder = () =>
+            {
+                int pad = Theme.S(12);
+                int buttonWidth = Math.Min(Theme.S(150), captureFolder.Width / 2);
+                int buttonX = captureFolder.Width - buttonWidth - pad;
+                sfb.SetBounds(buttonX, Theme.S(38), buttonWidth, Theme.S(32));
+                sfl.SetBounds(pad, Theme.S(38), Math.Max(1, buttonX - pad * 2), Theme.S(30));
+            };
+            captureFolder.SizeChanged += (sender, e) => placeFolder();
+            placeFolder();
+            y = captureFolder.Bottom + Theme.S(16);
             var how = MakeLabel(I18n.T("Na captura: arraste para selecionar · um clique captura a janela realçada · F = tela inteira · C = copiar a cor · alças movem e redimensionam · ferramentas ao lado da seleção (lápis, linha, seta, retângulo, elipse, marca-texto, texto, numeração, pixelar, borracha, cores) · roda do mouse = espessura · Ctrl+Z desfaz · Ctrl+Y refaz · Enter/Ctrl+C copia · Ctrl+S salva · P fixa na tela · Esc cancela.\n\nCom o Print Screen como atalho, o Clipora assume a tecla no lugar do Windows (mesmo minimizado na bandeja). Ao sair do Clipora, o Print Screen volta para o Windows."), Theme.Small, "faint");
-            how.SetBounds(Theme.S(28), y, Theme.S(500), Theme.S(140)); how.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; pg.Controls.Add(how);
+            y = SectionTitle(pg, y, "Como usar a captura");
+            SettingsNotice(pg, y, how);
 
             // ---------- Menu rápido ----------
             pg = _pages[2]; y = PageTitle(pg, "Menu rápido (Alt+C)");
@@ -976,6 +991,25 @@ namespace ClclModerno
             card.SetBounds(Theme.S(28), y, Math.Max(1, parent.Width - Theme.S(76)), height);
             card.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             parent.Controls.Add(card);
+            return card;
+        }
+
+        Panel SettingsNotice(Panel page, int y, Label text)
+        {
+            var card = SettingsCard(page, y, Theme.S(48));
+            text.Tag = "desktopCardSub";
+            card.Controls.Add(text);
+            Action layout = () =>
+            {
+                int pad = Theme.S(14);
+                int width = Math.Max(1, card.Width - pad * 2);
+                int height = TextRenderer.MeasureText(text.Text, text.Font, new Size(width, int.MaxValue),
+                    TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
+                text.SetBounds(pad, pad, width, height + Theme.S(4));
+                card.Height = text.Bottom + pad;
+            };
+            card.SizeChanged += (sender, e) => layout();
+            layout();
             return card;
         }
 

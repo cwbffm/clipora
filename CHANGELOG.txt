@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.16
+------------
+• Pasta de salvamento e instruções de captura em cartões próprios, sem sobreposição.
+• Mais espaço para programas ignorados e aviso de privacidade separado da ação de limpar o histórico.
+
 Versão 1.0.15
 ------------
 • Cantos arredondados nos cartões das oito abas de Configurações.
