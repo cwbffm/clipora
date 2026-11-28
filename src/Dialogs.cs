@@ -390,7 +390,7 @@ namespace ClclModerno
                 la.SetBounds(m, _folder.Bottom + Theme.S(12), half + Theme.S(60), Theme.S(20));
                 lh.SetBounds(m + half + Theme.S(16), _folder.Bottom + Theme.S(12), half, Theme.S(20));
                 _abbrev.SetBounds(m, la.Bottom + Theme.S(2), half, _abbrev.PreferredHeight);
-                _hot.SetBounds(m + half + Theme.S(16), la.Bottom + Theme.S(2), half - Theme.S(76), _hot.PreferredHeight);
+                _hot.SetBounds(m + half + Theme.S(16), la.Bottom + Theme.S(2), half - Theme.S(76), _hot.Height);
                 clearHot.SetBounds(_hot.Right + Theme.S(6), _hot.Top - 1, Theme.S(70), _hot.Height + 2);
                 l2.SetBounds(m, _abbrev.Bottom + Theme.S(12), w, Theme.S(20));
                 int bottom = ClientSize.Height - m - Theme.S(34);

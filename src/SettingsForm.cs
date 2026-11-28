@@ -20,7 +20,7 @@ namespace ClclModerno
         readonly NumericUpDown _age = new NumericUpDown();
         readonly ToggleSwitch _autoPaste = new ToggleSwitch(), _images = new ToggleSwitch(), _startup = new ToggleSwitch(), _preview = new ToggleSwitch();
         readonly Segmented _theme = new Segmented(), _pos = new Segmented();
-        readonly ComboBox _lang = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.Ui };
+        readonly LanguageChoice _lang = new LanguageChoice();
         readonly SwatchPicker _accent = new SwatchPicker(), _tone = new SwatchPicker();
         readonly TextBox _ignore = MakeText(true);
         readonly int _origTheme, _origAccent, _origPreset, _origCustomAccent;
@@ -129,7 +129,7 @@ namespace ClclModerno
             y = Hero(pg, y, s.QuickMenu ? "Menu rápido ativo" : "Janela completa ativa",
                 I18n.F("Atalho principal: {0} · Janela completa: {1}", s.HotkeyText, Settings.HotkeyToText(s.FullMods, s.FullKey)),
                 s.HotkeyText, out heroGeral);
-            _lang.Items.AddRange(I18n.Labels);
+            _lang.Options = I18n.Labels;
             _lang.SelectedIndex = I18n.IndexOf(s.Language);
             _lang.SelectedIndexChanged += (o, e) =>
             {
@@ -870,6 +870,7 @@ namespace ClclModerno
             var t = MakeLabel(I18n.T(title), Theme.UiBold);
             var d = MakeLabel(I18n.T(desc), Theme.Small, "sub");
             _rebindLang.Add(() => { t.Text = I18n.T(title); d.Text = I18n.T(desc); });
+            ctl.AccessibleName = t.Text;
             if (ctlWidth > 0) ctl.Width = ctlWidth;
             int textWidth = Math.Max(1, w - ctl.Width - Theme.S(20));
             t.SetBounds(Theme.S(28), y, textWidth, Theme.S(22));
@@ -893,11 +894,13 @@ namespace ClclModerno
             _rebindLang.Add(() => { t.Text = I18n.T(title); d.Text = I18n.T(desc); });
             t.SetBounds(Theme.S(28), y, w, Theme.S(22));
             d.SetBounds(Theme.S(28), y + Theme.S(22), w, Theme.S(34));
-            int cw = ctl is Segmented || ctl is TextBoxBase || ctl is PresetPicker ? w : ctl.Width;
+            var segmented = ctl as Segmented;
+            int cw = segmented != null ? Math.Min(w, Theme.S(500)) : ctl is TextBoxBase || ctl is PresetPicker ? w : ctl.Width;
             ctl.SetBounds(Theme.S(28), y + Theme.S(56), cw, ctl.Height);
             t.Anchor = d.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            ctl.Anchor = ctl is Segmented || ctl is TextBoxBase || ctl is PresetPicker ? AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right : AnchorStyles.Top | AnchorStyles.Left;
+            ctl.Anchor = ctl is TextBoxBase || ctl is PresetPicker ? AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right : AnchorStyles.Top | AnchorStyles.Left;
             p.Controls.Add(t); p.Controls.Add(d); p.Controls.Add(ctl);
+            if (segmented != null) p.SizeChanged += (sender, e) => segmented.Width = Math.Max(1, Math.Min(p.Width - Theme.S(76), Theme.S(500)));
             int divY = ctl.Bottom + Theme.S(14);
             AddDivider(p, divY);
             return divY + Theme.S(12);

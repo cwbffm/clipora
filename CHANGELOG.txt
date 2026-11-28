@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.13
+------------
+• Seletor de idioma, campos de atalho e opções segmentadas refinados em Configurações.
+• A prévia mostra tons de pele apenas para emojis que têm essas variações.
+
 Versão 1.0.12
 ------------
 • Barras laterais com ícones preenchidos de 18 px, linhas de 40 px e 12 px entre o ícone e o texto.

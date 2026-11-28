@@ -326,6 +326,78 @@ namespace ClclModerno
         }
     }
 
+    internal sealed class LanguageChoice : PaintedControl
+    {
+        readonly ContextMenuStrip _menu = new ContextMenuStrip { Renderer = new DarkMenuRenderer(), ShowImageMargin = false };
+        public string[] Options = new string[0];
+        public event EventHandler SelectedIndexChanged;
+        int _selectedIndex = -1;
+
+        public LanguageChoice()
+        {
+            SetStyle(ControlStyles.Selectable, true);
+            TabStop = true;
+            AccessibleRole = AccessibleRole.ComboBox;
+            Height = Theme.S(34);
+            Cursor = Cursors.Hand;
+        }
+
+        public int SelectedIndex
+        {
+            get { return _selectedIndex; }
+            set
+            {
+                if (value < 0 || value >= Options.Length || value == _selectedIndex) return;
+                _selectedIndex = value;
+                AccessibleDescription = Options[value];
+                Invalidate();
+                if (SelectedIndexChanged != null) SelectedIndexChanged(this, EventArgs.Empty);
+            }
+        }
+
+        void ShowOptions()
+        {
+            Focus();
+            while (_menu.Items.Count > 0) _menu.Items[0].Dispose();
+            for (int i = 0; i < Options.Length; i++)
+            {
+                int index = i;
+                var option = new ToolStripMenuItem(Options[i]) { Checked = i == SelectedIndex, ForeColor = Theme.Text };
+                option.Click += (sender, e) => SelectedIndex = index;
+                _menu.Items.Add(option);
+            }
+            _menu.Font = Theme.Ui;
+            _menu.Show(this, new Point(0, Height));
+        }
+
+        protected override void OnClick(EventArgs e) { base.OnClick(e); ShowOptions(); }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+        protected override bool IsInputKey(Keys keys) { var key = keys & Keys.KeyCode; return key == Keys.Down || key == Keys.Enter || key == Keys.Space || base.IsInputKey(keys); }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter || e.KeyCode == Keys.Down)
+            {
+                e.Handled = e.SuppressKeyPress = true;
+                ShowOptions();
+            }
+            else base.OnKeyDown(e);
+        }
+        protected override void Dispose(bool disposing) { if (disposing) _menu.Dispose(); base.Dispose(disposing); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Parent == null ? Theme.Bg : Parent.BackColor);
+            Theme.Smooth(g);
+            Theme.FillAndDrawRound(g, Theme.Surface, Focused ? Theme.Accent : Theme.Border,
+                new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), Theme.Sf(8));
+            Theme.Text1(g, SelectedIndex < 0 ? "" : Options[SelectedIndex], Theme.Ui, Theme.Text,
+                new Rectangle(Theme.S(11), 0, Math.Max(1, Width - Theme.S(39)), Height));
+            Theme.Glyph(g, "", new Rectangle(Width - Theme.S(29), 0, Theme.S(24), Height), Theme.SubText);
+        }
+    }
+
     /// <summary>Seletor segmentado (ex.: Automático | Claro | Escuro).</summary>
     internal class Segmented : PaintedControl
     {
@@ -357,7 +429,7 @@ namespace ClclModerno
             if (h != _hover)
             {
                 _hover = h; Invalidate();
-                if (Glyphs != null) _tip.SetToolTip(this, h >= 0 && h < Options.Length ? Options[h] : "");
+                _tip.SetToolTip(this, h >= 0 && h < Options.Length ? Options[h] : "");
             }
         }
         protected override void OnMouseLeave(EventArgs e) { _hover = -1; Invalidate(); }
@@ -399,7 +471,7 @@ namespace ClclModerno
                 bool sel = i == _sel;
                 bool iconOnly = Glyphs != null && i < Glyphs.Length && !string.IsNullOrEmpty(Glyphs[i]);
                 if (Underline && sel) g.FillRectangle(Theme.BrushOf(EmojiPanel.FocusColor), r.Left, Height - Theme.S(3), r.Width, Theme.S(2));
-                else if (sel) { Theme.FillAndDrawRound(g, iconOnly ? Theme.Selected : Theme.Surface, iconOnly ? Color.FromArgb(165, Theme.Accent) : Theme.Border, r, Theme.Sf(7)); }
+                else if (sel) { Theme.FillAndDrawRound(g, Enabled ? Theme.Selected : Theme.Surface, Enabled ? Theme.Blend(Theme.Border, Theme.Accent, 0.40f) : Theme.Border, r, Theme.Sf(7)); }
                 else if (Enabled && i == _hover) Theme.FillRound(g, Theme.Hover, r, Theme.Sf(7));
                 if (iconOnly)
                     Theme.Glyph(g, Glyphs[i], r, !Enabled ? Theme.Faint : sel ? Theme.AccentText : (i == _hover ? Theme.Text : Theme.SubText));
@@ -460,32 +532,44 @@ namespace ClclModerno
     }
 
     /// <summary>Campo que captura uma combinação de teclas.</summary>
-    internal class HotkeyBox : TextBox
+    internal class HotkeyBox : PaintedControl
     {
         public int Mods, Key;
         public event EventHandler ValueChanged;
         /// <summary>true quando algum campo de atalho está sendo editado.</summary>
         public static event Action<bool> EditingChanged;
-        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); if (EditingChanged != null) EditingChanged(true); }
-        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); if (EditingChanged != null) EditingChanged(false); }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); if (EditingChanged != null) EditingChanged(true); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); if (EditingChanged != null) EditingChanged(false); }
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); AccessibleDescription = Text; Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) Focus(); }
         public HotkeyBox()
         {
-            ReadOnly = true;
-            BackColor = Theme.Surface;
-            ForeColor = Theme.Text;
-            BorderStyle = BorderStyle.FixedSingle;
-            Font = Theme.Ui;
+            SetStyle(ControlStyles.Selectable, true);
+            TabStop = true;
+            AccessibleRole = AccessibleRole.Text;
+            Height = Theme.S(34);
             Cursor = Cursors.Hand;
-            ShortcutsEnabled = false;
-            TextAlign = HorizontalAlignment.Center;
         }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Parent == null ? Theme.Bg : Parent.BackColor);
+            Theme.Smooth(g);
+            var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            Theme.FillAndDrawRound(g, Focused ? Theme.Selected : Theme.Surface,
+                Focused ? Theme.Accent : Theme.Border, r, Theme.Sf(8));
+            Theme.Text1(g, Text, Theme.Ui, Enabled ? Theme.Text : Theme.Faint,
+                new Rectangle(Theme.S(10), 0, Math.Max(1, Width - Theme.S(20)), Height), TextFormatFlags.HorizontalCenter);
+        }
+
         public void SetValue(int mods, int key)
         {
             bool changed = Mods != mods || Key != key;
             Mods = mods; Key = key; Text = Settings.HotkeyToText(mods, key);
             if (changed && ValueChanged != null) ValueChanged(this, EventArgs.Empty);
         }
-        protected override bool IsInputKey(Keys keyData) { return true; }
+        protected override bool IsInputKey(Keys keyData) { return (keyData & Keys.KeyCode) != Keys.Tab; }
         protected override void OnKeyDown(KeyEventArgs e)
         {
             e.SuppressKeyPress = true; e.Handled = true;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -31,7 +31,7 @@ namespace ClclModerno
         readonly List<DarkButton> _buttons = new List<DarkButton>();
         readonly Segmented _sep = new Segmented();
         public event Action SeparatorChanged;
-        readonly SwatchPicker _tones = new SwatchPicker();
+        readonly SwatchPicker _tones = new SwatchPicker { Visible = false };
         object _item;
         Store _store;
         Image _full;
@@ -84,12 +84,14 @@ namespace ClclModerno
             {
                 bool same = ReferenceEquals(_item, value);
                 _item = value;
-                bool emoji = value is EmojiEntry && !((EmojiEntry)value).IsText;
-                if (_tones.Visible != emoji) _tones.Visible = emoji;
+                var entry = value as EmojiEntry;
+                var variants = entry == null ? null : (entry.Parent ?? entry).Skins;
+                bool showTones = entry != null && !entry.IsText && variants != null && variants.Count > 0;
+                _tones.Visible = showTones;
                 bool isMulti = value is MultiSel;
                 if (_sep.Visible != isMulti) _sep.Visible = isMulti;
                 if (isMulti) _sep.Selected = _store.Settings.JoinSep;
-                if (emoji) _tones.Selected = _store.Settings.SkinTone;
+                if (showTones) _tones.Selected = _store.Settings.SkinTone;
                 BuildActions(false);
                 if (!same || value is ClipItem || value is MultiSel) Invalidate();
             }
