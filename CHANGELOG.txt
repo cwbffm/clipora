@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.17
+------------
+• Aparência reorganizada em uma coluna: Tema, Cor de destaque, Vidro e movimento e Layout.
+• O tom de pele dos emojis fica em um grupo separado no final da aba.
+
 Versão 1.0.16
 ------------
 • Pasta de salvamento e instruções de captura em cartões próprios, sem sobreposição.

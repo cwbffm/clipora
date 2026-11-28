@@ -295,41 +295,24 @@ namespace ClclModerno
             _anims.Checked = s.Animations;
             _preview.Checked = s.ShowPreview;
 
-            y = SectionTitle(pg, y, "Preferências");
-            var materials = SettingsCard(pg, y, Theme.S(140));
-            var layout = SettingsCard(pg, y, Theme.S(140));
-            CardLabel(materials, "Material e movimento", 10);
-            CardLabel(layout, "Layout", 10);
-            CardSwitch(materials, "Efeito de vidro", _acrylic, 42);
-            CardSwitch(materials, "Animações", _anims, 84);
-            CardSwitch(layout, "Painel de prévia", _preview, 38);
-            CardLabel(layout, "Estilo do histórico", 76);
-            _density.SetBounds(Theme.S(12), Theme.S(100), layout.Width - Theme.S(24), Theme.S(30));
-            _density.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            y = SectionTitle(pg, y, "Vidro e movimento");
+            var materials = SettingsCard(pg, y, Theme.S(100));
+            CardSwitch(materials, "Efeito de vidro", _acrylic, 16);
+            CardSwitch(materials, "Animações", _anims, 60);
+
+            y = SectionTitle(pg, materials.Bottom + Theme.S(10), "Layout");
+            var layout = SettingsCard(pg, y, Theme.S(126));
+            CardSwitch(layout, "Painel de prévia", _preview, 14);
+            CardLabel(layout, "Estilo do histórico", 50);
+            _density.SetBounds(Theme.S(12), Theme.S(78), Math.Max(1, Math.Min(Theme.S(500), layout.Width - Theme.S(24))), Theme.S(34));
             layout.Controls.Add(_density);
+            layout.SizeChanged += (sender, e) => _density.Width = Math.Max(1, Math.Min(Theme.S(500), layout.Width - Theme.S(24)));
+
             _tone.Colors = EmojiData.ToneColors;
             _tone.Names = I18n.TA(EmojiData.ToneNames);
             _tone.Width = Theme.S(6 * 36);
             _tone.Selected = s.SkinTone;
-            int groupTop = y;
-            y = Block(pg, layout.Bottom + Theme.S(12), "Tom de pele dos emojis", "Aplicado aos emojis de pessoas e mãos.", _tone);
-            var toneControls = pg.Controls.Cast<Control>().Where(control => control.Top >= layout.Bottom + Theme.S(12)).ToArray();
-            var toneOffsets = toneControls.Select(control => control.Top - layout.Bottom).ToArray();
-            Action placeGroups = () =>
-            {
-                int width = Math.Max(Theme.S(160), pg.Width - Theme.S(76));
-                int gap = Theme.S(12);
-                bool sideBySide = width >= Theme.S(530);
-                int leftWidth = sideBySide ? (width - gap) / 2 : width;
-                materials.SetBounds(Theme.S(28), groupTop, leftWidth, materials.Height);
-                layout.SetBounds(sideBySide ? materials.Right + gap : materials.Left,
-                    sideBySide ? groupTop : materials.Bottom + gap,
-                    sideBySide ? width - gap - leftWidth : width, layout.Height);
-                for (int i = 0; i < toneControls.Length; i++) toneControls[i].Top = layout.Bottom + toneOffsets[i];
-            };
-            materials.Anchor = layout.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-            pg.SizeChanged += (sender, e) => placeGroups();
-            placeGroups();
+            y = Block(pg, layout.Bottom + Theme.S(16), "Tom de pele dos emojis", "Aplicado aos emojis de pessoas e mãos.", _tone);
 
             // ---------- Histórico ----------
             pg = _pages[3]; y = PageTitle(pg, "Histórico e privacidade");
