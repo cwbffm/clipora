@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.39.0")]
-[assembly: AssemblyFileVersion("1.0.39.0")]
+[assembly: AssemblyVersion("1.0.40.0")]
+[assembly: AssemblyFileVersion("1.0.40.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -627,6 +627,20 @@ namespace ClclModerno
                 }
             Theme.Preset = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply(); store.Settings.Acrylic = 1;
             QuickMenuShots(store, outDir);
+            // painel de emojis/símbolos do Alt+C: modo Símbolos com a coluna de categorias estreita e larga
+            foreach (int cw in new[] { 46, 200 })
+            {
+                var host = new Form { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, Location = new Point(0, 0) };
+                var ep = new EmojiPanel(store, 1f, 2, new Size(1600, 1000));
+                host.ClientSize = ep.Size; host.Controls.Add(ep);
+                host.Show(); Application.DoEvents();
+                var catsField = typeof(EmojiPanel).GetField("_categoryWidth", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                catsField.SetValue(ep, Theme.S(cw));
+                typeof(EmojiPanel).GetMethod("LayoutCatalog", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(ep, null);
+                for (int i = 0; i < 5; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                Save(host, Path.Combine(outDir, "painel_simbolos_" + cw + ".png"));
+                host.Close();
+            }
             if (Environment.GetEnvironmentVariable("ONLY_MENU") == "1") return;
             // configurações dentro da janela + filtros em janela estreita e larga
             foreach (int pw in new[] { 900, 1300 })

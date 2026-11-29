@@ -308,6 +308,7 @@ namespace ClclModerno
             Theme.TextSize = 1;      // tamanho normal (fixo)
             Theme.Compact = st.Compact;
             Theme.Animations = st.Animations;
+            Theme.AcrylicLevel = st.Acrylic;
             Theme.Apply();
             if (rescale && _popup != null) { _popup.Rescale(); _popup.AfterLook(); }
         }

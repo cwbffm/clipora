@@ -735,7 +735,7 @@ namespace ClclModerno
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            if (PickerStyle && !(Theme.Glass && FindForm() is IBackdropHost)) g.Clear(BackColor); else Fill.Bg(this, g, Theme.Bg);
+            if (PickerStyle && !(Fill.HasBackdrop(this))) g.Clear(BackColor); else Fill.Bg(this, g, Theme.Bg);
             Theme.Smooth(g);
             if (_items.Count == 0)
             {
@@ -959,7 +959,7 @@ namespace ClclModerno
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            if (Vertical && !ShowNames) { if (Theme.Glass && FindForm() is IBackdropHost) Fill.Bg(this, g, Theme.Surface); else g.Clear(Theme.Surface); }
+            if (Vertical && !ShowNames) { if (Fill.HasBackdrop(this)) Fill.Bg(this, g, Theme.Surface); else g.Clear(Theme.Surface); }
             else
             {
                 Fill.Bg(this, g, Vertical ? Theme.Surface : Theme.Bg);
@@ -976,14 +976,10 @@ namespace ClclModerno
                 {
                     string title = GroupHeadings[~i];
                     bool closed = _closedGroups.Contains(title);
-                    var arrow = new Rectangle(ShowNames ? Theme.S(7) : Theme.S(14), r.Y, ShowNames ? Theme.S(21) : Math.Max(1, r.Width - Theme.S(14)), r.Height);
+                    // recolhida: só a seta centralizada (o ícone já aparece na categoria logo abaixo)
+                    var arrow = ShowNames ? new Rectangle(Theme.S(7), r.Y, Theme.S(21), r.Height) : r;
                     Theme.DrawNavigationSelection(g, Rectangle.Inflate(r, -Theme.S(3), -Theme.S(5)), false, i == _hover);
                     Theme.Glyph(g, closed ? "\uE76C" : "\uE70D", arrow, Theme.AccentText);
-                    if (!ShowNames && Icons[~i] != null)
-                    {
-                        var groupIcon = new RectangleF(r.X + Theme.S(4), r.Y + Theme.S(9), Theme.S(14), Theme.S(14));
-                        EmojiData.Draw(g, Icons[~i], groupIcon);
-                    }
                     if (ShowNames)
                         Theme.Text1(g, title, Theme.UiBold, Theme.AccentText,
                             new Rectangle(arrow.Right, r.Y, Math.Max(1, r.Right - arrow.Right - Theme.S(4)), r.Height));

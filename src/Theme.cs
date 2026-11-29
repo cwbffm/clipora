@@ -351,6 +351,34 @@ namespace ClclModerno
             }
         }
 
+        /// <summary>Placa de acrílico que cobre toda a área: tinta translúcida, granulado e brilho no topo.</summary>
+        public static void DrawAcrylicPlate(Graphics g, Rectangle r, Color fill)
+        {
+            if (r.Width < 2 || r.Height < 2) return;
+            using (var b = new SolidBrush(Color.FromArgb(GlassCardAlpha, fill))) g.FillRectangle(b, r);
+            using (var tb = new TextureBrush(Grain, WrapMode.Tile)) g.FillRectangle(tb, r);
+            int h = Math.Max(2, Math.Min(r.Height / 3, S(160)));
+            using (var lg = new LinearGradientBrush(new Rectangle(r.X, r.Y - 1, r.Width, h + 2), Color.FromArgb(IsDark ? 16 : 60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
+                g.FillRectangle(lg, r.X, r.Y, r.Width, h);
+        }
+
+        /// <summary>Borda de acrílico num retângulo reto (menus): clara em cima, sumindo para baixo.</summary>
+        public static void DrawAcrylicRim(Graphics g, Rectangle r)
+        {
+            if (r.Width < 2 || r.Height < 2) return;
+            using (var rim = new LinearGradientBrush(new Rectangle(r.X, r.Y - 1, r.Width, r.Height + 2), Color.White, Color.White, 90f))
+            {
+                rim.InterpolationColors = new ColorBlend
+                {
+                    Colors = IsDark
+                        ? new[] { Color.FromArgb(80, 255, 255, 255), Color.FromArgb(28, 255, 255, 255), Color.FromArgb(18, 255, 255, 255) }
+                        : new[] { Color.FromArgb(255, 255, 255, 255), Color.FromArgb(140, 255, 255, 255), Color.FromArgb(55, 30, 40, 70) },
+                    Positions = new[] { 0f, 0.3f, 1f }
+                };
+                using (var pen = new Pen(rim, 1f)) g.DrawRectangle(pen, r);
+            }
+        }
+
         /// <summary>Um cartão de vidro (opaco): cantos arredondados, borda sutil e o reflexo de 1 px no topo.</summary>
         public static void DrawGlassCard(Graphics g, Rectangle r, Color fill, Color? bottomTint)
         {

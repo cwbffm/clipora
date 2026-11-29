@@ -13,8 +13,12 @@ namespace ClclModerno
     internal partial class QuickMenu
     {
         // ---------- classes internas ----------
-        internal class DarkMenu : ContextMenuStrip
+        internal class DarkMenu : ContextMenuStrip, IBackdropHost
         {
+            readonly GlassSurface _glass = new GlassSurface();
+            /// <summary>Fundo de acrílico do menu (null fora do visual de vidro).</summary>
+            public Bitmap Backdrop { get { return Theme.Glass ? _glass.Get(this) : null; } }
+
             readonly Timer _hoverTimer = new Timer { Interval = 30 };
             Point _lastHoverScreen = new Point(int.MinValue, int.MinValue);
 
@@ -30,9 +34,10 @@ namespace ClclModerno
                     UpdateHover(ClientRectangle.Contains(point) ? point : new Point(-1, -1));
                 };
                 HandleCreated += (sender, e) => Native.ApplyFrame(Handle, Theme.IsDark, true);
-                Opened += (sender, e) => { _lastHoverScreen = new Point(int.MinValue, int.MinValue); if (IsHandleCreated) Native.ApplyFrame(Handle, Theme.IsDark, true); PositionFooter(); _hoverTimer.Start(); };
-                Closed += (sender, e) => _hoverTimer.Stop();
-                Disposed += (sender, e) => _hoverTimer.Dispose();
+                Opening += (sender, e) => Tag = Theme.Glass ? "glass" : null;
+                Opened += (sender, e) => { _lastHoverScreen = new Point(int.MinValue, int.MinValue); if (IsHandleCreated) Native.ApplyFrame(Handle, Theme.IsDark, true); PositionFooter(); _hoverTimer.Start(); _glass.Capture(this); };
+                Closed += (sender, e) => { _hoverTimer.Stop(); _glass.Drop(); };
+                Disposed += (sender, e) => { _hoverTimer.Dispose(); _glass.Dispose(); };
             }
 
             public event Action<char> LetterTyped;
@@ -137,8 +142,8 @@ namespace ClclModerno
                 if (_footer != null)
                 {
                     int barTop = FooterBarTop;
-                    e.Graphics.FillRectangle(Theme.BrushOf(Theme.Bg), 1, barTop, Width - 2, Height - barTop - 1);
-                    e.Graphics.DrawLine(Theme.PenOf(Theme.Border), 1, barTop, Width - 2, barTop);
+                    if (Backdrop == null) e.Graphics.FillRectangle(Theme.BrushOf(Theme.Bg), 1, barTop, Width - 2, Height - barTop - 1);
+                    e.Graphics.DrawLine(Theme.PenOf(Backdrop == null ? Theme.Border : Color.FromArgb(Theme.IsDark ? 34 : 60, Theme.IsDark ? Color.White : Color.Black)), 1, barTop, Width - 2, barTop);
                 }
                 var r = Grip;
                 Theme.FillAndDrawRound(e.Graphics, Theme.Surface, Theme.Border, r, Theme.Sf(8));
@@ -313,6 +318,31 @@ namespace ClclModerno
             }
         }
 
+        /// <summary>Acrílico dos menus do Alt+C, inclusive os submenus que o Windows Forms cria sozinho.</summary>
+        internal static class MenuGlass
+        {
+            static readonly Dictionary<ToolStrip, GlassSurface> _surfaces = new Dictionary<ToolStrip, GlassSurface>();
+
+            public static Bitmap For(ToolStrip strip)
+            {
+                if (!Theme.Glass || !(strip is ToolStripDropDown)) return null;
+                var host = strip as IBackdropHost;
+                if (host != null) return host.Backdrop;
+                GlassSurface glass;
+                if (!_surfaces.TryGetValue(strip, out glass))
+                {
+                    glass = new GlassSurface();
+                    _surfaces[strip] = glass;
+                    var dd = (ToolStripDropDown)strip;
+                    dd.Opened += (sender, e) => glass.Capture(dd);
+                    dd.Closed += (sender, e) => glass.Drop();
+                    dd.Disposed += (sender, e) => { glass.Dispose(); _surfaces.Remove(dd); };
+                    if (dd.Visible) glass.Capture(dd);
+                }
+                return glass.Get(strip);
+            }
+        }
+
         internal class MenuRenderer : ToolStripProfessionalRenderer
         {
             Font _shortcutFont;
@@ -340,13 +370,24 @@ namespace ClclModerno
 
             protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
             {
-                e.Graphics.Clear(Theme.Surface);
+                var bd = MenuGlass.For(e.ToolStrip);
+                if (bd == null) { e.Graphics.Clear(Theme.Surface); return; }
+                // acrílico: o que está atrás, desfocado, com a placa translúcida
+                e.Graphics.DrawImage(bd, new Rectangle(0, 0, bd.Width, bd.Height), new Rectangle(0, 0, bd.Width, bd.Height), GraphicsUnit.Pixel);
             }
 
             protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
             {
                 var r = new Rectangle(0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
-                e.Graphics.DrawRectangle(Theme.PenOf(Theme.Border), r);
+                if (MenuGlass.For(e.ToolStrip) != null) Theme.DrawAcrylicRim(e.Graphics, r);
+                else e.Graphics.DrawRectangle(Theme.PenOf(Theme.Border), r);
+            }
+
+            protected override void OnRenderItemBackground(ToolStripItemRenderEventArgs e)
+            {
+                // no acrílico, áreas como a busca e o rodapé não pintam faixa sólida por trás
+                if (e.Item.Owner != null && MenuGlass.For(e.Item.Owner) != null) return;
+                base.OnRenderItemBackground(e);
             }
 
             protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }

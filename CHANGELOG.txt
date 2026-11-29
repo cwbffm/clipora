@@ -1,6 +1,13 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.40
+-------------
+• Alt+C em vidro acrílico: o menu, os submenus de Modelos e o painel de Emojis e Símbolos ficam translúcidos sobre o que está atrás, com granulado, brilho e borda de acrílico.
+• O acrílico vale para todos os temas e segue a opção de Aparência (Desligado, Vidro suave ou Acrílico).
+• Símbolos com a barra de categorias recolhida mostram ícones coloridos, como nos Emojis, em vez de letras e traços.
+• Com a barra recolhida, o título de cada grupo de símbolos vira só uma seta, sem misturar ícones.
+
 Versão 1.0.39
 -------------
 • Vidro acrílico: os cartões da lateral, da lista e da prévia ficam translúcidos e deixam aparecer, desfocado, o que está atrás da janela.

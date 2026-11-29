@@ -15,8 +15,21 @@ namespace ClclModerno
     ///   Emojis / Símbolos no topo + 6 tons de pele diretos (1 clique) + ★ Favoritos na base
     /// - Rodapé limpo apenas com a descrição do emoji/símbolo
     /// </summary>
-    internal class EmojiPanel : Control
+    internal class EmojiPanel : Control, IBackdropHost
     {
+        readonly GlassSurface _glass = new GlassSurface();
+        /// <summary>No Alt+C o painel é a própria superfície de acrílico (fundo desfocado + placa translúcida).</summary>
+        public Bitmap Backdrop { get { return Theme.Glass ? _glass.Get(this) : null; } }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            Tag = Theme.Glass ? "glass" : null;
+            _category.BackColor = Theme.Glass ? Color.Transparent : Theme.Surface;
+            if (Visible && IsHandleCreated) BeginInvoke((Action)(() => { if (!IsDisposed && Visible) _glass.Capture(this); }));
+            else _glass.Drop();
+        }
+
         internal static Color Graphite { get { return Theme.Surface; } }
         internal static Color Ink { get { return Theme.Text; } }
         internal static Color Muted { get { return Theme.SubText; } }
@@ -116,6 +129,7 @@ namespace ClclModerno
             {
                 EmojiData.AtlasReady -= RefreshAtlas;
                 _railTip.Dispose();
+                _glass.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -345,7 +359,7 @@ namespace ClclModerno
                 {
                     foreach (var s in SymbolData.GroupedSections(headings, sections.Count))
                     {
-                        Cat(sections, icons, names, s.Wide ? new EmojiEntry { Char = "ツ", IsText = true } : s.Items[0], s.Title);
+                        Cat(sections, icons, names, SymbolData.CategoryIcon(s), s.Title);
                         sections.Add(s);
                     }
                 }
@@ -400,7 +414,7 @@ namespace ClclModerno
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            bool acrylic = Theme.Glass && FindForm() is IBackdropHost; // na janela de vidro: o cartão translúcido aparece por trás
+            bool acrylic = Fill.HasBackdrop(this); // no vidro: o acrílico aparece por trás
             if (acrylic) Fill.Bg(this, g, Theme.Surface); else g.Clear(Theme.Surface);
             Theme.DrawDesktopTint(g, ClientRectangle, 90f);
             Theme.Smooth(g);

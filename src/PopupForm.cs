@@ -1133,7 +1133,7 @@ namespace ClclModerno
                 foreach (var s in SymbolData.GroupedSections(headings, sections.Count))
                 {
                     sections.Add(s);
-                    icons.Add(s.Wide ? new EmojiEntry { Char = "ツ", IsText = true } : s.Items[0]);
+                    icons.Add(SymbolData.CategoryIcon(s));
                     names.Add(s.Title);
                 }
             }

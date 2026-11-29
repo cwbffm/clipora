@@ -267,7 +267,7 @@ namespace ClclModerno
                 }
                 else if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; _menu.EscPressed = true; Close(); }
             };
-            var searchWrap = new Panel { BackColor = Theme.Surface, Size = new Size(Math.Max(Px(80), MenuW - Px(36)), search.Height + Theme.S(4)) };
+            var searchWrap = new EdgePanel { BackColor = Theme.Surface, UseBackdrop = Theme.Glass, Size = new Size(Math.Max(Px(80), MenuW - Px(36)), search.Height + Theme.S(4)) };
             searchWrap.Controls.Add(search);
             var searchHost = new ToolStripControlHost(searchWrap) { AutoSize = false, Size = searchWrap.Size,
                 Margin = new Padding(0, Theme.S(4), 0, Theme.S(4)), Padding = Padding.Empty };
@@ -520,7 +520,7 @@ namespace ClclModerno
             int height = Theme.S(28);
             int gap = Theme.S(6), buttonWidth = Theme.S(34);
             int width = buttonWidth * actions.Length + gap * (actions.Length - 1);
-            var panel = new Panel { BackColor = Theme.Bg, Size = new Size(width, height) };
+            var panel = new EdgePanel { BackColor = Theme.Bg, UseBackdrop = Theme.Glass, Size = new Size(width, height) };
             var tip = new ToolTip();
             panel.Disposed += (sender, e) => tip.Dispose();
             for (int i = 0; i < actions.Length; i++)

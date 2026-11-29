@@ -95,6 +95,30 @@ namespace ClclModerno
             }
         }
 
+        // Emoji colorido que representa cada categoria na barra lateral (na mesma ordem do catálogo; o último é Kaomoji).
+        // Com a barra recolhida, um ícone desenhado se lê melhor que o primeiro símbolo da lista (que muitas vezes é uma letra ou um traço).
+        static readonly string[] CategoryEmoji =
+        {
+            "🐾", "❤️", "⭐", "📎", "🚩", "💲", "🔣", "🎲", "🎵", "🌡️", "➡️", "☯️", "♈", "✅", "🚻",
+            "🏃", "❗", "➗", "🔢", "⚙️", "🟦", "🔺", "📏", "🖼️", "🔵", "🔷", "🔤", "🔡", "🈯", "🙂"
+        };
+
+        /// <summary>Ícone da categoria: o emoji colorido quando disponível, senão o primeiro símbolo dela.</summary>
+        public static EmojiEntry CategoryIcon(EmojiSection section)
+        {
+            if (section == null) return null;
+            int index = Sections.IndexOf(section);
+            if (index >= 0 && index < CategoryEmoji.Length)
+            {
+                if (EmojiData.ByChar.Count == 0) EmojiData.Load();
+                string c = CategoryEmoji[index];
+                EmojiEntry e;
+                if (EmojiData.ByChar.TryGetValue(c, out e) || EmojiData.ByChar.TryGetValue(c.Replace("\uFE0F", ""), out e)
+                    || EmojiData.ByChar.TryGetValue(c + "\uFE0F", out e)) return e;
+            }
+            return section.Wide ? new EmojiEntry { Char = "ツ", IsText = true } : section.Items.FirstOrDefault();
+        }
+
         static EmojiEntry Make(string c, string section)
         {
             string name;

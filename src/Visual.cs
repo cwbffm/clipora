@@ -85,6 +85,27 @@ namespace ClclModerno
 
     internal static class Fill
     {
+        /// <summary>Janela (ou menu) de vidro mais próxima que tem fundo pronto para os controles dentro dela.</summary>
+        public static IBackdropHost HostOf(Control c, out Control hostControl)
+        {
+            for (var p = c; p != null; p = p.Parent)
+            {
+                var h = p as IBackdropHost;
+                if (h != null) { hostControl = p; return h; }
+            }
+            hostControl = null;
+            return null;
+        }
+
+        /// <summary>Verdadeiro quando o controle está dentro de uma superfície de vidro acrílico.</summary>
+        public static bool HasBackdrop(Control c)
+        {
+            if (!Theme.Glass) return false;
+            Control hc;
+            var h = HostOf(c, out hc);
+            return h != null && h.Backdrop != null;
+        }
+
         /// <summary>
         /// Pinta o fundo de um controle. Dentro da janela rápida com acrílico, desenha o pedaço
         /// correspondente do fundo desfocado (e uma camada de "superfície" quando for o caso).
@@ -99,12 +120,12 @@ namespace ClclModerno
                 if ((p.Tag as string) == "glass") glass = true;
             }
             if (!glass) { g.Clear(tint); return; }
-            var host = c.FindForm() as IBackdropHost;
+            Control hostControl;
+            var host = HostOf(c, out hostControl);
             var bd = host != null ? host.Backdrop : null;
             bool isBg = tint.ToArgb() == Theme.Bg.ToArgb(), isSurface = tint.ToArgb() == Theme.Surface.ToArgb();
             if (bd == null || (!isBg && !isSurface)) { g.Clear(tint); return; }
-            var form = (Form)host;
-            var off = c == form ? Point.Empty : form.PointToClient(c.PointToScreen(Point.Empty));
+            var off = c == hostControl ? Point.Empty : hostControl.PointToClient(c.PointToScreen(Point.Empty));
             if (bd.Width < off.X + c.Width || bd.Height < off.Y + c.Height) g.Clear(Theme.Bg);
             var oldI = g.InterpolationMode; var oldP = g.PixelOffsetMode;
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
@@ -112,6 +133,98 @@ namespace ClclModerno
             g.DrawImage(bd, new Rectangle(0, 0, c.Width, c.Height), new Rectangle(off.X, off.Y, c.Width, c.Height), GraphicsUnit.Pixel);
             g.InterpolationMode = oldI; g.PixelOffsetMode = oldP;
             if (isSurface && !Theme.Glass) using (var b = new SolidBrush(Color.FromArgb(Theme.IsDark ? 110 : 150, Theme.Surface))) g.FillRectangle(b, 0, 0, c.Width, c.Height);
+        }
+    }
+
+    /// <summary>
+    /// Fundo de acrílico para menus e painéis soltos (Alt+C): o que está atrás desfocado, manchas de cor
+    /// e uma placa translúcida com granulado e brilho. É montado só quando o tamanho, o tema ou o fundo mudam.
+    /// </summary>
+    internal sealed class GlassSurface : IDisposable
+    {
+        Bitmap _blur, _scene;
+        Size _size;
+        int _key, _ticket;
+        Bitmap _sceneBlur;
+
+        /// <summary>Imagem pronta do tamanho do controle (null quando o vidro está desligado).</summary>
+        public Bitmap Get(Control owner)
+        {
+            if (!Theme.Glass) return null;
+            var size = owner.ClientSize;
+            if (size.Width < 8 || size.Height < 8) return null;
+            int key;
+            unchecked { key = (Theme.Bg.ToArgb() * 31 + Theme.Surface.ToArgb()) * 31 + Theme.Accent.ToArgb() + Theme.AcrylicLevel * 7 + (Theme.IsDark ? 3 : 0); }
+            if (_scene != null && _size == size && _key == key && ReferenceEquals(_sceneBlur, _blur)) return _scene;
+            var b = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb);
+            using (var g = Graphics.FromImage(b))
+            {
+                var all = new Rectangle(Point.Empty, size);
+                bool behind = _blur != null && _blur.Width >= size.Width && _blur.Height >= size.Height;
+                if (behind)
+                {
+                    g.DrawImageUnscaled(_blur, 0, 0);
+                    using (var tint = new SolidBrush(Color.FromArgb(Theme.IsDark ? 120 : 110, Theme.GlassBase))) g.FillRectangle(tint, all);
+                }
+                else g.Clear(Theme.GlassBase);
+                Theme.DrawMesh(g, all, behind ? 0.7f : 1f);
+                Theme.DrawAcrylicPlate(g, all, Theme.Surface);
+            }
+            if (_scene != null) _scene.Dispose();
+            _scene = b; _size = size; _key = key; _sceneBlur = _blur;
+            return _scene;
+        }
+
+        /// <summary>Lê o que está atrás da janela (sem ela mesma), desfoca em segundo plano e redesenha.</summary>
+        public void Capture(Control owner)
+        {
+            if (!Theme.Glass || Theme.AcrylicLevel == 0 || !Native.IsWindows || SystemInformation.HighContrast || SystemInformation.TerminalServerSession) { Drop(); return; }
+            var top = owner.TopLevelControl ?? owner;
+            if (!owner.IsHandleCreated || !top.IsHandleCreated || !owner.Visible) return;
+            var bounds = owner.RectangleToScreen(owner.ClientRectangle);
+            if (bounds.Width < 8 || bounds.Height < 8) return;
+            if (!Native.ExcludeFromCapture(top.Handle, true)) return; // Windows antigo: fica só com as manchas de cor
+            Bitmap raw = null;
+            try
+            {
+                raw = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppArgb);
+                using (var g = Graphics.FromImage(raw)) CapNative.CopyScreen(g, bounds);
+            }
+            catch { if (raw != null) { raw.Dispose(); raw = null; } }
+            finally { Native.ExcludeFromCapture(top.Handle, false); }
+            if (raw == null) return;
+            int ticket = ++_ticket;
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Bitmap blurred = null;
+                try { blurred = Acrylic.Blur(raw); } catch { }
+                finally { raw.Dispose(); }
+                if (blurred == null) return;
+                try
+                {
+                    owner.BeginInvoke((Action)(() =>
+                    {
+                        if (ticket != _ticket || owner.IsDisposed) { blurred.Dispose(); return; }
+                        if (_blur != null) _blur.Dispose();
+                        _blur = blurred;
+                        owner.Invalidate(true);
+                    }));
+                }
+                catch { blurred.Dispose(); }
+            });
+        }
+
+        /// <summary>Esquece o fundo de trás (a janela foi para outro lugar ou o acrílico foi desligado).</summary>
+        public void Drop()
+        {
+            ++_ticket;
+            if (_blur != null) { _blur.Dispose(); _blur = null; }
+        }
+
+        public void Dispose()
+        {
+            Drop();
+            if (_scene != null) { _scene.Dispose(); _scene = null; }
         }
     }
 
