@@ -76,6 +76,7 @@ namespace ClclModerno
             _msg = new MessageWindow(this);
             Native.AddClipboardFormatListener(_msg.Handle);
             _snip = new SnipService(_store, CopyImage);
+            EmojiData.AtlasReady += () => { if (!_popup.IsDisposed && _popup.Visible) _popup.Invalidate(true); };
             EmojiData.InUse = () => _popup.Visible || _quick.IsOpen;
             _quick = new QuickMenu(_store)
             {

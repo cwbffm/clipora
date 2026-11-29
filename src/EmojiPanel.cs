@@ -92,12 +92,19 @@ namespace ClclModerno
             };
             _grid.HoverChanged += em => { _hovered = em; Invalidate(new Rectangle(0, Height - _footerH, Width, _footerH)); };
             _grid.Chosen += PickEmoji;
+            EmojiData.AtlasReady += RefreshAtlas;
             Rebuild(false);
         }
 
+        void RefreshAtlas() { if (!IsDisposed && Visible) Invalidate(true); }
+
         protected override void Dispose(bool disposing)
         {
-            if (disposing) _railTip.Dispose();
+            if (disposing)
+            {
+                EmojiData.AtlasReady -= RefreshAtlas;
+                _railTip.Dispose();
+            }
             base.Dispose(disposing);
         }
 

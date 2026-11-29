@@ -714,23 +714,32 @@ namespace ClclModerno
         {
             var tps = _store.Templates;
             if (tps.Count == 0) { root.DropDownItems.Add(new MenuRow(RowHeight, "Nenhum modelo — crie na janela completa") { Enabled = false }); return; }
-            var folders = new Dictionary<string, ToolStripMenuItem>(StringComparer.OrdinalIgnoreCase);
-            Func<string, ToolStripItemCollection> coll = null;
-            coll = path =>
+            var paths = tps.Select(t => new KeyValuePair<string, Template>((t.Folder ?? "").Trim('/'), t));
+            PopulateTemplateFolder(root, paths);
+        }
+
+        void PopulateTemplateFolder(ToolStripMenuItem root, IEnumerable<KeyValuePair<string, Template>> entries)
+        {
+            var folders = new Dictionary<string, List<KeyValuePair<string, Template>>>(StringComparer.OrdinalIgnoreCase);
+            var direct = new List<Template>();
+            foreach (var entry in entries)
             {
-                if (string.IsNullOrEmpty(path)) return root.DropDownItems;
-                ToolStripMenuItem f;
-                if (folders.TryGetValue(path, out f)) return f.DropDownItems;
-                int cut = path.LastIndexOf('/');
-                var parent = coll(cut < 0 ? "" : path.Substring(0, cut));
-                f = Sub(cut < 0 ? path : path.Substring(cut + 1), Theme.GFolder);
-                folders[path] = f;
-                int pos = 0;
-                while (pos < parent.Count && parent[pos] is ToolStripMenuItem && ((ToolStripMenuItem)parent[pos]).HasDropDownItems) pos++;
-                parent.Insert(pos, f);
-                return f.DropDownItems;
-            };
-            foreach (var t in tps) coll((t.Folder ?? "").Trim('/')).Add(TemplateEntry(t, false));
+                if (entry.Key.Length == 0) { direct.Add(entry.Value); continue; }
+                int separator = entry.Key.IndexOf('/');
+                string name = separator < 0 ? entry.Key : entry.Key.Substring(0, separator);
+                List<KeyValuePair<string, Template>> children;
+                if (!folders.TryGetValue(name, out children))
+                {
+                    children = new List<KeyValuePair<string, Template>>();
+                    folders.Add(name, children);
+                    var folder = Sub(name, Theme.GFolder);
+                    root.DropDownItems.Add(folder);
+                    var branch = children;
+                    PopulateOnOpening(folder, () => PopulateTemplateFolder(folder, branch));
+                }
+                children.Add(new KeyValuePair<string, Template>(separator < 0 ? "" : entry.Key.Substring(separator + 1), entry.Value));
+            }
+            foreach (var template in direct) root.DropDownItems.Add(TemplateEntry(template, false));
         }
 
         EmojiPanel _panel;

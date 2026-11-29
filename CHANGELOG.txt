@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.26
+-------------
+• O seletor do Alt+C prepara a imagem dos emojis em segundo plano e usa a fonte do Windows enquanto ela carrega.
+• O submenu de Modelos monta o conteúdo de cada pasta quando ela é aberta.
+
 Versão 1.0.25
 -------------
 • O Alt+C gera uma miniatura de cada vez e mantém somente o pedido mais recente na fila.

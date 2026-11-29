@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -74,42 +74,60 @@ namespace ClclModerno
         };
 
         static Bitmap _atlas;
-        /// <summary>Imagem com todos os emojis (64 px), carregada só quando precisa.</summary>
+        static bool _atlasLoading;
+        public static event Action AtlasReady;
+
+        // Chamado pela interface. A imagem só é publicada depois de construída.
         public static Bitmap Atlas
         {
             get
             {
-                lock (_atlasLock)
-                {
-                    if (_atlas == null)
-                    {
-                        int tile = Theme.Scale <= 1.26f ? 48 : FileTile;
-                        using (var s = typeof(EmojiData).Assembly.GetManifestResourceStream("emoji_atlas.png"))
-                        using (var raw = new Bitmap(s))
-                        {
-                            int rows = (raw.Height + FileTile - 1) / FileTile;
-                            var b = new Bitmap(Cols * tile, rows * tile, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-                            using (var g = Graphics.FromImage(b))
-                            {
-                                if (tile == FileTile) g.DrawImageUnscaled(raw, 0, 0);
-                                else
-                                {
-                                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                                    // 64 -> 48 é exatamente 3/4: cada emoji cai certinho na sua casa
-                                    g.DrawImage(raw, new Rectangle(0, 0, b.Width, b.Height), 0, 0, Cols * FileTile, rows * FileTile, GraphicsUnit.Pixel);
-                                }
-                            }
-                            Tile = tile;
-                            _atlas = b;
-                        }
-                    }
-                    return _atlas;
-                }
+                if (_atlas == null && !_atlasLoading) PrepareAtlas();
+                return _atlas;
             }
         }
 
-        static readonly object _atlasLock = new object(), _loadLock = new object();
+        static async void PrepareAtlas()
+        {
+            _atlasLoading = true;
+            int tile = Theme.Scale <= 1.26f ? 48 : FileTile;
+            try
+            {
+                _atlas = await System.Threading.Tasks.Task.Run(() => BuildAtlas(tile));
+                Tile = tile;
+            }
+            catch (ArgumentException) { return; }
+            catch (System.Runtime.InteropServices.ExternalException) { return; }
+            finally { _atlasLoading = false; }
+            if (AtlasReady != null) AtlasReady();
+        }
+
+        static Bitmap BuildAtlas(int tile)
+        {
+            using (var stream = typeof(EmojiData).Assembly.GetManifestResourceStream("emoji_atlas.png"))
+            using (var raw = new Bitmap(stream))
+            {
+                int rows = (raw.Height + FileTile - 1) / FileTile;
+                var atlas = new Bitmap(Cols * tile, rows * tile, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                try
+                {
+                    using (var graphics = Graphics.FromImage(atlas))
+                    {
+                        if (tile == FileTile) graphics.DrawImageUnscaled(raw, 0, 0);
+                        else
+                        {
+                            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                            graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                            graphics.DrawImage(raw, new Rectangle(0, 0, atlas.Width, atlas.Height), 0, 0, Cols * FileTile, rows * FileTile, GraphicsUnit.Pixel);
+                        }
+                    }
+                    return atlas;
+                }
+                catch { atlas.Dispose(); throw; }
+            }
+        }
+
+        static readonly object _loadLock = new object();
         static volatile bool _preloading;
 
         /// <summary>Prepara o índice leve de emojis em segundo plano; a imagem do atlas carrega sob demanda.</summary>
@@ -148,12 +166,9 @@ namespace ClclModerno
 
         public static void ReleaseAtlas()
         {
-            lock (_atlasLock)
-            {
-                if (_atlas == null) return;
-                _atlas.Dispose(); _atlas = null;
-            }
-            GC.Collect();
+            if (_atlas == null) return;
+            _atlas.Dispose();
+            _atlas = null;
         }
 
         static volatile bool _loaded;
@@ -312,7 +327,8 @@ namespace ClclModerno
                 TextRenderer.DrawText(g, e.Char, f, r, Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
                 return;
             }
-            if (e.Index < 0)
+            var atlas = e.Index < 0 ? null : Atlas;
+            if (atlas == null)
             {
                 // Emoji muito novo sem imagem colorida: usa a fonte do sistema
                 var f = CachedFont(_emojiFonts, "Segoe UI Emoji", Math.Max(8, (int)(dest.Height * 0.8f)));
@@ -325,7 +341,7 @@ namespace ClclModerno
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             var src = (RectangleF)Src(e);
             src.Inflate(-0.5f, -0.5f); // não pega borda do emoji vizinho ao ampliar
-            g.DrawImage(Atlas, dest, src, GraphicsUnit.Pixel);
+            g.DrawImage(atlas, dest, src, GraphicsUnit.Pixel);
             g.InterpolationMode = old;
         }
 
