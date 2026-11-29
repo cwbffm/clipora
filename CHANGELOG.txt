@@ -1,6 +1,12 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.41
+-------------
+• Símbolos sem grupos recolhíveis: todas as categorias ficam sempre à vista, sem as setas de "Decoração e formas", "Escrita e idiomas" etc.
+• Com a barra de categorias estreita, os ícones se organizam em colunas e todos cabem sem rolar, no Alt+C e na janela principal.
+• Aparência › Material da janela › Desligado agora desliga de verdade: janela, Alt+C e painéis ficam sólidos, sem transparência, manchas de cor ou granulado.
+
 Versão 1.0.40
 -------------
 • Alt+C em vidro acrílico: o menu, os submenus de Modelos e o painel de Emojis e Símbolos ficam translúcidos sobre o que está atrás, com granulado, brilho e borda de acrílico.

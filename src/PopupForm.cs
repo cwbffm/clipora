@@ -1078,6 +1078,7 @@ namespace ClclModerno
             int desired = _categoryWidthLogical > 0 ? Theme.S(_categoryWidthLogical) : Theme.S(width >= Theme.S(550) ? 182 : 46);
             _cats.Width = EmojiCategoryBar.RequestedWidth(desired, width - Theme.S(170));
             _cats.ShowNames = _cats.Width >= Theme.S(146);
+            if (!_cats.ShowNames) _cats.Width = Math.Min(Math.Max(Theme.S(46), width - Theme.S(170)), _cats.CompactWidthFor(_emojiPanel.ClientSize.Height, true)); // todos os ícones à vista
             _cats.Invalidate();
         }
 
@@ -1104,7 +1105,7 @@ namespace ClclModerno
                 }
             }
             _cats.GroupHeadings = new Dictionary<int, string>();
-            _cats.Icons = icons; _cats.Names = names; if (!keep) _cats.Current = 0; _cats.Invalidate();
+            _cats.Icons = icons; _cats.Names = names; if (!keep) _cats.Current = 0; LayoutCategoryRail(); _cats.Invalidate();
             _grid.EmptyText = I18n.T("Nada encontrado");
             _grid.SetSections(sections, keep);
         }
@@ -1137,8 +1138,8 @@ namespace ClclModerno
                     names.Add(s.Title);
                 }
             }
-            _cats.GroupHeadings = headings;
-            _cats.Icons = icons; _cats.Names = names; if (!keep) _cats.Current = 0; _cats.Invalidate();
+            _cats.GroupHeadings = new Dictionary<int, string>(); // sem títulos de grupo: todas as categorias sempre à vista
+            _cats.Icons = icons; _cats.Names = names; if (!keep) _cats.Current = 0; LayoutCategoryRail(); _cats.Invalidate();
             _grid.EmptyText = "Nenhum símbolo encontrado";
             _grid.SetSections(sections, keep);
         }

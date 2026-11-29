@@ -295,7 +295,7 @@ namespace ClclModerno
 
         public static void DrawMesh(Graphics g, Rectangle r, float strength)
         {
-            if (r.Width < 4 || r.Height < 4) return;
+            if (r.Width < 4 || r.Height < 4 || AcrylicLevel == 0) return; // material desligado: fundo liso
             if (!IsDark) strength *= 0.55f; // nos temas claros as manchas são mais suaves
             Func<int, int> a = v => Math.Max(0, Math.Min(255, (int)(v * strength)));
             Blob(g, new RectangleF(r.X - r.Width * 0.35f, r.Y - r.Height * 0.55f, r.Width * 0.95f, r.Height * 1.25f), Color.FromArgb(a(120), Accent));
@@ -320,6 +320,8 @@ namespace ClclModerno
 
         /// <summary>Nível do acrílico escolhido em Aparência (0 desligado, 1 vidro suave, 2 acrílico).</summary>
         public static int AcrylicLevel = 1;
+        /// <summary>Material translúcido ligado (Vidro suave ou Acrílico). Desligado: tudo sólido, sem manchas nem granulado.</summary>
+        public static bool AcrylicOn { get { return Glass && AcrylicLevel > 0; } }
 
         /// <summary>Opacidade dos cartões de vidro: quanto maior o nível, mais do fundo aparece.</summary>
         public static int GlassCardAlpha
@@ -327,8 +329,9 @@ namespace ClclModerno
             get
             {
                 int lv = Math.Max(0, Math.Min(2, AcrylicLevel));
-                if (IsDark) return lv == 2 ? 150 : lv == 1 ? 182 : 214;
-                return lv == 2 ? 158 : lv == 1 ? 188 : 218;
+                if (lv == 0) return 255; // material desligado: cartões sólidos
+                if (IsDark) return lv == 2 ? 150 : 182;
+                return lv == 2 ? 158 : 188;
             }
         }
 
@@ -392,6 +395,7 @@ namespace ClclModerno
         public static void DrawGlassCard(Graphics g, Rectangle r, Color fill, Color? bottomTint, bool acrylic)
         {
             if (r.Width < 4 || r.Height < 4) return;
+            if (AcrylicLevel == 0) acrylic = false; // material desligado: cartão sólido
             float rad = Sf(14);
             var old = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.AntiAlias;

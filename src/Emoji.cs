@@ -821,7 +821,19 @@ namespace ClclModerno
             return Math.Max(named, Math.Min(requested, maximum));
         }
 
-        int VerticalRowHeight { get { return Theme.S(ShowNames ? 44 : 36); } }
+        int VerticalRowHeight { get { return Theme.S(ShowNames ? 44 : 34); } }
+        const int CompactCell = 34;
+        /// <summary>Recolhida, a barra vira uma grade de ícones (uma ou mais colunas) para caberem todas as categorias.</summary>
+        int Columns { get { return Vertical && !ShowNames ? Math.Max(1, (Width - GripWidth) / Theme.S(CompactCell)) : 1; } }
+
+        /// <summary>Largura recolhida que mostra todas as categorias sem rolar, na altura dada.</summary>
+        public int CompactWidthFor(int height, bool resizable)
+        {
+            int rows = Math.Max(1, (height - Theme.S(12)) / VerticalRowHeightCompact);
+            int cols = Math.Max(1, (Icons.Count + rows - 1) / rows);
+            return Math.Max(Theme.S(46), cols * Theme.S(CompactCell) + Theme.S(6) + (resizable ? Theme.S(7) : 0));
+        }
+        static int VerticalRowHeightCompact { get { return Theme.S(34); } }
 
         IEnumerable<int> Rows()
         {
@@ -838,7 +850,7 @@ namespace ClclModerno
             }
         }
 
-        int ScrollLimit { get { return Vertical ? Math.Max(0, Rows().Count() * VerticalRowHeight + Theme.S(12) - Height) : 0; } }
+        int ScrollLimit { get { return Vertical ? Math.Max(0, (Rows().Count() + Columns - 1) / Columns * VerticalRowHeight + Theme.S(12) - Height) : 0; } }
         int GripWidth { get { return Vertical && ResizeRequested != null ? Theme.S(7) : 0; } }
 
         public int Current
@@ -877,7 +889,12 @@ namespace ClclModerno
         {
             if (Vertical)
             {
-                int h = VerticalRowHeight;
+                int h = VerticalRowHeight, cols = Columns;
+                if (cols > 1)
+                {
+                    int cw = (Width - GripWidth - Theme.S(6)) / cols;
+                    return new Rectangle(Theme.S(3) + (i % cols) * cw, Theme.S(6) + (i / cols) * h - scroll, cw, h);
+                }
                 return new Rectangle(0, Theme.S(6) + i * h - scroll, Width - GripWidth, h);
             }
             float w = Math.Min(Theme.S(40), (float)(Width - Theme.S(16)) / Math.Max(1, Icons.Count));

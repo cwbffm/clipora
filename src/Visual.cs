@@ -150,7 +150,7 @@ namespace ClclModerno
         /// <summary>Imagem pronta do tamanho do controle (null quando o vidro está desligado).</summary>
         public Bitmap Get(Control owner)
         {
-            if (!Theme.Glass) return null;
+            if (!Theme.AcrylicOn) return null; // material desligado: menu e painel sólidos, como antes
             var size = owner.ClientSize;
             if (size.Width < 8 || size.Height < 8) return null;
             int key;

@@ -369,7 +369,7 @@ namespace ClclModerno
             _cats.Visible = _showCategories;
             _cats.Icons = icons;
             _cats.Names = names;
-            _cats.GroupHeadings = headings;
+            _cats.GroupHeadings = new Dictionary<int, string>(); // sem títulos de grupo: todas as categorias sempre à vista
             if (!keep) _cats.Current = 0;
             LayoutCatalog();
             _grid.BackColor = Theme.Surface;
@@ -381,10 +381,12 @@ namespace ClclModerno
         {
             bool showCats = _showCategories;
             int pad = Theme.S(8);
-            int centerX = showCats ? _categoryWidth : 0;
-            int centerW = Math.Max(1, Width - _rightRailW - centerX);
             int contentBottom = Math.Max(_headerH + Theme.S(80), Height - _footerH);
             _cats.ShowNames = _categoryWidth >= Theme.S(146);
+            int railW = _categoryWidth;
+            if (!_cats.ShowNames) railW = Math.Min(Math.Max(Theme.S(46), Width - _rightRailW - Theme.S(200)), _cats.CompactWidthFor(contentBottom, true)); // recolhida: todos os ícones à vista
+            int centerX = showCats ? railW : 0;
+            int centerW = Math.Max(1, Width - _rightRailW - centerX);
             _cats.SetBounds(0, 0, centerX, contentBottom);
             _cats.Invalidate();
             _search.SetBounds(centerX + pad, pad, Math.Max(1, centerW - pad * 2), _search.Height);
