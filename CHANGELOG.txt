@@ -1,6 +1,12 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.52
+-------------
+• Menu da bandeja e submenus acompanham a paleta e o material da janela selecionados no Clipora.
+
+• Corrige a importação DAT do CLCL para itens com vários formatos, preservando as pastas e aproveitando o texto disponível.
+
 Versão 1.0.51
 -------------
 • Importa modelos de texto e pastas dos arquivos DAT do CLCL.

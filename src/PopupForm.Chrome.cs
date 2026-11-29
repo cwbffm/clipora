@@ -116,11 +116,18 @@ namespace ClclModerno
 
     internal class DarkMenuRenderer : ToolStripProfessionalRenderer
     {
-        public DarkMenuRenderer() : base(new DarkColors()) { RoundedEdges = false; }
+        readonly bool _trayMaterial;
+        public DarkMenuRenderer(bool trayMaterial = false) : base(new DarkColors())
+        {
+            _trayMaterial = trayMaterial;
+            RoundedEdges = false;
+        }
 
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
         {
-            e.Graphics.Clear(Theme.Surface);
+            var material = _trayMaterial && Theme.AcrylicOn ? QuickMenu.MenuGlass.For(e.ToolStrip) : null;
+            if (material != null) e.Graphics.DrawImageUnscaled(material, 0, 0);
+            else e.Graphics.Clear(_trayMaterial ? Theme.Blend(Theme.Surface, Theme.Accent, Theme.IsDark ? 0.055f : 0.035f) : Theme.Surface);
             Theme.DrawTopAccentGlow(e.Graphics, e.ToolStrip.Width, 0);
         }
 

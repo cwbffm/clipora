@@ -71,9 +71,9 @@ namespace ClclModerno
             for (int field = 0; field < 5 && Peek != 2; field++) Field();
             if (Peek != 2) throw Invalid();
             string unicode = null, ansi = null, oem = null;
-            while (Peek == 2)
+            while (Peek == 2 || (Peek >= '0' && Peek <= '9'))
             {
-                _offset++;
+                if (Peek == 2) _offset++;
                 int size;
                 if (!int.TryParse(Field(), NumberStyles.None, CultureInfo.InvariantCulture, out size)) throw Invalid();
                 string format = Field();

@@ -119,8 +119,8 @@ namespace ClclModerno
             _updateTimer.Tick += (sender, args) => CheckAutomaticUpdate();
             _updateTimer.Start();
 
-            var menu = new ContextMenuStrip { Renderer = new DarkMenuRenderer(), ShowImageMargin = false, Font = Theme.Ui, Padding = new Padding(Theme.S(4)) };
-            menu.HandleCreated += (s, e) => Native.ApplyFrame(menu.Handle, Theme.IsDark, true);
+            var menu = new ContextMenuStrip { ShowImageMargin = false, Padding = new Padding(Theme.S(4)) };
+            StyleTrayDropDown(menu);
             _miOpen = new ToolStripMenuItem(I18n.T("Abrir janela completa"), null, (s, e) => OpenPopup(false)) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
             _miOpen.Font = Theme.UiBold;
             _miPause = new ToolStripMenuItem(I18n.T("Pausar captura")) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
@@ -135,8 +135,8 @@ namespace ClclModerno
             var delayDd = (ToolStripDropDownMenu)miDelay.DropDown;
             delayDd.ShowImageMargin = false;
             delayDd.Padding = new Padding(Theme.S(4));
-            delayDd.Renderer = new DarkMenuRenderer();
-            delayDd.HandleCreated += (s, e) => Native.ApplyFrame(delayDd.Handle, Theme.IsDark, true);
+            StyleTrayDropDown(delayDd);
+
             menu.Items.Add(miDelay);
             menu.Items.Add(new ToolStripSeparator());
             _miAccum = new ToolStripMenuItem(I18n.T("Modo acumular (juntar cópias)"), null, (s, e) => ToggleAccumulate()) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
@@ -146,7 +146,7 @@ namespace ClclModerno
             var miExit = new ToolStripMenuItem(I18n.T("Sair"), null, (s, e) => Exit()) { Tag = "danger", Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
             menu.Opening += (s, e) =>
             {
-                if (menu.IsHandleCreated) Native.ApplyFrame(menu.Handle, Theme.IsDark, true);
+
                 _miOpen.Text = I18n.T("Abrir janela completa");
                 _miTemplates.Text = I18n.T("Modelos");
                 _miSnip.Text = I18n.T("Capturar tela");
@@ -334,19 +334,31 @@ namespace ClclModerno
             }
         }
 
+        static readonly DarkMenuRenderer TrayRenderer = new DarkMenuRenderer(true);
+
+        static void StyleTrayDropDown(ToolStripDropDown menu)
+        {
+            if (ReferenceEquals(menu.Renderer, TrayRenderer)) return;
+            menu.Renderer = TrayRenderer;
+            Action refresh = () =>
+            {
+                menu.BackColor = Theme.Surface;
+                menu.ForeColor = Theme.Text;
+                menu.Font = Theme.Ui;
+                if (menu.IsHandleCreated) Native.ApplyFrame(menu.Handle, Theme.IsDark, true);
+                menu.Invalidate();
+            };
+            menu.HandleCreated += (sender, e) => refresh();
+            menu.Opening += (sender, e) => refresh();
+            refresh();
+        }
+
         static void StyleTree(ToolStripMenuItem mi)
         {
             var dd = (ToolStripDropDownMenu)mi.DropDown;
             dd.ShowImageMargin = false;
             dd.Padding = new Padding(Theme.S(4));
-            dd.Renderer = new DarkMenuRenderer();
-            dd.Font = Theme.Ui;
-            if ((dd.Tag as string) != "styled")
-            {
-                dd.Tag = "styled";
-                dd.HandleCreated += (s, e) => Native.ApplyFrame(dd.Handle, Theme.IsDark, true);
-            }
-            else if (dd.IsHandleCreated) Native.ApplyFrame(dd.Handle, Theme.IsDark, true);
+            StyleTrayDropDown(dd);
             foreach (var c in mi.DropDownItems.OfType<ToolStripMenuItem>()) if (c.HasDropDownItems) StyleTree(c);
         }
 
@@ -469,8 +481,7 @@ namespace ClclModerno
                 _miPause.DropDownItems.Add(new ToolStripMenuItem(I18n.T("Até eu retomar"), null, (s, e) => SetPaused(true, 0)));
             }
             var dd = (ToolStripDropDownMenu)_miPause.DropDown;
-            dd.ShowImageMargin = false; dd.Padding = new Padding(Theme.S(4)); dd.Renderer = new DarkMenuRenderer(); dd.Font = Theme.Ui;
-            dd.HandleCreated += (s, e) => Native.ApplyFrame(dd.Handle, Theme.IsDark, true);
+            dd.ShowImageMargin = false; dd.Padding = new Padding(Theme.S(4)); StyleTrayDropDown(dd);
         }
 
         void ToggleAccumulate()

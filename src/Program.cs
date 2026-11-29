@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.51.0")]
-[assembly: AssemblyFileVersion("1.0.51.0")]
+[assembly: AssemblyVersion("1.0.52.0")]
+[assembly: AssemblyFileVersion("1.0.52.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -105,7 +105,7 @@ namespace ClclModerno
                 string dat = Path.Combine(tempDir, "regist.dat");
                 byte[] clclText = System.Text.Encoding.Unicode.GetBytes("Olá, Clipora!\0");
                 byte[] clclHeader = System.Text.Encoding.UTF8.GetBytes("\u0004Pasta\0\u0001Saudação\0\0\0\0\0\0\u0002" +
-                    clclText.Length + "\0UNICODE TEXT\0\0\0\0\u0003");
+                    "1\0HTML Format\0\0\0\0\u0003x" + clclText.Length + "\0UNICODE TEXT\0\0\0\0\u0003");
                 var clclFile = clclHeader.Concat(clclText).Concat(new byte[] { 5 }).ToArray();
                 File.WriteAllBytes(dat, clclFile);
                 int skippedClcl;
