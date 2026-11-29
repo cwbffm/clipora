@@ -1,11 +1,11 @@
-; Instalador Universal do Clipora 1.0.73 (Inno Setup 6)
+; Instalador Universal do Clipora 1.0.74 (Inno Setup 6)
 ; 10 idiomas (PT-BR, PT-PT, EN, ES, FR, DE, IT, ZH, JA, RU)
 ; Suporta: Modo Usuário (%LocalAppData%\Programs\Clipora) OU Administrador (%ProgramFiles%\Clipora)
 ;          Instalação padrão no Windows (Menu Iniciar, Busca/App Paths, Área de Trabalho, Desinstalador)
 ;          OU Geração de Versão Portátil (com portable.flag, sem registro no Windows)
 
 #define MyAppName "Clipora"
-#define MyAppVersion "1.0.73"
+#define MyAppVersion "1.0.74"
 #define MyAppPublisher "Clipora"
 #define MyAppExeName "Clipora.exe"
 
@@ -37,10 +37,10 @@ UsePreviousLanguage=no
 ArchitecturesAllowed=x64compatible x86compatible
 CloseApplications=no
 RestartApplications=no
-VersionInfoVersion=1.0.73.0
+VersionInfoVersion=1.0.74.0
 VersionInfoProductName={#MyAppName}
-VersionInfoProductVersion=1.0.73.0
-VersionInfoDescription=Clipora 1.0.73 Universal Installer (User, Admin or Portable)
+VersionInfoProductVersion=1.0.74.0
+VersionInfoDescription=Clipora 1.0.74 Universal Installer (User, Admin or Portable)
 
 [Languages]
 Name: "pt_BR"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
@@ -214,7 +214,6 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 var
   ModePage: TInputOptionWizardPage;
   PortableParam: Boolean;
-  UpdateParam: Boolean;
   DirFromCmdLine: Boolean;
   SavedNormalDir: String;
 
@@ -240,8 +239,6 @@ begin
   begin
     if CompareText(ParamStr(I), '/PORTABLE') = 0 then
       PortableParam := True
-    else if CompareText(ParamStr(I), '/CLIPORAUPDATE') = 0 then
-      UpdateParam := True
     else if CompareText(Copy(ParamStr(I), 1, 5), '/DIR=') = 0 then
       DirFromCmdLine := True;
   end;
@@ -289,54 +286,10 @@ begin
 end;
 
 
-const
-  WM_CLOSE = $0010;
-  WM_QUERYENDSESSION = $0011;
-  WM_ENDSESSION = $0016;
-  ENDSESSION_CLOSEAPP = $00000001;
-
-procedure StopRunningClipora;
-var
-  Wnd: HWND;
-  WaitMs, ResultCode: Integer;
-begin
-  if not CheckForMutexes('Clipora_SingleInstance') then
-    Exit;
-
-  Wnd := FindWindowByWindowName('CLCLModernoMsg');
-  if Wnd <> 0 then
-    PostMessage(Wnd, WM_CLOSE, 0, 0);
-
-  Wnd := FindWindowByWindowName('Clipora');
-  if Wnd <> 0 then
-  begin
-    SendMessage(Wnd, WM_QUERYENDSESSION, 0, ENDSESSION_CLOSEAPP);
-    PostMessage(Wnd, WM_ENDSESSION, 1, ENDSESSION_CLOSEAPP);
-  end;
-
-  WaitMs := 0;
-  while CheckForMutexes('Clipora_SingleInstance') and (WaitMs < 2500) do
-  begin
-    Sleep(100);
-    WaitMs := WaitMs + 100;
-  end;
-
-  if CheckForMutexes('Clipora_SingleInstance') then
-  begin
-    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    WaitMs := 0;
-    while CheckForMutexes('Clipora_SingleInstance') and (WaitMs < 2000) do
-    begin
-      Sleep(100);
-      WaitMs := WaitMs + 100;
-    end;
-  end;
-end;
-
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
-  if UpdateParam and CheckForMutexes('Clipora_SingleInstance') then
+  if CheckForMutexes('Clipora_SingleInstance') then
     Result := 'Clipora is running. Close it before updating.';
 end;
 
@@ -344,11 +297,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   FlagPath: String;
 begin
-  if CurStep = ssInstall then
-  begin
-    if not UpdateParam then StopRunningClipora;
-  end
-  else if (CurStep = ssPostInstall) and IsPortableMode then
+  if (CurStep = ssPostInstall) and IsPortableMode then
   begin
     FlagPath := ExpandConstant('{app}\portable.flag');
     SaveStringToFile(FlagPath, 'Modo portatil ativo: os dados ficam na pasta Dados ao lado do Clipora.exe.' + #13#10, False);
@@ -357,7 +306,6 @@ end;
 
 function InitializeUninstall: Boolean;
 begin
-  StopRunningClipora;
   Result := not CheckForMutexes('Clipora_SingleInstance');
   if not Result then
     SuppressibleMsgBox(

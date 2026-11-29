@@ -71,11 +71,10 @@ namespace ClclModerno
             if (_thumb != null && _thumb.Height == size) return _thumb;
             try
             {
-                using (var ms = new MemoryStream(ImagePng))
-                using (var img = Image.FromStream(ms))
+                using (var img = ImagePreview.Create(this, size, size))
                 {
-                    float k = Math.Min((float)size / img.Width, (float)size / img.Height);
-                    int w = Math.Max(1, (int)(img.Width * k)), h = Math.Max(1, (int)(img.Height * k));
+                    if (img == null) return _thumb;
+                    int w = img.Width, h = img.Height;
                     var b = new Bitmap(size, size);
                     using (var g = Graphics.FromImage(b))
                     {
@@ -616,10 +615,39 @@ namespace ClclModerno
         // ---------- Histórico (binário) ----------
         bool _legacyHistoryLoaded;
 
+        const int MaxHistoryFile = 128 * 1024 * 1024;
+        const int MaxHistoryImageFile = 64 * 1024 * 1024;
+
+        sealed class HistorySizeException : IOException
+        {
+            public HistorySizeException() : base("Arquivo excede o limite de leitura.") { }
+        }
+
+        internal static byte[] ReadBounded(string path, int limit)
+        {
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                if (stream.Length > limit) throw new HistorySizeException();
+                using (var reader = new BinaryReader(stream, Encoding.UTF8))
+                    return reader.ReadBytes((int)stream.Length);
+            }
+        }
+
+        static byte[] ProtectBounded(byte[] data, int limit)
+        {
+            if (data.Length > limit) throw new IOException("Arquivo excede o limite de gravação.");
+            var protectedData = Protect(data);
+            if (protectedData.Length > limit) throw new IOException("Arquivo excede o limite de gravação.");
+            return protectedData;
+        }
+
         void LoadHistory()
         {
             if (!File.Exists(P("historico.dat"))) return;
-            byte[] raw = Unprotect(File.ReadAllBytes(P("historico.dat")));
+            byte[] stored;
+            try { stored = ReadBounded(P("historico.dat"), MaxHistoryFile); }
+            catch (IOException ex) { throw new HistoryImageReadException(ex); }
+            byte[] raw = Unprotect(stored);
             using (var r = new BinaryReader(new MemoryStream(raw), Encoding.UTF8))
             {
                 if (r.ReadInt32() != 0x434C434D) throw new InvalidDataException("Formato de histórico inválido.");
@@ -648,7 +676,8 @@ namespace ClclModerno
                         string name = r.ReadString();
                         if (name.Length > 0)
                         {
-                            it.ImagePng = ReadImageFile(name); // imagem que sumiu: o item fica sem imagem, o resto carrega
+                            try { it.ImagePng = ReadImageFile(name); }
+                            catch (HistorySizeException) { HistoryReadFailed = true; }
                             if (it.ImagePng != null) RememberImageName(it.ImagePng, name);
                         }
                     }
@@ -718,10 +747,11 @@ namespace ClclModerno
             {
                 var path = Path.Combine(P(ImageDir), name);
 
-                return Unprotect(File.ReadAllBytes(path));
+                return Unprotect(ReadBounded(path, MaxHistoryImageFile));
             }
             catch (FileNotFoundException) { return null; }
             catch (DirectoryNotFoundException) { return null; }
+            catch (HistorySizeException) { throw; }
             catch (IOException ex) { throw new HistoryImageReadException(ex); }
             catch (UnauthorizedAccessException ex) { throw new HistoryImageReadException(ex); }
             catch (System.Security.Cryptography.CryptographicException ex) { throw new HistoryImageReadException(ex); }
@@ -769,7 +799,7 @@ namespace ClclModerno
                                 if (!File.Exists(file))
                                 {
                                     Directory.CreateDirectory(dir);
-                                    SafeWrite(file, Protect(it.ImagePng)); // só na primeira vez
+                                    SafeWrite(file, ProtectBounded(it.ImagePng, MaxHistoryImageFile)); // só na primeira vez
                                 }
                                 used.Add(name);
                             }
@@ -782,13 +812,14 @@ namespace ClclModerno
                         string backup = P("historico-v1.backup");
                         if (!File.Exists(backup))
                         {
-                            byte[] previous = File.ReadAllBytes(P("historico.dat"));
+                            byte[] previous = ReadBounded(P("historico.dat"), MaxHistoryFile);
                             if (previous.Length < 4 || BitConverter.ToInt32(previous, 0) != MagicEncrypted)
                                 previous = Protect(previous);
                             SafeWrite(backup, previous);
                         }
                     }
-                    SafeWrite(P("historico.dat"), Protect(ms.ToArray()));
+                    if (ms.Length > MaxHistoryFile) throw new IOException("Histórico excede o limite de gravação.");
+                    SafeWrite(P("historico.dat"), ProtectBounded(ms.ToArray(), MaxHistoryFile));
                     _legacyHistoryLoaded = false;
                 }
                 // apaga imagens que saíram do histórico (só depois de o histórico novo estar salvo)

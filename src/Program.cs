@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.73.0")]
-[assembly: AssemblyFileVersion("1.0.73.0")]
+[assembly: AssemblyVersion("1.0.74.0")]
+[assembly: AssemblyFileVersion("1.0.74.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -115,6 +115,16 @@ namespace ClclModerno
                 File.Copy(Path.Combine(tempDir, "preview.jpg"), nestedJpeg);
                 using (var thumb = ImagePreview.Create(new ClipItem { Kind = ClipKind.Files, Text = nestedJpeg }, 32, 32))
                     check("Miniatura JPG em subpasta", thumb != null && thumb.Size == new Size(32, 16));
+
+                string boundedPath = Path.Combine(tempDir, "bounded.bin");
+                File.WriteAllBytes(boundedPath, new byte[] { 97, 98, 99 });
+                bool oversizedBlocked = false;
+                try { Store.ReadBounded(boundedPath, 2); } catch (IOException) { oversizedBlocked = true; }
+                check("Leitura limitada preserva o arquivo original",
+                    oversizedBlocked && Store.ReadBounded(boundedPath, 3).SequenceEqual(new byte[] { 97, 98, 99 }));
+                check("Atualizador verifica o SHA-256 do instalador",
+                    AutomaticUpdate.Verify(boundedPath, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") &&
+                    !AutomaticUpdate.Verify(boundedPath, new string('0', 64)));
 
                 var st = new Store(tempDir);
                 st.EnsureFolder("A/B"); st.EnsureFolder("C");

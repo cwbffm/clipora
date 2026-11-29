@@ -1038,9 +1038,7 @@ namespace ClclModerno
                         if (done.SyncChanged) { _store.StartSync(); _popup.RefreshData(); }
                         ApplyStartup();
                         UpdateTray();
-                        string saveError = SaveAll();
-                        if (saveError != null)
-                            DarkDialog.Confirm(_popup, saveError, true);
+                        // The normal save queue serializes writes and reports failures.
                         if (!_hotkeyOk) Warn(I18n.F("{0} já é usado por outro programa. Escolha outro atalho.", _store.Settings.HotkeyText));
                         else if (!_snipOk) Warn(I18n.F("{0} (captura de tela) já é usado por outro programa.", Settings.HotkeyToText(_store.Settings.SnipMods, _store.Settings.SnipKey)));
                         else if (!_prevOk) Warn(I18n.F("{0} (colar item anterior) já é usado por outro programa.", Settings.HotkeyToText(_store.Settings.PrevMods, _store.Settings.PrevKey)));

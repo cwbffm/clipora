@@ -10,6 +10,8 @@ namespace ClclModerno
 {
     internal static class ImagePreview
     {
+        const long MaxSourceBytes = 64L * 1024 * 1024;
+        const long MaxSourcePixels = 64L * 1024 * 1024;
         internal static string FilePath(ClipItem item)
         {
             if (item == null || item.Kind != ClipKind.Files || string.IsNullOrEmpty(item.Text) ||
@@ -33,8 +35,9 @@ namespace ClclModerno
         {
             if (item.Kind == ClipKind.Image && item.ImagePng != null)
             {
+                if (item.ImagePng.LongLength > MaxSourceBytes) return null;
                 using (var stream = new MemoryStream(item.ImagePng, false))
-                    return Decode(stream, maxWidth, maxHeight);
+                    { bool exceedsDimensions; return Decode(stream, maxWidth, maxHeight, out exceedsDimensions); }
             }
 
             string path = FilePath(item);
@@ -45,10 +48,13 @@ namespace ClclModerno
                 if (drive.DriveType == DriveType.Network) return null;
                 using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 {
+                    if (stream.Length > MaxSourceBytes) return null;
                     string extension = Path.GetExtension(path).ToLowerInvariant();
+                    bool exceedsDimensions = false;
                     var thumbnail = extension == ".ico" || extension == ".cur"
                         ? DecodeIcon(stream, extension, maxWidth, maxHeight)
-                        : Decode(stream, maxWidth, maxHeight);
+                        : Decode(stream, maxWidth, maxHeight, out exceedsDimensions);
+                    if (exceedsDimensions) return null;
                     if (thumbnail != null) return thumbnail;
                 }
                 return FromShell(path, maxWidth, maxHeight);
@@ -81,12 +87,17 @@ namespace ClclModerno
             catch (ExternalException) { return null; }
         }
 
-        static Bitmap Decode(Stream stream, int maxWidth, int maxHeight)
+        static Bitmap Decode(Stream stream, int maxWidth, int maxHeight, out bool exceedsDimensions)
         {
+            exceedsDimensions = false;
             try
             {
                 using (var source = Image.FromStream(stream))
+                {
+                    exceedsDimensions = (long)source.Width * source.Height > MaxSourcePixels;
+                    if (exceedsDimensions) return null;
                     return Resize(source, maxWidth, maxHeight);
+                }
             }
             catch (ArgumentException) { return null; }
             catch (ExternalException) { return null; }

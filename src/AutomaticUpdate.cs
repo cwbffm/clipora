@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -124,16 +125,47 @@ namespace ClclModerno
                     expected, StringComparison.OrdinalIgnoreCase);
         }
 
-        public static bool Supports(string exe)
+        enum InstallScope { Unknown, Portable, User, Machine }
+        const int InstallerTimedOut = 80;
+
+        static bool MatchesInstallation(RegistryKey root, string dir)
         {
-            var dir = Path.GetDirectoryName(exe);
-            if (File.Exists(Path.Combine(dir, "portable.flag")) || File.Exists(Path.Combine(dir, "Clipora.portable"))) return true;
-            using (var key = Registry.CurrentUser.OpenSubKey(UninstallKey))
+            using (var key = root.OpenSubKey(UninstallKey))
             {
                 var location = key == null ? null : key.GetValue("InstallLocation") as string;
                 return !string.IsNullOrEmpty(location) &&
                     string.Equals(location.TrimEnd('\\'), dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
             }
+        }
+
+        static InstallScope DetectScope(string exe)
+        {
+            var dir = Path.GetDirectoryName(exe);
+            if (File.Exists(Path.Combine(dir, "portable.flag")) || File.Exists(Path.Combine(dir, "Clipora.portable")))
+                return InstallScope.Portable;
+            if (MatchesInstallation(Registry.CurrentUser, dir)) return InstallScope.User;
+            if (MatchesInstallation(Registry.LocalMachine, dir)) return InstallScope.Machine;
+            if (Environment.Is64BitOperatingSystem)
+            {
+                using (var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,
+                    Environment.Is64BitProcess ? RegistryView.Registry32 : RegistryView.Registry64))
+                    if (MatchesInstallation(machine, dir)) return InstallScope.Machine;
+            }
+            return InstallScope.Unknown;
+        }
+
+        public static bool Supports(string exe)
+        {
+            try
+            {
+                var scope = DetectScope(exe);
+                if (scope == InstallScope.Machine)
+                    using (var user = WindowsIdentity.GetCurrent())
+                        return new WindowsPrincipal(user).IsInRole(WindowsBuiltInRole.Administrator);
+                return scope != InstallScope.Unknown;
+            }
+            catch (System.Security.SecurityException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
         }
 
         static string Quote(string value) { return "\"" + value + "\""; }
@@ -190,12 +222,13 @@ namespace ClclModerno
             string dir = Path.GetDirectoryName(exe);
             var before = FileVersionInfo.GetVersionInfo(exe);
             if (version <= new Version(before.FileMajorPart, before.FileMinorPart, before.FileBuildPart)) return 3;
-            string args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RESTARTEXITCODE=3010 /CURRENTUSER /NOFORCECLOSEAPPLICATIONS /DIR=" +
+            string mode = !portable && DetectScope(exe) == InstallScope.Machine ? "/ALLUSERS" : "/CURRENTUSER";
+            string args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RESTARTEXITCODE=3010 " + mode + " /NOFORCECLOSEAPPLICATIONS /DIR=" +
                 Quote(dir) + " /CLIPORAUPDATE" + (portable ? " /PORTABLE" : "");
             using (var process = Process.Start(new ProcessStartInfo(setup, args) { UseShellExecute = false, CreateNoWindow = true }))
             {
                 if (process == null) return 4;
-                process.WaitForExit();
+                if (!process.WaitForExit(5 * 60 * 1000)) return InstallerTimedOut;
                 if (process.ExitCode != 0) return process.ExitCode;
             }
             var installed = FileVersionInfo.GetVersionInfo(exe);
@@ -231,7 +264,7 @@ namespace ClclModerno
                 string dir = Path.GetDirectoryName(exe);
                 bool portable = File.Exists(Path.Combine(dir, "portable.flag")) || File.Exists(Path.Combine(dir, "Clipora.portable"));
                 int result = Install(setup, args[4], exe, version, portable);
-                if (File.Exists(exe) && result != 3010) Process.Start(exe);
+                if (File.Exists(exe) && result != 3010 && result != InstallerTimedOut) Process.Start(exe);
                 if (result != 0) System.Windows.Forms.MessageBox.Show(I18n.F("A atualização do Clipora não foi concluída. Código: {0}", result), "Clipora");
                 return result;
             }

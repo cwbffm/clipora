@@ -1,6 +1,12 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.74
+-------------
+• Grava alterações das Configurações em segundo plano.
+• Limita a leitura do histórico e de miniaturas grandes, preservando os arquivos acima do limite.
+• O instalador evita encerramento forçado. O atualizador distingue os modos de instalação e limita o tempo de espera.
+
 Versão 1.0.73
 -------------
 • Inglaterra, Escócia e País de Gales aparecem em Países e territórios.
