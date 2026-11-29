@@ -567,19 +567,13 @@ namespace ClclModerno
                 : null;
             mi.Image = mi.Image ?? Glyph(t.Glyph, t.Color, true);
             mi.ImageScaling = ToolStripItemImageScaling.SizeToFit;
-            if (it.Kind == ClipKind.Text)
+            if (it.Kind == ClipKind.Text || it.Kind == ClipKind.Image)
             {
                 mi.AutoToolTip = false;
-                mi.MouseEnter += (sender, e) => _tip.QueueText(it, mi, () => OwnerBounds(mi));
+                mi.MouseEnter += (sender, e) => _tip.Queue(it, mi, () => OwnerBounds(mi));
                 mi.MouseLeave += (sender, e) => _tip.Hide();
             }
             else if (it.Kind == ClipKind.Files) mi.ToolTipText = it.Text;
-            else if (!it.Sensitive || it.Reveal) mi.ToolTipText = it.Preview;
-            if (it.Kind == ClipKind.Image)
-            {
-                mi.MouseEnter += (s, e) => _tip.ShowImage(it, OwnerBounds(mi));
-                mi.MouseLeave += (s, e) => _tip.Hide();
-            }
             if (it.Kind == ClipKind.Files && it.HasLocalDir)
             {
                 var paths = (it.Text ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);

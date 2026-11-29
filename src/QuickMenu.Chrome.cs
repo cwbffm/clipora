@@ -551,16 +551,16 @@ namespace ClclModerno
         {
             Image _img;
             string _caption, _text;
-            readonly Timer _textDelay = new Timer { Interval = 550 };
-            Action _pendingText;
+            readonly Timer _hoverDelay = new Timer { Interval = 550 };
+            Action _pendingPreview;
             public PreviewTip()
             {
                 FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; TopMost = true;
-                _textDelay.Tick += (sender, e) =>
+                _hoverDelay.Tick += (sender, e) =>
                 {
-                    _textDelay.Stop();
-                    var action = _pendingText;
-                    _pendingText = null;
+                    _hoverDelay.Stop();
+                    var action = _pendingPreview;
+                    _pendingPreview = null;
                     if (action != null) action();
                 };
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
@@ -568,18 +568,19 @@ namespace ClclModerno
             protected override bool ShowWithoutActivation { get { return true; } }
             protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x80 | 0x08000000 | 0x8; return cp; } } // toolwindow, noactivate, topmost
 
-            public void QueueText(ClipItem item, ToolStripItem row, Func<Rectangle> rowBounds)
+            public void Queue(ClipItem item, ToolStripItem row, Func<Rectangle> rowBounds)
             {
                 Hide();
-                if (item.Sensitive && !item.Reveal || string.IsNullOrWhiteSpace(item.Text)) return;
-                _pendingText = () =>
+                if (item.Sensitive && !item.Reveal) return;
+                _pendingPreview = () =>
                 {
                     if (row.IsDisposed || row.Owner == null || !row.Owner.Visible || item.Sensitive && !item.Reveal) return;
                     var near = rowBounds();
                     if (!near.Contains(Cursor.Position)) return;
-                    ShowText(item.Text, near);
+                    if (item.Kind == ClipKind.Image) ShowImage(item, near);
+                    else if (!string.IsNullOrWhiteSpace(item.Text)) ShowText(item.Text, near);
                 };
-                _textDelay.Start();
+                _hoverDelay.Start();
             }
 
             void ShowText(string value, Rectangle near)
@@ -601,38 +602,67 @@ namespace ClclModerno
                 if (!Visible) Show();
             }
 
-            public void ShowImage(ClipItem it, Rectangle near)
+            void ShowImage(ClipItem item, Rectangle near)
             {
-                Hide();
-                if (_img != null) { _img.Dispose(); _img = null; }
-                try { _img = it.FullImage(); } catch { }
-                if (_img == null) return;
-                _caption = it.ImageW + " × " + it.ImageH + (string.IsNullOrEmpty(it.Source) ? "" : " · " + it.Source);
-                int max = Theme.S(280);
-                float k = Math.Min(1f, Math.Min((float)max / _img.Width, (float)max / _img.Height));
-                int w = Math.Max(Theme.S(120), (int)(_img.Width * k)), h = (int)(_img.Height * k);
-                var size = new Size(w + Theme.S(16), h + Theme.S(40));
-                var wa = Screen.FromPoint(near.Location).WorkingArea;
-                int x = near.Right + Theme.S(6);
-                if (x + size.Width > wa.Right) x = near.Left - size.Width - Theme.S(6);
-                int y = Math.Max(wa.Top, Math.Min(near.Top, wa.Bottom - size.Height));
-                Bounds = new Rectangle(new Point(x, y), size);
-                Invalidate();
-                if (!Visible) Show();
+                if (item.ImagePng == null) return;
+                var area = Screen.FromRectangle(near).WorkingArea;
+                int gap = Theme.S(8), pad = Theme.S(8), footer = Theme.S(24);
+                int leftRoom = near.Left - area.Left - gap;
+                int rightRoom = area.Right - near.Right - gap;
+                bool right = rightRoom >= Theme.S(296) || rightRoom >= leftRoom;
+                int sideRoom = right ? rightRoom : leftRoom;
+                int maxWidth = Math.Min(Theme.S(280), sideRoom - pad * 2);
+                int maxHeight = Math.Min(Theme.S(280), area.Height - pad * 2 - footer);
+                if (maxWidth < Theme.S(96) || maxHeight < 1) return;
+
+                try
+                {
+                    using (var stream = new MemoryStream(item.ImagePng, false))
+                    using (var source = Image.FromStream(stream))
+                    {
+                        float scale = Math.Min(1f, Math.Min((float)maxWidth / source.Width, (float)maxHeight / source.Height));
+                        int width = Math.Max(1, (int)(source.Width * scale));
+                        int height = Math.Max(1, (int)(source.Height * scale));
+                        var thumbnail = new Bitmap(width, height);
+                        try
+                        {
+                            using (var graphics = Graphics.FromImage(thumbnail))
+                            {
+                                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                                graphics.DrawImage(source, new Rectangle(0, 0, width, height));
+                            }
+                        }
+                        catch
+                        {
+                            thumbnail.Dispose();
+                            throw;
+                        }
+                        _img = thumbnail;
+                    }
+                }
+                catch (ArgumentException) { return; }
+                catch (System.Runtime.InteropServices.ExternalException) { return; }
+
+                _caption = item.ImageW + " × " + item.ImageH + (string.IsNullOrEmpty(item.Source) ? "" : " · " + item.Source);
+                var size = new Size(Math.Max(Math.Min(Theme.S(120), maxWidth), _img.Width) + pad * 2, _img.Height + pad * 2 + footer);
+                Bounds = new Rectangle(right ? near.Right + gap : near.Left - gap - size.Width,
+                    Math.Max(area.Top, Math.Min(near.Top, area.Bottom - size.Height)), size.Width, size.Height);
+                Show();
             }
 
             public new void Hide()
             {
-                _textDelay.Stop();
-                _pendingText = null;
+                _hoverDelay.Stop();
+                _pendingPreview = null;
                 _text = null;
                 if (Visible) base.Hide();
+                if (_img != null) { _img.Dispose(); _img = null; }
             }
             protected override void Dispose(bool disposing)
             {
                 if (disposing)
                 {
-                    _textDelay.Dispose();
+                    _hoverDelay.Dispose();
                     if (_img != null) { _img.Dispose(); _img = null; }
                 }
                 base.Dispose(disposing);
@@ -653,10 +683,7 @@ namespace ClclModerno
                 if (_img == null) return;
                 int pad = Theme.S(8);
                 var box = new Rectangle(pad, pad, Width - pad * 2, Height - pad * 2 - Theme.S(24));
-                float k = Math.Min((float)box.Width / _img.Width, (float)box.Height / _img.Height);
-                int w = (int)(_img.Width * k), h = (int)(_img.Height * k);
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.DrawImage(_img, box.X + (box.Width - w) / 2, box.Y + (box.Height - h) / 2, w, h);
+                g.DrawImageUnscaled(_img, box.X + (box.Width - _img.Width) / 2, box.Y);
                 TextRenderer.DrawText(g, _caption, Theme.Small, new Rectangle(pad, Height - pad - Theme.S(20), Width - pad * 2, Theme.S(20)), Theme.SubText,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
             }

@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.22
+-------------
+• A prévia de imagens no Alt+C abre após uma breve pausa e cancela o carregamento ao sair da linha antes de abrir.
+• Usa uma miniatura para desenhar a prévia e ajusta o cartão ao espaço disponível no monitor.
+
 Versão 1.0.21
 -------------
 • Antes da primeira migração de histórico v1, guarda uma cópia criptografada recuperável com a mesma conta do Windows.
