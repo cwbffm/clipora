@@ -757,12 +757,12 @@ namespace ClclModerno
     internal class SnipService
     {
         readonly Store _store;
-        readonly Action<Bitmap> _copy;
+        readonly Func<Bitmap, byte[], System.Threading.Tasks.Task<bool>> _copy;
         bool _busy;
 
         public bool IsBusy { get { return _busy; } }
 
-        public SnipService(Store store, Action<Bitmap> copyToClipboard) { _store = store; _copy = copyToClipboard; }
+        public SnipService(Store store, Func<Bitmap, byte[], System.Threading.Tasks.Task<bool>> copyToClipboard) { _store = store; _copy = copyToClipboard; }
 
         public static string DefaultFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Capturas de tela"); } }
 
@@ -794,6 +794,13 @@ namespace ClclModerno
         }
 
         async void Run(Action afterSnapshot)
+        {
+            try { await RunCapture(afterSnapshot); }
+            catch (Exception ex) { Toast.Show(I18n.T("Captura de tela"), ex.Message); }
+            finally { _busy = false; }
+        }
+
+        async System.Threading.Tasks.Task RunCapture(Action afterSnapshot)
         {
             IntPtr prev = IntPtr.Zero;
             Bitmap result = null; string savedPath = null; bool saved = false, pin = false, ocr = false; Point pinAt = Point.Empty;
@@ -836,7 +843,7 @@ namespace ClclModerno
             finally
             {
                 CapNative.Leave(prev);
-                _busy = false;
+
             }
             if (result == null) return;
             if (ocr)
@@ -851,21 +858,29 @@ namespace ClclModerno
                 Toast.Show(I18n.T("Texto extraído (OCR) ✓"), pv);
                 return;
             }
-            _copy(result);
-            if (!saved && _store.Settings.SnipAutoSave)
+            using (result)
             {
-                try
+                byte[] png = await System.Threading.Tasks.Task.Run(() => Store.ToPng(result));
+                bool copied = await _copy(result, png);
+                if (!saved && _store.Settings.SnipAutoSave)
                 {
-                    string dir = string.IsNullOrEmpty(_store.Settings.CaptureFolder) ? DefaultFolder : _store.Settings.CaptureFolder;
-                    Directory.CreateDirectory(dir);
-                    savedPath = Path.Combine(dir, "Captura " + DateTime.Now.ToString("yyyy-MM-dd HHmmss") + ".png");
-                    SaveImage(result, savedPath, false);
+                    try
+                    {
+                        string dir = string.IsNullOrEmpty(_store.Settings.CaptureFolder) ? DefaultFolder : _store.Settings.CaptureFolder;
+                        savedPath = Path.Combine(dir, "Captura " + DateTime.Now.ToString("yyyy-MM-dd HHmmssfff") + ".png");
+                        string path = savedPath;
+                        await System.Threading.Tasks.Task.Run(() =>
+                        {
+                            Directory.CreateDirectory(dir);
+                            File.WriteAllBytes(path, png);
+                        });
+                    }
+                    catch { savedPath = null; }
                 }
-                catch { savedPath = null; }
+                if (pin) { new PinnedImage(new Bitmap(result), pinAt).Show(); }
+                else if (copied)
+                    Toast.Show(I18n.T("Captura copiada ✓"), result.Width + " × " + result.Height + (savedPath != null ? I18n.F(" · salva em {0}", Path.GetFileName(Path.GetDirectoryName(savedPath))) : I18n.T(" · está no histórico")));
             }
-            if (pin) { new PinnedImage(new Bitmap(result), pinAt).Show(); }
-            else Toast.Show(I18n.T("Captura copiada ✓"), result.Width + " × " + result.Height + (savedPath != null ? I18n.F(" · salva em {0}", Path.GetFileName(Path.GetDirectoryName(savedPath))) : I18n.T(" · está no histórico")));
-            result.Dispose();
         }
     }
 

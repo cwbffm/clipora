@@ -87,7 +87,7 @@ namespace ClclModerno
                 ClipboardText = () => SafeClipboardText(),
                 OpenFull = () => OpenPopup(false, true),
                 OpenSettings = ShowSettings,
-                StartCapture = () => Delay(120, () => _snip.Begin()),
+                StartCapture = () => _snip.Begin(),
                 SettingsChanged = ScheduleSave,
                 ClearHistory = ClearQuickHistory,
                 TogglePinClip = it => { it.Pinned = !it.Pinned; ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory(); },
@@ -242,25 +242,32 @@ namespace ClclModerno
             }
             if (!_popup.Visible) { _snip.Begin(); return; }
             _popup.HidePopupIfAuto();
-            Delay(60, () => _snip.Begin());
+            if (_popup.Visible) _snip.Begin();
+            else Delay(60, () => _snip.Begin());
         }
 
-        void CopyImage(Bitmap bmp)
+        async System.Threading.Tasks.Task<bool> CopyImage(Bitmap bitmap, byte[] pngBytes)
         {
             try
             {
-                byte[] pngBytes;
-                using (var ms = new MemoryStream()) { bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png); pngBytes = ms.ToArray(); }
-                using (var copy = new Bitmap(bmp))
-                using (var pngStream = new MemoryStream(pngBytes))
+                using (var pngStream = new MemoryStream(pngBytes, false))
                 {
                     var data = new DataObject();
-                    data.SetImage(copy);
+                    data.SetImage(bitmap);
                     data.SetData("PNG", false, pngStream);
-                    Clipboard.SetDataObject(data, true, 8, 60);
+                    for (int attempt = 0; ; attempt++)
+                    {
+                        try { Clipboard.SetDataObject(data, true, 1, 0); return true; }
+                        catch (System.Runtime.InteropServices.ExternalException)
+                        {
+                            if (attempt >= 7) throw;
+                        }
+                        await System.Threading.Tasks.Task.Delay(60);
+                        pngStream.Position = 0;
+                    }
                 }
             }
-            catch (Exception ex) { Warn(I18n.F("Não consegui copiar a imagem: {0}", ex.Message)); }
+            catch (Exception ex) { Warn(I18n.F("Não consegui copiar a imagem: {0}", ex.Message)); return false; }
         }
 
         void UpdateTray()

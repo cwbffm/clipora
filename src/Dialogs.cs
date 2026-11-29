@@ -677,8 +677,7 @@ namespace ClclModerno
                 int size = Theme.S(18);
                 int iconX = CompactIcons ? r.Left + (r.Width - size) / 2 : r.Left + Theme.S(9);
                 if (i < Glyphs.Length)
-                    DrawNavIcon(g, Glyphs[i], new Rectangle(iconX, r.Top + (r.Height - size) / 2, size, size), fg,
-                        sel ? Theme.Selected : hov ? Theme.Hover : Theme.Surface);
+                    Theme.Glyph(g, Glyphs[i], new Rectangle(iconX, r.Top + (r.Height - size) / 2, size, size), fg);
                 if (!CompactIcons)
                 {
                     int textX = iconX + size + Theme.S(12);
@@ -694,84 +693,6 @@ namespace ClclModerno
             }
             g.Restore(state);
         }
-        static void DrawNavIcon(Graphics g, string icon, Rectangle bounds, Color ink, Color inset)
-        {
-            var state = g.Save();
-            try
-            {
-                g.TranslateTransform(bounds.Left, bounds.Top);
-                g.ScaleTransform(bounds.Width / 18f, bounds.Height / 18f);
-                var fill = Theme.BrushOf(ink);
-                var cut = Theme.BrushOf(inset);
-                switch (icon)
-                {
-                    case "clock":
-                        g.FillEllipse(fill, 1, 1, 16, 16);
-                        g.FillRectangle(cut, 8, 4, 2, 6);
-                        g.FillRectangle(cut, 8, 8, 5, 2);
-                        break;
-                    case "folder":
-                        Theme.FillRound(g, ink, new RectangleF(1, 5, 16, 11), 2);
-                        Theme.FillRound(g, ink, new RectangleF(2, 3, 7, 5), 1.5f);
-                        break;
-                    case "emoji":
-                        g.FillEllipse(fill, 1, 1, 16, 16);
-                        g.FillEllipse(cut, 5, 5, 2, 2);
-                        g.FillEllipse(cut, 11, 5, 2, 2);
-                        g.FillPie(cut, 5, 7, 8, 7, 0, 180);
-                        break;
-                    case "symbols":
-                        g.FillEllipse(fill, 1, 2, 7, 7);
-                        g.FillRectangle(fill, 10, 2, 7, 7);
-                        g.FillPolygon(fill, new[] { new Point(5, 10), new Point(9, 17), new Point(1, 17) });
-                        g.FillPolygon(fill, new[] { new Point(14, 10), new Point(18, 14), new Point(14, 18), new Point(10, 14) });
-                        break;
-                    case "appearance":
-                        g.FillEllipse(fill, 1, 2, 16, 14);
-                        g.FillEllipse(cut, 5, 5, 2, 2);
-                        g.FillEllipse(cut, 9, 4, 2, 2);
-                        g.FillEllipse(cut, 12, 7, 2, 2);
-                        g.FillEllipse(cut, 10, 11, 6, 5);
-                        break;
-                    case "menu":
-                        for (int y = 3; y <= 13; y += 5)
-                        {
-                            g.FillEllipse(fill, 1, y, 3, 3);
-                            Theme.FillRound(g, ink, new RectangleF(6, y, 11, 3), 1);
-                        }
-                        break;
-                    case "privacy":
-                        g.FillPolygon(fill, new[] { new Point(9, 1), new Point(16, 4), new Point(15, 12), new Point(9, 17), new Point(3, 12), new Point(2, 4) });
-                        g.FillEllipse(cut, 7, 6, 4, 4);
-                        g.FillRectangle(cut, 8, 8, 2, 5);
-                        break;
-                    case "camera":
-                        Theme.FillRound(g, ink, new RectangleF(1, 5, 16, 11), 2);
-                        g.FillRectangle(fill, 6, 3, 6, 4);
-                        g.FillEllipse(cut, 5, 6, 8, 8);
-                        g.FillEllipse(fill, 7, 8, 4, 4);
-                        break;
-                    case "notes":
-                        Theme.FillRound(g, ink, new RectangleF(3, 1, 12, 16), 2);
-                        for (int y = 5; y <= 12; y += 3) g.FillRectangle(cut, 5, y, 8, 1);
-                        break;
-                    case "info":
-                        g.FillEllipse(fill, 1, 1, 16, 16);
-                        g.FillEllipse(cut, 8, 4, 2, 2);
-                        g.FillRectangle(cut, 8, 8, 2, 6);
-                        break;
-                    case "settings":
-                        for (int y = 3; y <= 13; y += 5)
-                        {
-                            g.FillRectangle(fill, 2, y + 1, 14, 1);
-                            g.FillEllipse(fill, y == 8 ? 10 : 4, y - 1, 5, 5);
-                        }
-                        break;
-                }
-            }
-            finally { g.Restore(state); }
-        }
-
     }
 
     /// <summary>Seletor de cor RGB moderno seguindo o tema do Clipora (espectro 2D + matiz + HEX + R/G/B).</summary>

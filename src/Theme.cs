@@ -433,7 +433,93 @@ namespace ClclModerno
 
         public static void Glyph(Graphics g, string glyph, Rectangle r, Color c, Font f = null)
         {
+            if (DrawOutlineIcon(g, glyph, r, c, f ?? Icon)) return;
             TextRenderer.DrawText(g, glyph, f ?? Icon, r, c, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
+
+        static bool DrawOutlineIcon(Graphics g, string glyph, Rectangle bounds, Color color, Font font)
+        {
+            switch (glyph)
+            {
+                case GFolder: case GFolderOpen: glyph = "folder"; break;
+                case "\uE76E": case "\uE899": glyph = "emoji"; break;
+                case GClock: glyph = "clock"; break;
+                case GSettings: glyph = "settings"; break;
+                case "\uE722": glyph = "camera"; break;
+                case GDoc: glyph = "notes"; break;
+                case GImage: glyph = "image"; break;
+                case "\uE74D": glyph = "trash"; break;
+                case "\uE8A7": glyph = "window"; break;
+                case "clock": case "folder": case "emoji": case "symbols": case "appearance":
+                case "menu": case "privacy": case "camera": case "notes": case "info": case "settings": break;
+                default: return false;
+            }
+
+            float size = Math.Min(Math.Min(bounds.Width - 1, bounds.Height - 1), font.Height);
+            if (size < 2) return true;
+            var state = g.Save();
+            try
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TranslateTransform(bounds.X + (bounds.Width - size) / 2f, bounds.Y + (bounds.Height - size) / 2f);
+                g.ScaleTransform(size / 20f, size / 20f);
+                using (var pen = new Pen(color, 1.65f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                {
+                    switch (glyph)
+                    {
+                        case "folder":
+                            g.DrawPolygon(pen, new[] { new Point(2,5), new Point(8,5), new Point(10,7), new Point(18,7), new Point(18,16), new Point(2,16) }); break;
+                        case "emoji":
+                            g.DrawEllipse(pen, 2, 2, 16, 16);
+                            g.DrawArc(pen, 6, 8, 8, 6, 20, 140);
+                            g.DrawLine(pen, 7, 7, 7, 7.6f); g.DrawLine(pen, 13, 7, 13, 7.6f); break;
+                        case "clock":
+                            g.DrawEllipse(pen, 2, 2, 16, 16);
+                            g.DrawLines(pen, new[] { new Point(10,5), new Point(10,10), new Point(14,10) }); break;
+                        case "symbols":
+                            g.DrawEllipse(pen, 3, 3, 5, 5); g.DrawRectangle(pen, 12, 3, 5, 5);
+                            g.DrawPolygon(pen, new[] { new Point(5,11), new Point(9,17), new Point(2,17) });
+                            g.DrawLines(pen, new[] { new Point(12,14), new Point(17,14) }); g.DrawLine(pen, 14.5f, 11.5f, 14.5f, 16.5f); break;
+                        case "appearance":
+                            g.DrawEllipse(pen, 2, 2, 16, 16); g.DrawArc(pen, 6, 6, 8, 8, -90, 180);
+                            g.DrawLine(pen, 10, 6, 10, 14); break;
+                        case "menu":
+                            for (int y = 5; y <= 15; y += 5) { g.DrawLine(pen, 3, y, 4, y); g.DrawLine(pen, 7, y, 17, y); } break;
+                        case "privacy":
+                            g.DrawPolygon(pen, new[] { new Point(10,2), new Point(17,5), new Point(16,12), new Point(10,18), new Point(4,12), new Point(3,5) });
+                            g.DrawLines(pen, new[] { new Point(7,10), new Point(9,12), new Point(13,8) }); break;
+                        case "camera":
+                            g.DrawPolygon(pen, new[] { new Point(2,6), new Point(6,6), new Point(8,4), new Point(12,4), new Point(14,6), new Point(18,6), new Point(18,16), new Point(2,16) });
+                            g.DrawEllipse(pen, 7, 7.5f, 6, 6); break;
+                        case "notes":
+                            g.DrawPolygon(pen, new[] { new Point(4,2), new Point(12,2), new Point(16,6), new Point(16,18), new Point(4,18) });
+                            g.DrawLines(pen, new[] { new Point(12,2), new Point(12,6), new Point(16,6) });
+                            g.DrawLine(pen, 7, 10, 13, 10); g.DrawLine(pen, 7, 14, 13, 14); break;
+                        case "info":
+                            g.DrawEllipse(pen, 2, 2, 16, 16);
+                            g.DrawLine(pen, 10, 6, 10, 6.4f); g.DrawLine(pen, 10, 9, 10, 14); break;
+                        case "settings":
+                            for (int y = 5; y <= 15; y += 5)
+                            {
+                                int x = y == 10 ? 13 : 7;
+                                g.DrawLine(pen, 2, y, x - 2, y); g.DrawLine(pen, x + 2, y, 18, y);
+                                g.DrawEllipse(pen, x - 2, y - 2, 4, 4);
+                            }
+                            break;
+                        case "image":
+                            g.DrawRectangle(pen, 2, 3, 16, 14); g.DrawEllipse(pen, 5, 6, 3, 3);
+                            g.DrawLines(pen, new[] { new Point(3,15), new Point(8,11), new Point(11,13), new Point(14,9), new Point(17,12) }); break;
+                        case "trash":
+                            g.DrawLines(pen, new[] { new Point(5,6), new Point(6,17), new Point(14,17), new Point(15,6) });
+                            g.DrawLine(pen, 3, 6, 17, 6); g.DrawLine(pen, 8, 3, 12, 3);
+                            g.DrawLine(pen, 9, 9, 9, 14); g.DrawLine(pen, 11, 9, 11, 14); break;
+                        case "window":
+                            g.DrawRectangle(pen, 2, 4, 16, 12); g.DrawLine(pen, 2, 8, 18, 8); break;
+                    }
+                }
+            }
+            finally { g.Restore(state); }
+            return true;
         }
 
         public static void Smooth(Graphics g)

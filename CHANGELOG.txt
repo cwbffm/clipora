@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.30
+-------------
+• O Print Screen prepara o PNG em segundo plano e reaproveita o arquivo na cópia e no salvamento automático.
+• Ícones de contorno compartilhados no Alt+C, nas barras laterais e nos controles principais.
+
 Versão 1.0.29
 -------------
 • Os seletores de idioma, versão e pasta seguem o mesmo estilo arredondado e as cores do tema.
