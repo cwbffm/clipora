@@ -50,7 +50,8 @@ namespace ClclModerno
         readonly Breadcrumb _crumb = new Breadcrumb();
         readonly ItemList _templates = new ItemList();
         readonly EdgePanel _emojiPanel = new EdgePanel();
-        readonly EmojiCategoryBar _cats = new EmojiCategoryBar();
+        readonly EmojiCategoryBar _cats = new EmojiCategoryBar { Vertical = true };
+        readonly ThemeChoice _symbolGroup = new ThemeChoice { AccessibleName = I18n.T("Categorias de símbolos") };
         readonly EmojiGrid _grid = new EmojiGrid();
         readonly PreviewPane _preview;
         readonly Footer _footer = new Footer();
@@ -163,10 +164,24 @@ namespace ClclModerno
             _tplPanel.Controls.Add(_templates);
             _tplPanel.Controls.Add(_crumb);
 
-            _cats.Dock = DockStyle.Top;
+            _cats.Dock = DockStyle.Left;
+            _symbolGroup.Dock = DockStyle.Top;
+            _symbolGroup.Options = I18n.TA(SymbolData.GroupNames);
+            _symbolGroup.SelectedIndex = 0;
+            _symbolGroup.SelectedIndexChanged += (sender, e) =>
+            {
+                if (_tabs.Selected == TabSymbols) BuildSymbolSections((_search.Box.Text ?? "").Trim(), false);
+            };
+            _emojiPanel.SizeChanged += (sender, e) =>
+            {
+                _cats.ShowNames = _emojiPanel.ClientSize.Width >= Theme.S(550);
+                _cats.Width = Theme.S(_cats.ShowNames ? 164 : 42);
+                _cats.Invalidate();
+            };
             _grid.Dock = DockStyle.Fill;
             _emojiPanel.Controls.Add(_grid);
             _emojiPanel.Controls.Add(_cats);
+            _emojiPanel.Controls.Add(_symbolGroup);
             _cats.Picked += i => _grid.ScrollToSection(i);
             _grid.SectionChanged += i => _cats.Current = i;
             _grid.Chosen += e => ChooseEmoji(e, PasteMode.Auto);
@@ -303,7 +318,7 @@ namespace ClclModerno
             _columns.Visible = Theme.Compact;
             _header.Height = Theme.S(36); _tabs.Height = Theme.S(40); _search.Height = Theme.S(SearchBox.PanelHeight);
             _search.Box.Font = Theme.Ui;
-            _cats.Height = Theme.S(40); _crumb.Height = Theme.S(36); _split.Width = Theme.S(8);
+            _cats.Width = Theme.S(_cats.ShowNames ? 164 : 42); _symbolGroup.Height = Theme.S(34); _crumb.Height = Theme.S(36); _split.Width = Theme.S(8);
             _menu.Font = Theme.Ui;
             _preview.Rescale();
             MinimumSize = new Size(MinW, MinH);
@@ -954,19 +969,15 @@ namespace ClclModerno
             else
             {
                 _cats.Visible = true;
-                var favs = Recents(_store.Settings.FavEmojis, '|').Select(c => { EmojiEntry e; return EmojiData.ByChar.TryGetValue(c, out e) ? EmojiData.WithTone(e, tone) : null; }).Where(e => e != null).ToList();
-                if (favs.Count > 0) { sections.Add(new EmojiSection { Title = I18n.T("Favoritos"), Items = favs }); icons.Add(new EmojiEntry { Char = "★", IsText = true }); names.Add(I18n.T("Favoritos")); }
-                var recent = Recents(_store.Settings.RecentEmojis, '|').Select(c => { EmojiEntry e; return EmojiData.ByChar.TryGetValue(c, out e) ? e : null; }).Where(e => e != null).ToList();
-                if (recent.Count > 0) { sections.Add(new EmojiSection { Title = I18n.T("Recentes"), Items = recent }); icons.Add(null); names.Add(I18n.T("Recentes")); }
-                foreach (int gi in EmojiData.GroupOrder)
+                foreach (var section in EmojiData.Browse(_store.Settings))
                 {
-                    var items = EmojiData.All.Where(e => e.Group == gi).Select(e => EmojiData.WithTone(e, tone)).ToList();
-                    if (items.Count == 0) continue;
-                    string gName = I18n.T(EmojiData.GroupNames[gi]);
-                    sections.Add(new EmojiSection { Title = gName, Items = items });
-                    icons.Add(gi == 1 ? EmojiData.WithTone(items[0], tone) : items[0]); names.Add(gName);
+                    sections.Add(section);
+                    icons.Add(section.SingleRow && section.Title == I18n.T("Recentes") ? null :
+                        section.SingleRow ? new EmojiEntry { Char = "★", IsText = true } : section.Items.FirstOrDefault());
+                    names.Add(section.Title);
                 }
             }
+            _symbolGroup.Visible = false;
             _cats.Icons = icons; _cats.Names = names; if (!keep) _cats.Current = 0; _cats.Invalidate();
             _grid.EmptyText = I18n.T("Nada encontrado");
             _grid.SetSections(sections, keep);
@@ -980,9 +991,9 @@ namespace ClclModerno
             if (q.Length > 0)
             {
                 var hits = SymbolData.Search(q);
-                var plain = hits.Where(h => h.Char.Length <= 2).ToList();
-                var wide = hits.Where(h => h.Char.Length > 2).ToList();
-                if (plain.Count > 0) sections.Add(new EmojiSection { Title = I18n.T("Símbolos"), Items = plain });
+                var plain = hits.Where(h => !SymbolData.IsKaomoji(h.Char)).ToList();
+                var wide = hits.Where(h => SymbolData.IsKaomoji(h.Char)).ToList();
+                if (_symbolGroup.SelectedIndex != SymbolData.GroupNames.Length - 1 && plain.Count > 0) sections.Add(new EmojiSection { Title = I18n.T("Símbolos"), Items = plain });
                 if (wide.Count > 0) sections.Add(new EmojiSection { Title = "Kaomoji", Items = wide, Wide = true });
                 _cats.Visible = false;
             }
@@ -990,15 +1001,16 @@ namespace ClclModerno
             {
                 _cats.Visible = true;
                 var recent = Recents(_store.Settings.RecentSymbols, '\u001F').Select(c => SymbolData.Find(c) ?? new EmojiEntry { Char = c, IsText = true, Label = I18n.T("Recentes") }).ToList();
-                var rs = recent.Where(r => r.Char.Length <= 2).ToList();
-                if (rs.Count > 0) { sections.Add(new EmojiSection { Title = I18n.T("Recentes"), Items = rs }); icons.Add(null); names.Add(I18n.T("Recentes")); }
-                foreach (var s in SymbolData.Sections)
+                var rs = recent.Where(r => SymbolData.IsKaomoji(r.Char) == (_symbolGroup.SelectedIndex == SymbolData.GroupNames.Length - 1)).ToList();
+                if (rs.Count > 0) { sections.Add(new EmojiSection { Title = I18n.T("Recentes"), Items = rs, Wide = _symbolGroup.SelectedIndex == SymbolData.GroupNames.Length - 1 }); icons.Add(null); names.Add(I18n.T("Recentes")); }
+                foreach (var s in SymbolData.Browse(_symbolGroup.SelectedIndex))
                 {
                     sections.Add(s);
                     icons.Add(s.Wide ? new EmojiEntry { Char = "ツ", IsText = true } : s.Items[0]);
                     names.Add(s.Title);
                 }
             }
+            _symbolGroup.Visible = true;
             _cats.Icons = icons; _cats.Names = names; if (!keep) _cats.Current = 0; _cats.Invalidate();
             _grid.EmptyText = "Nenhum símbolo encontrado";
             _grid.SetSections(sections, keep);

@@ -25,6 +25,8 @@ namespace ClclModerno
         readonly SearchBox _search = new SearchBox(true) { Placeholder = I18n.T("Buscar emoji ou símbolo…"), SuppressNativeCue = true };
         readonly EmojiCategoryBar _cats = new EmojiCategoryBar { Vertical = true };
         readonly EmojiGrid _grid = new EmojiGrid();
+        readonly ThemeChoice _symbolGroup = new ThemeChoice { AccessibleName = I18n.T("Categorias de símbolos") };
+        readonly Label _category = new Label { AutoSize = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
         readonly Label _prompt;
         readonly ToolTip _railTip = new ToolTip();
         List<int> _catToSection = new List<int>();
@@ -78,16 +80,23 @@ namespace ClclModerno
             _search.Box.LostFocus += (o, e) => _prompt.Visible = _search.Box.TextLength == 0;
             _search.Box.TextChanged += (o, e) => _prompt.Visible = !_search.Box.Focused && _search.Box.TextLength == 0;
 
-            Controls.AddRange(new Control[] { _search, _cats, _grid });
+            _symbolGroup.Options = I18n.TA(SymbolData.GroupNames);
+            _symbolGroup.SelectedIndex = 0;
+            _symbolGroup.SelectedIndexChanged += (sender, e) => Rebuild(false);
+            _category.Font = Theme.Small;
+            _category.ForeColor = Theme.SubText;
+            _category.BackColor = Theme.Surface;
+            Controls.AddRange(new Control[] { _search, _cats, _grid, _symbolGroup, _category });
 
             _search.Box.TextChanged += (s, e) => Rebuild(false);
             _search.Box.KeyDown += OnKey;
-            _cats.Picked += i => { if (i < _catToSection.Count) _grid.ScrollToSection(_catToSection[i]); FocusSearch(); };
+            _cats.Picked += i => { if (i < _catToSection.Count) _grid.ScrollToSection(_catToSection[i]); UpdateCategory(); FocusSearch(); };
             _grid.SectionChanged += s =>
             {
                 int c = 0;
                 for (int i = 0; i < _catToSection.Count; i++) if (_catToSection[i] <= s) c = i;
                 _cats.Current = c;
+                UpdateCategory();
             };
             _grid.HoverChanged += em => { _hovered = em; Invalidate(new Rectangle(0, Height - _footerH, Width, _footerH)); };
             _grid.Chosen += PickEmoji;
@@ -179,7 +188,8 @@ namespace ClclModerno
             var sel = _hovered ?? _grid.SelectedEmoji;
             if (!string.IsNullOrEmpty(st.FavEmojis) && _catToSection.Count > 0 && (sel == null || sel.IsText))
             {
-                _grid.ScrollToSection(0);
+                int favorites = _cats.Names.IndexOf(I18n.T("Favoritos"));
+                if (favorites >= 0) _grid.ScrollToSection(_catToSection[favorites]);
                 FocusSearch();
                 return;
             }
@@ -307,7 +317,7 @@ namespace ClclModerno
                     var hits = SymbolData.Search(q);
                     var plain = hits.Where(x => !SymbolData.IsKaomoji(x.Char)).ToList();
                     var wide = hits.Where(x => SymbolData.IsKaomoji(x.Char)).ToList();
-                    if (plain.Count > 0) sections.Add(new EmojiSection { Title = I18n.T("Símbolos"), Items = plain });
+                    if (_symbolGroup.SelectedIndex != SymbolData.GroupNames.Length - 1 && plain.Count > 0) sections.Add(new EmojiSection { Title = I18n.T("Símbolos"), Items = plain });
                     if (wide.Count > 0) sections.Add(new EmojiSection { Title = "Kaomoji", Items = wide, Wide = true });
                 }
             }
@@ -315,31 +325,12 @@ namespace ClclModerno
             {
                 if (wantE)
                 {
-                    var favs = (st.FavEmojis ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)
-                        .Where(EmojiData.ByChar.ContainsKey).Select(c => EmojiData.WithTone(EmojiData.ByChar[c], _tone)).ToList();
-                    if (favs.Count > 0)
+                    foreach (var section in EmojiData.Browse(st))
                     {
-                        Cat(sections, icons, names, new EmojiEntry { Char = "★", IsText = true }, I18n.T("Favoritos"));
-                        sections.Add(new EmojiSection { Title = I18n.T("Favoritos"), Items = favs });
-                    }
-                    var recent = (st.RecentEmojis ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)
-                        .Where(EmojiData.ByChar.ContainsKey).Select(c => EmojiData.ByChar[c]).Take(6).ToList();
-                    if (recent.Count == 0)
-                        recent = new[] { "👋", "❤️", "👍", "😂", "🔥", "🚀" }.Where(EmojiData.ByChar.ContainsKey)
-                            .Select(c => EmojiData.WithTone(EmojiData.ByChar[c], _tone)).ToList();
-                    if (recent.Count > 0)
-                    {
-                        string recTitle = I18n.T(string.IsNullOrEmpty(st.RecentEmojis) ? "Sugestões" : "Recentes");
-                        Cat(sections, icons, names, null, recTitle);
-                        sections.Add(new EmojiSection { Title = recTitle, Items = recent });
-                    }
-                    foreach (int gi in EmojiData.GroupOrder)
-                    {
-                        var items = EmojiData.All.Where(x => x.Group == gi).Select(x => EmojiData.WithTone(x, _tone)).ToList();
-                        if (items.Count == 0) continue;
-                        string gName = I18n.T(EmojiData.GroupNames[gi]);
-                        Cat(sections, icons, names, items[0], gName);
-                        sections.Add(new EmojiSection { Title = gName, Items = items });
+                        var icon = section.SingleRow && section.Title == I18n.T("Recentes") ? null :
+                            section.SingleRow ? new EmojiEntry { Char = "★", IsText = true } : section.Items.FirstOrDefault();
+                        Cat(sections, icons, names, icon, section.Title);
+                        sections.Add(section);
                     }
                     var variants = EmojiData.All.Where(e => e.Skins != null)
                         .SelectMany(e => new[] { e }.Concat(e.Skins)).GroupBy(e => e.Char).Select(g => g.First()).ToList();
@@ -347,7 +338,7 @@ namespace ClclModerno
                 }
                 if (wantS)
                 {
-                    foreach (var s in SymbolData.Sections)
+                    foreach (var s in SymbolData.Browse(_symbolGroup.SelectedIndex))
                     {
                         Cat(sections, icons, names, s.Wide ? new EmojiEntry { Char = "ツ", IsText = true } : s.Items[0], s.Title);
                         sections.Add(s);
@@ -355,7 +346,7 @@ namespace ClclModerno
                 }
             }
 
-            bool showCats = q.Length == 0 && icons.Count > 1;
+            bool showCats = q.Length == 0 && icons.Count > 0;
             _cats.Visible = showCats;
 
             int pad = Theme.S(8);
@@ -377,9 +368,29 @@ namespace ClclModerno
             _search.SetBounds(centerX + pad, pad, Math.Max(Theme.S(100), centerW - pad * 2), _search.Height);
             _grid.BackColor = Theme.Surface;
             _grid.EmptyText = I18n.T("Nada encontrado");
-            _grid.SetBounds(centerX, _headerH, centerW, Math.Max(Theme.S(60), contentBottom - _headerH));
+            _symbolGroup.Visible = wantS;
+            int gridTop = _headerH;
+            if (wantS)
+            {
+                _symbolGroup.SetBounds(centerX + pad, gridTop, centerW - pad * 2, Theme.S(30));
+                gridTop += Theme.S(34);
+            }
+            _category.Visible = showCats;
+            if (showCats)
+            {
+                _category.SetBounds(centerX + pad, gridTop, centerW - pad * 2, Theme.S(22));
+                gridTop += _category.Height;
+                UpdateCategory();
+            }
+            _grid.SetBounds(centerX, gridTop, centerW, Math.Max(Theme.S(60), contentBottom - gridTop));
             _grid.SetSections(sections, keep);
             Invalidate();
+        }
+
+        void UpdateCategory()
+        {
+            int i = _cats.Current;
+            _category.Text = i >= 0 && i < _cats.Names.Count ? _cats.Names[i] : "";
         }
 
         void Cat(List<EmojiSection> sections, List<EmojiEntry> icons, List<string> names, EmojiEntry icon, string name)
@@ -443,7 +454,7 @@ namespace ClclModerno
                     if (i == _tone)
                     {
                         var ring = RectangleF.Inflate(dr, Theme.Sf(3f), Theme.Sf(3f));
-                        using (var p = new Pen(Theme.Accent, Theme.Sf(1.8f))) g.DrawEllipse(p, ring);
+                        using (var p = new Pen(Theme.Accent, Theme.Sf(2.2f))) g.DrawEllipse(p, ring);
                     }
                     else if (_railHover == id)
                     {

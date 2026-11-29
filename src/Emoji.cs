@@ -47,6 +47,7 @@ namespace ClclModerno
         public string Title;
         public List<EmojiEntry> Items;
         public bool Wide; // células largas (kaomoji)
+        public bool SingleRow;
     }
 
     internal static class EmojiData
@@ -292,6 +293,39 @@ namespace ClclModerno
             return e;
         }
 
+        public static IEnumerable<EmojiSection> Browse(Settings settings)
+        {
+            foreach (var section in new[]
+            {
+                new { Title = "Recentes", Raw = settings.RecentEmojis, ApplyTone = false },
+                new { Title = "Favoritos", Raw = settings.FavEmojis, ApplyTone = true }
+            })
+            {
+                var items = (section.Raw ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Where(ByChar.ContainsKey).Select(c => section.ApplyTone ? WithTone(ByChar[c], settings.SkinTone) : ByChar[c]).ToList();
+                if (items.Count > 0) yield return new EmojiSection { Title = I18n.T(section.Title), Items = items, SingleRow = true };
+            }
+            foreach (int group in GroupOrder)
+            {
+                var items = All.Where(e => e.Group == group).Select(e => WithTone(e, settings.SkinTone)).ToList();
+                if (items.Count == 0) continue;
+                if (group != 9)
+                {
+                    yield return new EmojiSection { Title = I18n.T(GroupNames[group]), Items = items };
+                    continue;
+                }
+
+                yield return new EmojiSection { Title = I18n.T("Países e territórios"), Items = items.Where(e => IsRegionalFlag(e.Char)).ToList() };
+                yield return new EmojiSection { Title = I18n.T("Outras bandeiras"), Items = items.Where(e => !IsRegionalFlag(e.Char)).ToList() };
+            }
+        }
+
+        static bool IsRegionalFlag(string value)
+        {
+            return value.Length == 4 && value[0] == '\uD83C' && value[2] == '\uD83C' &&
+                value[1] >= '\uDDE6' && value[1] <= '\uDDFF' && value[3] >= '\uDDE6' && value[3] <= '\uDDFF';
+        }
+
         public static string Normalize(string s)
         {
             var d = (s ?? "").ToLowerInvariant().Normalize(NormalizationForm.FormD);
@@ -421,6 +455,7 @@ namespace ClclModerno
         public int CellLogical = 40;
 
         int Cell { get { return Theme.S(CellLogical); } }
+        readonly List<int> _sectionCount = new List<int>();
         int HeaderH { get { return Theme.S(30); } }
         int Pad { get { return Theme.S(8); } }
 
@@ -438,7 +473,7 @@ namespace ClclModerno
         {
             int previous = _sel;
             _sections = sections;
-            if (!keepScroll) _scroll = 0;
+            if (!keepScroll) { _scroll = 0; _lastSection = -1; }
             Relayout();
             _sel = _items.Count == 0 ? -1 : keepScroll ? Math.Max(0, Math.Min(previous, _items.Count - 1)) : 0;
             _hover = -1;
@@ -448,7 +483,7 @@ namespace ClclModerno
 
         void Relayout()
         {
-            _items.Clear(); _rects.Clear(); _wide.Clear(); _rowOf.Clear(); _headers.Clear(); _sectionTop.Clear();
+            _items.Clear(); _rects.Clear(); _wide.Clear(); _rowOf.Clear(); _headers.Clear(); _sectionTop.Clear(); _sectionCount.Clear();
             int avail = Math.Max(Cell, ClientSize.Width - Pad * 2 - Theme.S(6));
             int y = Theme.S(4), row = 0;
             foreach (var s in _sections)
@@ -457,7 +492,9 @@ namespace ClclModerno
                 if (ShowHeaders && !string.IsNullOrEmpty(s.Title)) { _headers.Add(new KeyValuePair<string, int>(s.Title, y)); y += HeaderH; }
                 int cw = s.Wide ? avail / Math.Max(1, avail / Theme.S(118)) : PickerStyle ? avail / 6 : Cell;
                 int cols = Math.Max(1, avail / cw);
-                for (int i = 0; i < s.Items.Count; i++)
+                int visibleCount = s.SingleRow ? Math.Min(cols, s.Items.Count) : s.Items.Count;
+                _sectionCount.Add(visibleCount);
+                for (int i = 0; i < visibleCount; i++)
                 {
                     int c = i % cols;
                     if (c == 0 && i > 0) { y += Cell; row++; }
@@ -483,10 +520,14 @@ namespace ClclModerno
             _scroll = _sectionTop[i];
             ClampScroll();
             int idx = 0;
-            for (int k = 0; k < i; k++) idx += _sections[k].Items.Count;
+            for (int k = 0; k < i; k++) idx += _sectionCount[k];
             if (idx < _items.Count) { _sel = idx; if (HoverChanged != null) HoverChanged(SelectedEmoji); }
             Invalidate();
-            NotifySection();
+            if (_lastSection != i)
+            {
+                _lastSection = i;
+                if (SectionChanged != null) SectionChanged(i);
+            }
         }
 
         void NotifySection()
@@ -756,6 +797,7 @@ namespace ClclModerno
     {
         public event Action<int> Picked;
         public bool Vertical;
+        public bool ShowNames;
         public List<EmojiEntry> Icons = new List<EmojiEntry>();
         public List<string> Names = new List<string>();
         int _current, _hover = -1, _scroll;
@@ -843,19 +885,24 @@ namespace ClclModerno
                 if (!r.IntersectsWith(ClientRectangle)) continue;
                 int bw = Vertical ? Math.Min(Theme.S(30), Math.Max(Theme.S(20), r.Width - Theme.S(10))) : Theme.S(32);
                 int bh = Vertical ? Math.Min(Theme.S(28), Math.Max(Theme.S(18), r.Height - Theme.S(4))) : Theme.S(31);
-                var box = new RectangleF(r.X + (r.Width - bw) / 2f, r.Y + (r.Height - bh) / 2f, bw, bh);
+                var box = new RectangleF(ShowNames ? r.X + Theme.S(5) : r.X + (r.Width - bw) / 2f,
+                    r.Y + (r.Height - bh) / 2f, ShowNames ? Math.Max(1, r.Width - Theme.S(10)) : bw, bh);
+                var iconBox = ShowNames ? new RectangleF(box.X + Theme.S(3), box.Y, bw, box.Height) : box;
                 if (i == _current)
                 {
                     Theme.FillAndDrawRound(g, Theme.Selected, Color.FromArgb(145, Theme.Accent), box, Theme.Sf(7));
                 }
                 else if (i == _hover) Theme.FillRound(g, Theme.Hover, box, Theme.Sf(7));
+                if (ShowNames && i < Names.Count)
+                    Theme.Text1(g, Names[i], Theme.Small, i == _current ? Theme.AccentText : Theme.SubText,
+                        new Rectangle((int)iconBox.Right + Theme.S(2), r.Y, Math.Max(1, r.Right - (int)iconBox.Right - Theme.S(9)), r.Height));
                 if (Icons[i] != null)
                 {
                     int isz = Math.Min(icon, Math.Max(12, (int)Math.Min(bw, bh) - Theme.S(6)));
-                    EmojiData.Draw(g, Icons[i], new RectangleF(box.X + (box.Width - isz) / 2f, box.Y + (box.Height - isz) / 2f, isz, isz));
+                    EmojiData.Draw(g, Icons[i], new RectangleF(iconBox.X + (iconBox.Width - isz) / 2f, iconBox.Y + (iconBox.Height - isz) / 2f, isz, isz));
                 }
                 else
-                    Theme.Glyph(g, Theme.GClock, Rectangle.Round(box), i == _current ? Theme.AccentText : Theme.SubText);
+                    Theme.Glyph(g, Theme.GClock, Rectangle.Round(iconBox), i == _current ? Theme.AccentText : Theme.SubText);
             }
             if (Vertical) g.DrawLine(Theme.PenOf(Theme.Border), Width - 1, 0, Width - 1, Height);
             else g.DrawLine(Theme.PenOf(Theme.Border), 0, Height - 1, Width, Height - 1);

@@ -75,6 +75,21 @@ namespace ClclModerno
             }
         }
 
+        public static readonly string[] GroupNames = { "Decoração", "Escrita", "Técnicos", "Jogos e cultura", "Kaomoji" };
+        static readonly int[][] CategoryGroups =
+        {
+            new[] { 1, 2, 20, 21, 22, 23, 24, 25 },
+            new[] { 3, 6, 16, 26, 28 },
+            new[] { 5, 9, 10, 13, 17, 18, 19, 27 },
+            new[] { 0, 4, 7, 8, 11, 12, 14, 15 }
+        };
+
+        public static IEnumerable<EmojiSection> Browse(int group)
+        {
+            if (group == CategoryGroups.Length) return Sections.Where(section => section.Wide);
+            return CategoryGroups[group].Select(index => Sections[index]);
+        }
+
         static EmojiEntry Make(string c, string section)
         {
             string name;

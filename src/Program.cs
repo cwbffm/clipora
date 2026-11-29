@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.32.0")]
-[assembly: AssemblyFileVersion("1.0.32.0")]
+[assembly: AssemblyVersion("1.0.33.0")]
+[assembly: AssemblyFileVersion("1.0.33.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -253,6 +253,16 @@ namespace ClclModerno
             check("Busca de símbolos em inglês", SymbolData.Search("arrow").Count > 0 && SymbolData.Search("degree").Count > 0);
             check("Catálogo de emojis e bandeiras", EmojiData.All.Count == 1914 && EmojiData.All.Count(e => e.Group == 9) == 270 && EmojiData.All.Count(e => e.Index < 0) == 8);
             check("Catálogo de símbolos com Kaomoji", SymbolData.Sections.Count == 30 && SymbolData.Find("\U000130E0") != null);
+            var groups = Enumerable.Range(0, SymbolData.GroupNames.Length).SelectMany(SymbolData.Browse).ToList();
+            check("Grupos cobrem todas as categorias uma vez", groups.Count == SymbolData.Sections.Count &&
+                groups.Distinct().Count() == groups.Count && SymbolData.Browse(SymbolData.GroupNames.Length - 1).Single().Wide);
+            var browseSettings = new Settings { RecentEmojis = EmojiData.All[0].Char, FavEmojis = EmojiData.All[1].Char };
+            var emojiBrowse = EmojiData.Browse(browseSettings).ToList();
+            check("Recentes, favoritos e grupos de bandeiras",
+                emojiBrowse.Take(2).All(section => section.SingleRow && section.Items.Count == 1) &&
+                emojiBrowse.Skip(2).Sum(section => section.Items.Count) == EmojiData.All.Count &&
+                emojiBrowse.Skip(emojiBrowse.Count - 2).Sum(section => section.Items.Count) == 270);
+
             {
                 string bkDir1 = Path.Combine(Path.GetTempPath(), "clipora_bk1_" + Guid.NewGuid().ToString("N"));
                 string bkDir2 = Path.Combine(Path.GetTempPath(), "clipora_bk2_" + Guid.NewGuid().ToString("N"));

@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.33
+-------------
+• Emojis com fileiras compactas de recentes e favoritos, categorias identificadas e bandeiras separadas por tipo.
+• Símbolos organizados em grupos, com filtro dedicado para Kaomoji.
+
 Versão 1.0.32
 -------------
 • Catálogos reorganizados seguindo as categorias do Invertexto, com 1.914 emojis e 29 categorias de símbolos.
