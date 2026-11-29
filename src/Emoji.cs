@@ -735,7 +735,7 @@ namespace ClclModerno
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            if (PickerStyle) g.Clear(BackColor); else Fill.Bg(this, g, Theme.Bg);
+            if (PickerStyle && !(Theme.Glass && FindForm() is IBackdropHost)) g.Clear(BackColor); else Fill.Bg(this, g, Theme.Bg);
             Theme.Smooth(g);
             if (_items.Count == 0)
             {
@@ -959,7 +959,7 @@ namespace ClclModerno
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            if (Vertical && !ShowNames) g.Clear(Theme.Surface);
+            if (Vertical && !ShowNames) { if (Theme.Glass && FindForm() is IBackdropHost) Fill.Bg(this, g, Theme.Surface); else g.Clear(Theme.Surface); }
             else
             {
                 Fill.Bg(this, g, Vertical ? Theme.Surface : Theme.Bg);

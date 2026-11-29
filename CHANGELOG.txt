@@ -1,6 +1,13 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.39
+-------------
+• Vidro acrílico: os cartões da lateral, da lista e da prévia ficam translúcidos e deixam aparecer, desfocado, o que está atrás da janela.
+• Textura fosca com granulado fino, brilho suave no topo e borda clara como uma placa de acrílico.
+• A transparência segue a opção de Aparência: Desligado (só as manchas de cor), Vidro suave ou Acrílico (mais transparente).
+• Lista do histórico e grade de emojis também ficam no acrílico.
+
 Versão 1.0.38
 -------------
 • Novo visual de vidro em todos os temas: fundo com manchas de cor suaves e cartões flutuantes para a lateral, a lista e a prévia.

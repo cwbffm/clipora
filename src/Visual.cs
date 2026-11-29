@@ -72,6 +72,7 @@ namespace ClclModerno
                 g.DrawImageUnscaled(blurred, 0, 0);
                 // aumenta um pouco a saturação/escurece levemente o que está atrás
                 int alpha = Theme.IsDark ? (level >= 2 ? 186 : 218) : (level >= 2 ? 180 : 210);
+                if (Theme.Glass) alpha = Theme.IsDark ? (level >= 2 ? 120 : 150) : (level >= 2 ? 120 : 150); // no vidro os cartões já dão a tinta: deixa a tela aparecer mais
                 using (var tint = new SolidBrush(Color.FromArgb(alpha, Theme.Bg))) g.FillRectangle(tint, 0, 0, b.Width, b.Height);
                 using (var tb = new TextureBrush(Noise, WrapMode.Tile)) g.FillRectangle(tb, 0, 0, b.Width, b.Height);
                 if (Theme.IsDark)

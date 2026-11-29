@@ -400,7 +400,8 @@ namespace ClclModerno
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(Theme.Surface);
+            bool acrylic = Theme.Glass && FindForm() is IBackdropHost; // na janela de vidro: o cartão translúcido aparece por trás
+            if (acrylic) Fill.Bg(this, g, Theme.Surface); else g.Clear(Theme.Surface);
             Theme.DrawDesktopTint(g, ClientRectangle, 90f);
             Theme.Smooth(g);
             int contentBottom = Math.Max(_headerH + Theme.S(80), Height - _footerH);
@@ -485,7 +486,7 @@ namespace ClclModerno
 
             // 3. Rodapé limpo no estilo do Alt+C (apenas descrição do emoji/símbolo)
             var foot = new Rectangle(0, contentBottom, Width, Height - contentBottom);
-            g.FillRectangle(Theme.BrushOf(Theme.Bg), foot);
+            if (!acrylic) g.FillRectangle(Theme.BrushOf(Theme.Bg), foot);
             g.DrawLine(Theme.PenOf(Theme.Border), 0, foot.Top, Width, foot.Top);
 
             int fx = Theme.S(10);

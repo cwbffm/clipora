@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.38.0")]
-[assembly: AssemblyFileVersion("1.0.38.0")]
+[assembly: AssemblyVersion("1.0.39.0")]
+[assembly: AssemblyFileVersion("1.0.39.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -614,6 +614,17 @@ namespace ClclModerno
                 Save(pp, Path.Combine(outDir, "tema_" + preset + ".png"));
                 pp.Hide();
             }
+            foreach (var mode in new[] { ThemeMode.Dark, ThemeMode.Light })
+                for (int level = 0; level <= 2; level++)
+                {
+                    Theme.Mode = mode; Theme.Preset = 0; Theme.AccentChoice = 0; Theme.Apply();
+                    var pa = new PopupForm(store);
+                    pa.ShowAt(new Point(200, 100), false);
+                    using (var crop = wall.Clone(new Rectangle(100, 100, pa.Width, pa.Height), wall.PixelFormat)) pa.PreviewBackdrop(crop, level);
+                    Application.DoEvents();
+                    Save(pa, Path.Combine(outDir, "acrilico_" + (mode == ThemeMode.Dark ? "escuro" : "claro") + "_" + level + ".png"));
+                    pa.Hide();
+                }
             Theme.Preset = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply(); store.Settings.Acrylic = 1;
             QuickMenuShots(store, outDir);
             if (Environment.GetEnvironmentVariable("ONLY_MENU") == "1") return;

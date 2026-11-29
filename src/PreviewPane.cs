@@ -247,7 +247,7 @@ namespace ClclModerno
             Fill.Bg(this, g, Theme.Bg);
             Theme.Smooth(g);
             var card = CardRect();
-            if (Theme.Glass) Theme.DrawGlassCard(g, card, Theme.Bg, null); // igual aos outros cartões
+            if (Theme.Glass) { if (!(FindForm() is IBackdropHost)) Theme.DrawGlassCard(g, card, Theme.Bg, null); } // na janela, o cartão translúcido é pintado no fundo (os botões ficam por cima dele)
             else Theme.FillAndDrawRound(g, Theme.Surface, Theme.Border, card, Theme.Sf(11), 1f);
             int pad = Theme.S(16);
             int divGap = _buttons.Count > 0 ? Theme.S(10) : 0;

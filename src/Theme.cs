@@ -318,8 +318,50 @@ namespace ClclModerno
             }
         }
 
-        /// <summary>Um cartão de vidro: cantos arredondados, borda sutil e o reflexo de 1 px no topo.</summary>
+        /// <summary>Nível do acrílico escolhido em Aparência (0 desligado, 1 vidro suave, 2 acrílico).</summary>
+        public static int AcrylicLevel = 1;
+
+        /// <summary>Opacidade dos cartões de vidro: quanto maior o nível, mais do fundo aparece.</summary>
+        public static int GlassCardAlpha
+        {
+            get
+            {
+                int lv = Math.Max(0, Math.Min(2, AcrylicLevel));
+                if (IsDark) return lv == 2 ? 150 : lv == 1 ? 182 : 214;
+                return lv == 2 ? 158 : lv == 1 ? 188 : 218;
+            }
+        }
+
+        static Bitmap _grain;
+        /// <summary>Granulado do acrílico: ruído fino que dá textura de material fosco.</summary>
+        static Bitmap Grain
+        {
+            get
+            {
+                if (_grain != null) return _grain;
+                var rnd = new Random(11);
+                var b = new Bitmap(128, 128, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                for (int y = 0; y < 128; y++)
+                    for (int x = 0; x < 128; x++)
+                    {
+                        int v = rnd.Next(2) == 0 ? 0 : 255;
+                        b.SetPixel(x, y, Color.FromArgb(rnd.Next(0, 9), v, v, v));
+                    }
+                return _grain = b;
+            }
+        }
+
+        /// <summary>Um cartão de vidro (opaco): cantos arredondados, borda sutil e o reflexo de 1 px no topo.</summary>
         public static void DrawGlassCard(Graphics g, Rectangle r, Color fill, Color? bottomTint)
+        {
+            DrawGlassCard(g, r, fill, bottomTint, false);
+        }
+
+        /// <summary>
+        /// Cartão de vidro. Com <paramref name="acrylic"/>, o preenchimento é translúcido: o fundo desfocado e as
+        /// manchas de cor aparecem através dele, com granulado, brilho no topo e borda clara como acrílico.
+        /// </summary>
+        public static void DrawGlassCard(Graphics g, Rectangle r, Color fill, Color? bottomTint, bool acrylic)
         {
             if (r.Width < 4 || r.Height < 4) return;
             float rad = Sf(14);
@@ -327,10 +369,16 @@ namespace ClclModerno
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var path = Round(r, rad))
             {
+                // sombra só por fora do cartão (num cartão translúcido ela não pode escurecer o miolo)
+                var clip = g.Clip;
+                if (acrylic) g.SetClip(path, CombineMode.Exclude);
                 using (var shadow = new SolidBrush(Color.FromArgb(IsDark ? 70 : 22, 0, 0, 0)))
                 using (var sp = Round(new Rectangle(r.X, r.Y + S(3), r.Width, r.Height), rad))
                     g.FillPath(shadow, sp);
-                using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+                if (acrylic) { g.Clip = clip; }
+                clip.Dispose();
+
+                using (var b = new SolidBrush(acrylic ? Color.FromArgb(GlassCardAlpha, fill) : fill)) g.FillPath(b, path);
                 if (bottomTint.HasValue)
                     using (var lg = new LinearGradientBrush(new Rectangle(r.X, r.Y - 1, r.Width, r.Height + 2), Color.FromArgb(0, bottomTint.Value), bottomTint.Value, 90f))
                     {
@@ -338,10 +386,39 @@ namespace ClclModerno
                         lg.InterpolationColors = new ColorBlend { Colors = new[] { top, Color.FromArgb(0, top), Color.FromArgb(0, bottomTint.Value), bottomTint.Value }, Positions = new[] { 0f, 0.42f, 0.6f, 1f } };
                         g.FillPath(lg, path);
                     }
-                using (var pen = new Pen(IsDark ? Color.FromArgb(24, 255, 255, 255) : Color.FromArgb(30, 20, 30, 60), 1f)) g.DrawPath(pen, path);
+                if (acrylic)
+                {
+                    using (var tb = new TextureBrush(Grain, WrapMode.Tile)) g.FillPath(tb, path);
+                    // brilho difuso no terço de cima, como luz batendo no acrílico
+                    var sheen = new Rectangle(r.X, r.Y, r.Width, Math.Max(2, r.Height / 3));
+                    using (var lg = new LinearGradientBrush(new Rectangle(sheen.X, sheen.Y - 1, sheen.Width, sheen.Height + 2),
+                        Color.FromArgb(IsDark ? 16 : 60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
+                    {
+                        var st = g.Save();
+                        g.SetClip(path, CombineMode.Intersect);
+                        g.FillRectangle(lg, sheen);
+                        g.Restore(st);
+                    }
+                    // borda: mais clara em cima, sumindo para baixo (aresta do vidro pegando luz)
+                    var rimRect = new Rectangle(r.X, r.Y - 1, r.Width, r.Height + 2);
+                    using (var rim = new LinearGradientBrush(rimRect, Color.White, Color.White, 90f))
+                    {
+                        rim.InterpolationColors = new ColorBlend
+                        {
+                            Colors = IsDark
+                                ? new[] { Color.FromArgb(70, 255, 255, 255), Color.FromArgb(22, 255, 255, 255), Color.FromArgb(14, 255, 255, 255) }
+                                : new[] { Color.FromArgb(240, 255, 255, 255), Color.FromArgb(120, 255, 255, 255), Color.FromArgb(40, 30, 40, 70) },
+                            Positions = new[] { 0f, 0.35f, 1f }
+                        };
+                        using (var pen = new Pen(rim, 1f)) g.DrawPath(pen, path);
+                    }
+                }
+                else
+                    using (var pen = new Pen(IsDark ? Color.FromArgb(24, 255, 255, 255) : Color.FromArgb(30, 20, 30, 60), 1f)) g.DrawPath(pen, path);
             }
-            using (var hl = new Pen(IsDark ? Color.FromArgb(40, 255, 255, 255) : Color.FromArgb(230, 255, 255, 255), 1f))
-                g.DrawLine(hl, r.X + rad, r.Y + 1, r.Right - rad, r.Y + 1);
+            if (!acrylic)
+                using (var hl = new Pen(IsDark ? Color.FromArgb(40, 255, 255, 255) : Color.FromArgb(230, 255, 255, 255), 1f))
+                    g.DrawLine(hl, r.X + rad, r.Y + 1, r.Right - rad, r.Y + 1);
             g.SmoothingMode = old;
         }
 

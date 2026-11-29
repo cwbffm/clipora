@@ -244,6 +244,7 @@ namespace ClclModerno
                 int k = Theme.Bg.ToArgb() * 31 + Theme.Accent.ToArgb();
                 k = k * 31 + _cardSide.GetHashCode(); k = k * 31 + _cardList.GetHashCode(); k = k * 31 + _cardPreview.GetHashCode();
                 k = k * 31 + (_embedded != null ? _cardEmbed.GetHashCode() : 0) + (Theme.IsDark ? 7 : 0);
+                k = k * 31 + AcrylicLevel;
                 return k * 31 + (PreviewOn ? 1 : 0);
             }
         }
@@ -253,19 +254,24 @@ namespace ClclModerno
         {
             var size = ClientSize;
             if (size.Width < 8 || size.Height < 8) return _backdrop;
+            Theme.AcrylicLevel = AcrylicLevel;
             int key = SceneKey();
             if (_scene != null && _sceneSize == size && _sceneKey == key && ReferenceEquals(_sceneBase, _backdrop)) return _scene;
             var b = new Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
             using (var g = Graphics.FromImage(b))
             {
-                if (_backdrop != null && _backdrop.Width >= size.Width && _backdrop.Height >= size.Height) g.DrawImageUnscaled(_backdrop, 0, 0);
+                bool behind = _backdrop != null && _backdrop.Width >= size.Width && _backdrop.Height >= size.Height;
+                if (behind) g.DrawImageUnscaled(_backdrop, 0, 0); // o que está atrás da janela, desfocado
                 else g.Clear(Theme.GlassBase);
-                Theme.DrawMesh(g, new Rectangle(Point.Empty, size));
-                if (_embedded != null) Theme.DrawGlassCard(g, _cardEmbed, Theme.Bg, null); // Configurações: um cartão só
+                // manchas de cor: com o desfoque da tela atrás elas ficam mais leves, para a tela aparecer
+                Theme.DrawMesh(g, new Rectangle(Point.Empty, size), behind ? 0.7f : 1f);
+                if (_embedded != null) Theme.DrawGlassCard(g, _cardEmbed, Theme.Bg, null); // Configurações: um cartão opaco só
                 else
                 {
-                    Theme.DrawGlassCard(g, _cardSide, Theme.Blend(Theme.Bg, Theme.Surface, 0.55f), Color.FromArgb(Theme.IsDark ? 30 : 18, 0x28, 0xC8, 0xAA));
-                    Theme.DrawGlassCard(g, _cardList, Theme.Bg, null);
+                    Theme.DrawGlassCard(g, _cardSide, Theme.Blend(Theme.Bg, Theme.Surface, 0.55f), Color.FromArgb(Theme.IsDark ? 30 : 18, 0x28, 0xC8, 0xAA), true);
+                    Theme.DrawGlassCard(g, _cardList, Theme.Bg, null, true);
+                    if (PreviewOn && _cardPreview.Width > 4)
+                        Theme.DrawGlassCard(g, new Rectangle(_cardPreview.X, _cardPreview.Y, _cardPreview.Width - 1, _cardPreview.Height - 1), Theme.Bg, null, true);
                 }
             }
             if (_scene != null) _scene.Dispose();
@@ -686,6 +692,7 @@ namespace ClclModerno
         {
             base.OnLayout(e);
             Tag = Theme.Glass ? "glass" : null;
+            _histPanel.Tag = Theme.Glass ? null : "opaque"; // no vidro a lista deixa o acrílico do cartão aparecer
             if (Theme.Glass) { LayoutGlass(); return; }
             int gap = Theme.S(8), edge = 1, w = ClientSize.Width, lw = ListWidth;
             int navWidth = NavWidth;
