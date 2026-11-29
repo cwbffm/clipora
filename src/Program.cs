@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.75.0")]
-[assembly: AssemblyFileVersion("1.0.75.0")]
+[assembly: AssemblyVersion("1.0.76.0")]
+[assembly: AssemblyFileVersion("1.0.76.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -443,6 +443,24 @@ namespace ClclModerno
                 categories.Width = Theme.S(1024);
                 check("Categorias de símbolos quebram e voltam conforme a largura", wide && narrow && categories.Height == Theme.S(36));
             }
+            int savedIconPreset = Theme.Preset;
+            bool iconContrast = true;
+            for (int preset = 0; preset < Theme.PresetNames.Length; preset++)
+            {
+                Theme.Preset = preset;
+                Theme.Apply();
+                foreach (string glyph in new[] { "history", "templates", "emoji", "symbols", "gear", "settings",
+                    "palette", "menu", "privacy", "folder", "capture-settings", "info" })
+                foreach (bool enabled in new[] { false, true })
+                {
+                    Color tile, ink;
+                    Theme.NavigationIconColors(glyph, enabled, !enabled, out tile, out ink);
+                    iconContrast &= Theme.IconContrast(ink, tile) >= 3;
+                }
+            }
+            Theme.Preset = savedIconPreset;
+            Theme.Apply();
+            check("Ícones da barra lateral mantêm contraste nos cinco temas", iconContrast);
             var recentSymbols = SymbolData.RecentSection(new Settings { RecentSymbols = "♥\u001F☆\u001F♥" });
             check("Símbolos recentes preservam ordem e removem duplicados",
                 recentSymbols.Items.Select(e => e.Char).SequenceEqual(new[] { "♥", "☆" }) && recentSymbols.Items.All(e => e.IsText));

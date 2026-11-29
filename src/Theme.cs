@@ -660,6 +660,52 @@ namespace ClclModerno
             graphics.Restore(state);
         }
 
+        static double LinearColor(int component)
+        {
+            double value = component / 255d;
+            return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
+
+        static double Luminance(Color color)
+        {
+            return 0.2126 * LinearColor(color.R) + 0.7152 * LinearColor(color.G) + 0.0722 * LinearColor(color.B);
+        }
+
+        internal static double IconContrast(Color ink, Color background)
+        {
+            double a = Luminance(ink), b = Luminance(background);
+            return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+        }
+
+        internal static void NavigationIconColors(string glyph, bool active, bool hover, out Color tile, out Color ink)
+        {
+            if (SystemInformation.HighContrast)
+            {
+                tile = active ? SystemColors.Highlight : SystemColors.Window;
+                ink = active ? SystemColors.HighlightText : SystemColors.WindowText;
+                return;
+            }
+
+            int hue;
+            switch (glyph)
+            {
+                case "history": case "capture-settings": hue = 0x559DFC; break;
+                case "templates": case "folder": hue = 0xE3A857; break;
+                case "emoji": hue = 0xF0BE52; break;
+                case "symbols": case "palette": hue = 0xAE89EF; break;
+                case "privacy": case "info": hue = 0x42B8A4; break;
+                default: hue = 0; break;
+            }
+
+            Color shade = Accent;
+            if (hue != 0 && Preset != 2 && Preset != 3) shade = Blend(H(hue), Accent, 0.46f);
+            if (active) shade = Accent;
+            tile = Blend(hover ? Hover : Surface2, shade, active ? 0.26f : hover ? 0.20f : 0.14f);
+            ink = active ? AccentText : Blend(shade, Text, IsDark ? 0.42f : 0.58f);
+            if (IconContrast(ink, tile) < 3)
+                ink = IconContrast(Color.Black, tile) > IconContrast(Color.White, tile) ? Color.Black : Color.White;
+        }
+
         internal static void DrawNavigationSelection(Graphics graphics, RectangleF bounds, bool selected, bool hovered)
         {
             if (selected)
@@ -730,8 +776,13 @@ namespace ClclModerno
                             g.DrawPolygon(pen, new[] { new Point(2,5), new Point(8,5), new Point(10,7), new Point(18,7), new Point(18,16), new Point(2,16) }); break;
                         case "emoji":
                             g.DrawEllipse(pen, 2, 2, 16, 16);
-                            g.DrawArc(pen, 6, 8, 8, 6, 20, 140);
-                            g.DrawLine(pen, 7, 7, 7, 7.6f); g.DrawLine(pen, 13, 7, 13, 7.6f); break;
+                            g.DrawArc(pen, 5.7f, 8, 8.6f, 6.5f, 18, 144);
+                            using (var pupils = new SolidBrush(color))
+                            {
+                                g.FillEllipse(pupils, 6, 6, 2, 2);
+                                g.FillEllipse(pupils, 12, 6, 2, 2);
+                            }
+                            break;
                         case "history":
                             g.DrawArc(pen, 2.4f, 2.4f, 15.2f, 15.2f, 199, 307);
                             g.DrawLines(pen, new[] { new PointF(2, 4), new PointF(2, 8), new PointF(6, 8) });
@@ -768,9 +819,12 @@ namespace ClclModerno
                             g.DrawEllipse(pen, 2, 2, 16, 16);
                             g.DrawLines(pen, new[] { new Point(10,5), new Point(10,10), new Point(14,10) }); break;
                         case "symbols":
-                            g.DrawEllipse(pen, 3, 3, 5, 5); g.DrawRectangle(pen, 12, 3, 5, 5);
-                            g.DrawPolygon(pen, new[] { new Point(5,11), new Point(9,17), new Point(2,17) });
-                            g.DrawLines(pen, new[] { new Point(12,14), new Point(17,14) }); g.DrawLine(pen, 14.5f, 11.5f, 14.5f, 16.5f); break;
+                            g.DrawEllipse(pen, 2.6f, 2.6f, 5.4f, 5.4f);
+                            g.DrawPolygon(pen, new[] { new Point(14, 2), new Point(18, 6), new Point(14, 10), new Point(10, 6) });
+                            g.DrawPolygon(pen, new[] { new Point(5, 11), new Point(9, 17), new Point(2, 17) });
+                            g.DrawLine(pen, 11.7f, 14.6f, 17.7f, 14.6f);
+                            g.DrawLine(pen, 14.7f, 11.6f, 14.7f, 17.6f);
+                            break;
                         case "appearance":
                             g.DrawEllipse(pen, 2, 2, 16, 16); g.DrawArc(pen, 6, 6, 8, 8, -90, 180);
                             g.DrawLine(pen, 10, 6, 10, 14); break;
