@@ -190,6 +190,8 @@ namespace ClclModerno
             A("Vermelho", null, "Red", "Rojo", "Rouge", "Rot", "Rosso", "红色", "レッド", "Красный");
             A("Ciano", null, "Cyan", "Cian", "Cyan", "Cyan", "Ciano", "青色", "シアン", "Голубой");
             A("Amarelo", null, "Yellow", "Amarillo", "Jaune", "Gelb", "Giallo", "黄色", "イエロー", "Жёлтый");
+            A("Opções de captura", "Opções de captura", "Capture options", "Opciones de captura", "Options de capture", "Aufnahmeoptionen", "Opzioni di cattura", "截图选项", "キャプチャオプション", "Настройки захвата");
+            A("Área de trabalho", "Área de trabalho", "Workspace", "Espacio de trabajo", "Espace de travail", "Arbeitsbereich", "Area di lavoro", "工作区", "ワークスペース", "Рабочая область");
             A("Voltar", null, "Back", "Volver", "Retour", "Zurück", "Indietro", "返回", "戻る", "Назад");
             A("Voltar ao histórico (salva as alterações)", "Voltar ao histórico (guarda as alterações)", "Back to history (saves changes)", "Volver al historial (guarda los cambios)", "Retour à l'historique (enregistre les modifications)", "Zurück zum Verlauf (speichert Änderungen)", "Torna alla cronologia (salva le modifiche)", "返回历史记录（保存更改）", "履歴に戻る（変更を保存）", "Назад к истории (сохраняет изменения)");
             A("Itens no Alt+C", null, "Items in Alt+C", "Elementos en Alt+C", "Éléments dans Alt+C", "Elemente in Alt+C", "Elementi in Alt+C", "Alt+C 中的项目", "Alt+C の項目", "Элементы в Alt+C");

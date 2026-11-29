@@ -28,11 +28,11 @@ namespace ClclModerno
         readonly SearchBox _search = new SearchBox(true);
         readonly PopupHeader _header = new PopupHeader { Tag = "glass" };
         readonly TabStrip _tabs = new TabStrip();
+        bool _settingsExpanded;
+        int _settingsPage;
+        const int CaptureRow = 4, SettingsRow = 5, FirstSettingsRow = 6;
         readonly EdgePanel _sidebar = new EdgePanel { Tag = "glass", UseBackdrop = true };
         readonly SideNav _nav = new SideNav { ShowBrand = false };
-        readonly DarkButton _captureNav = new DarkButton { Text = I18n.T("Captura de tela"), Glyph = "\uE722", Tag = "surface" };
-        readonly DarkButton _settingsNav = new DarkButton { Text = I18n.T("Configurações"), Glyph = Theme.GSettings, Tag = "surface" };
-        readonly ToolTip _navTip = new ToolTip();
         readonly ItemList _history = new ItemList { ExtraRowGap = 2 };
         readonly EdgePanel _histPanel = new EdgePanel { Tag = "opaque" };
         readonly EdgePanel _columns = new EdgePanel();
@@ -86,24 +86,12 @@ namespace ClclModerno
             _search.Box.LostFocus += (sender, e) => _searchCue.Visible = _search.Box.TextLength == 0;
             _search.Box.TextChanged += (sender, e) => _searchCue.Visible = !_search.Box.Focused && _search.Box.TextLength == 0;
             _tabs.Tabs = new[] { I18n.T("Histórico"), I18n.T("Modelos"), I18n.T("Emojis"), I18n.T("Símbolos") };
-            _nav.Items = _tabs.Tabs;
-            _nav.Glyphs = new[] { "clock", "folder", "emoji", "symbols" };
-            _nav.ShowToggle = false; // a lateral não vira só ícones: a largura segue os nomes do idioma
-            _nav.Changed += index => _tabs.Selected = index;
-            _nav.ToggleRequested += () =>
-            {
-                _navCollapsed = !_nav.CompactIcons;
-                if (!_navCollapsed && _store.Settings.SidebarW < MinNavTextWidth)
-                    _store.Settings.SidebarW = 0;
-                PerformLayout();
-                Invalidate(true);
-            };
-            _captureNav.Text = I18n.T("Captura de tela");
-            _settingsNav.Text = I18n.T("Configurações");
-            _captureNav.Click += (sender, e) => OnFooterButton("capture");
-            _settingsNav.Click += (sender, e) => OnFooterButton("settings");
+            _nav.ShowToggle = false;
+            _nav.ShowBrand = false;
+            _nav.Activated += NavigateSidebar;
+            UpdateSidebar();
             I18n.Changed += ApplyLanguage;
-            _sidebar.Controls.AddRange(new Control[] { _nav, _captureNav, _settingsNav });
+            _sidebar.Controls.Add(_nav);
             Controls.Add(_sidebar);
 
             _history.ItemHeight = Theme.S(Theme.Compact ? 36 : 58);
@@ -414,42 +402,79 @@ namespace ClclModerno
         // (sem formulário-filho), o que evita piscadas e problemas de foco.
         EdgePanel _embedded;
         SettingsForm _settings;
-        Rectangle? _boundsBeforeEmbed;
         public bool HasEmbedded { get { return _embedded != null; } }
+
+        void UpdateSidebar()
+        {
+            var items = _tabs.Tabs.Concat(new[] { I18n.T("Captura de tela"), I18n.T("Configurações") });
+            var settingsItems = SidebarLock.SettingsItems();
+            settingsItems[5] = I18n.T("Opções de captura");
+            _nav.Items = (_settingsExpanded ? items.Concat(settingsItems) : items).ToArray();
+            _nav.Glyphs = new[] { "clock", "folder", "emoji", "symbols", "camera", "settings",
+                "settings", "appearance", "menu", "privacy", "folder", "camera", "info" };
+            _nav.Groups = new[] { I18n.T("Área de trabalho").ToUpperInvariant() };
+            _nav.ExpandableRow = SettingsRow;
+            _nav.Expanded = _settingsExpanded;
+            _nav.Selected = _embedded == null ? _tabs.Selected : FirstSettingsRow + _settingsPage;
+            _nav.Invalidate();
+        }
+
+        void NavigateSidebar(int index)
+        {
+            if (index == CaptureRow) { OnFooterButton("capture"); return; }
+            if (index == SettingsRow)
+            {
+                if (_settings != null) _settings.GoBack();
+                else if (_settingsExpanded)
+                {
+                    _settingsExpanded = false;
+                    UpdateSidebar();
+                    PerformLayout();
+                }
+                else OnFooterButton("settings");
+                return;
+            }
+            if (index >= FirstSettingsRow)
+            {
+                _settingsPage = index - FirstSettingsRow;
+                if (_settings == null) OnFooterButton("settings");
+                else { _settings.SelectPage(_settingsPage); UpdateSidebar(); }
+                return;
+            }
+            if (_settings != null) _settings.GoBack();
+            if (_settings != null) return; // configuração com conflito continua aberta
+            _settingsExpanded = false;
+            _tabs.Selected = index;
+            UpdateSidebar();
+            PerformLayout();
+        }
 
         public void ShowEmbedded(SettingsForm f)
         {
             if (_embedded != null) return;
             _settings = f;
-            _header.Caption = I18n.T("Configurações — Clipora");
-            _header.ShowBack = true;
-            _header.Invalidate();
+            _settingsExpanded = true;
+            f.UnifiedNavigation = true;
+            f.ContentGap = 0;
+            f.SelectPage(_settingsPage);
             f.DlgOwner = this;
             Native.FreezePaint(this, true); // troca tudo sem pintar os passos intermediários
             try {
             SuspendLayout();
             if (_animTimer != null) { _animTimer.Stop(); }
             if (Opacity < 1) Opacity = 1;
-            var wa = Screen.FromControl(this).WorkingArea;
-            if (!Maximized && (Width < Theme.S(860) || Height < Theme.S(600)))
-            {
-                _boundsBeforeEmbed = Bounds;
-                _applyingSize = true;
-                int w = Math.Min(wa.Width - 16, Math.Max(Width, Theme.S(880))), h = Math.Min(wa.Height - 16, Math.Max(Height, Theme.S(640)));
-                Bounds = new Rectangle(Math.Max(wa.Left + 8, Math.Min(Left, wa.Right - w - 8)), Math.Max(wa.Top + 8, Math.Min(Top, wa.Bottom - h - 8)), w, h);
-                _applyingSize = false;
-            }
             // painel com o mesmo tamanho do formulário (para as âncoras funcionarem) e depois ajustado
             // no vidro o painel mostra o fundo (cartões desenhados pela janela); as páginas são sólidas por conta própria
             var host = new EdgePanel { Tag = Theme.Glass ? null : "opaque", UseBackdrop = Theme.Glass, BackColor = Theme.Bg, Size = f.ClientSize, Location = new Point(1, _header.Bottom) };
-            f.NavResized += () => { if (IsHandleCreated) BeginInvoke((Action)(() => { if (_embedded != null) { PerformLayout(); Invalidate(true); } })); };
+
             var list = f.Controls.Cast<Control>().ToList();
             f.Controls.Clear();
             foreach (var c in list) host.Controls.Add(c);
             host.Resize += (s, e) => f.LayoutNav();
             f.LayoutNav();
-            foreach (Control c in new Control[] { _search, _sidebar, _navSplit, _histPanel, _tplPanel, _emojiPanel, _preview, _split, _footer }) c.Visible = false;
+            foreach (Control c in new Control[] { _search, _navSplit, _histPanel, _tplPanel, _emojiPanel, _preview, _split, _footer }) c.Visible = false;
             _embedded = host;
+            UpdateSidebar();
             Controls.Add(host);
             host.BringToFront();
             Theme.Restyle(host);
@@ -472,13 +497,13 @@ namespace ClclModerno
             SuspendLayout();
             Controls.Remove(host);
             _embedded = null; _settings = null;
+            UpdateSidebar();
             _header.Caption = "Clipora";
             _header.ShowBack = false;
             _header.Invalidate();
             foreach (Control c in new Control[] { _search, _sidebar, _footer }) c.Visible = true;
             _preview.Visible = PreviewOn; _split.Visible = SplitWanted;
-            if (_boundsBeforeEmbed.HasValue && !Maximized) { _applyingSize = true; Bounds = _boundsBeforeEmbed.Value; _applyingSize = false; }
-            _boundsBeforeEmbed = null;
+
             ResumeLayout(true);
             ShowTab();
             PerformLayout();
@@ -559,21 +584,10 @@ namespace ClclModerno
         {
             if (IsDisposed) return;
             if (InvokeRequired) { BeginInvoke((Action)ApplyLanguage); return; }
-            if (_embedded != null) { _header.Caption = I18n.T("Configurações — Clipora"); _header.Invalidate(); }
             _tabs.Tabs = new[] { I18n.T("Histórico"), I18n.T("Modelos"), I18n.T("Emojis"), I18n.T("Símbolos") };
-            _nav.Items = _tabs.Tabs;
+            UpdateSidebar();
             _histCrumb.RootName = I18n.T("Histórico");
             _crumb.RootName = I18n.T("Modelos");
-            if (!_nav.CompactIcons)
-            {
-                _captureNav.Text = I18n.T("Captura de tela");
-                _settingsNav.Text = I18n.T("Configurações");
-            }
-            else
-            {
-                _navTip.SetToolTip(_captureNav, I18n.T("Captura de tela"));
-                _navTip.SetToolTip(_settingsNav, I18n.T("Configurações"));
-            }
             int t = _tabs.Selected;
             _search.Placeholder = I18n.T(t == TabHistory ? "Buscar no histórico…" : t == TabTemplates ? "Buscar em todos os modelos…" : t == TabEmoji ? "Buscar emoji (ex.: coração, risada, festa)…" : "Buscar símbolo (ex.: seta, grau, euro)…");
             _searchCue.Text = _search.Placeholder;
@@ -630,7 +644,6 @@ namespace ClclModerno
         readonly SplitterBar _split = new SplitterBar();
         readonly SplitterBar _navSplit = new SplitterBar();
         int _splitStartW, _navSplitStartW;
-        bool _navCollapsed;
         bool CanExpandNav { get { return ClientSize.Width - PreviewWidth - MinListWidth - Theme.S(16) >= MinNavTextWidth; } }
         /// <summary>
         /// Lateral travada na mesma largura das Configurações: no vidro, o cartão da lateral fica do mesmo
@@ -772,58 +785,11 @@ namespace ClclModerno
             base.OnLayout(e);
             Tag = Theme.Glass ? "glass" : null;
             _histPanel.Tag = Theme.Glass ? null : "opaque"; // no vidro a lista deixa o acrílico do cartão aparecer
-            if (Theme.Glass) { LayoutGlass(); return; }
-            int gap = Theme.S(8), edge = 1, w = ClientSize.Width, lw = ListWidth;
-            int navWidth = NavWidth;
-            int listLeft = navWidth + gap;
-            _header.SetBounds(edge, edge, w - edge * 2, Theme.S(34));
-
-            int bodyTop = _header.Bottom + Theme.S(6);
-            int contentW = Math.Max(0, lw - listLeft - gap);
-            int searchLeft = listLeft + Theme.S(8);
-            int searchW = Math.Max(Theme.S(80), contentW - Theme.S(20));
-            int searchH = Theme.S(SearchBox.PanelHeight);
-            _search.SetBounds(searchLeft, bodyTop, searchW, searchH);
-
-            int top = _search.Bottom + Theme.S(6);
-            bool slimNav = false;
-            _sidebar.SetBounds(edge, _header.Bottom, navWidth - edge, Math.Max(0, ClientSize.Height - _header.Bottom - edge));
-            int buttonHeight = Theme.S(32), navPad = slimNav ? Theme.S(8) : Theme.S(10);
-            int bottom = _sidebar.Height - navPad;
-            string wantCap = slimNav ? "" : I18n.T("Captura de tela");
-            string wantCfg = slimNav ? "" : I18n.T("Configurações");
-            if (_nav.CompactIcons != slimNav || _captureNav.Text != wantCap || _settingsNav.Text != wantCfg)
-            {
-                _nav.CompactIcons = slimNav;
-                _captureNav.Text = wantCap;
-                _settingsNav.Text = wantCfg;
-                _navTip.SetToolTip(_captureNav, slimNav ? I18n.T("Captura de tela") : "");
-                _navTip.SetToolTip(_settingsNav, slimNav ? I18n.T("Configurações") : "");
-                _nav.Invalidate();
-            }
-            _settingsNav.SetBounds(navPad, bottom - buttonHeight, _sidebar.Width - navPad * 2, buttonHeight);
-            _captureNav.SetBounds(navPad, _settingsNav.Top - buttonHeight - Theme.S(6), _settingsNav.Width, buttonHeight);
-            _nav.CanToggle = CanExpandNav;
-            _nav.SetBounds(0, 0, _sidebar.Width, Math.Max(0, _captureNav.Top - Theme.S(8)));
-            LayoutCategoryRail();
-
-            _navSplit.Visible = false; // lateral travada, igual às Configurações
-            _navSplit.SetBounds(navWidth - Theme.S(3), _header.Bottom, _navSplit.Width, Math.Max(0, ClientSize.Height - _header.Bottom - edge));
-            _navSplit.BringToFront();
-
-            int fh = _tabs.Selected == TabHistory ? 0 : Theme.S(42);
-            _footer.SetBounds(listLeft, ClientSize.Height - fh - edge, Math.Max(0, w - listLeft - edge), fh);
-            var content = new Rectangle(listLeft, top, contentW, Math.Max(0, _footer.Top - top));
-            _histPanel.Bounds = content; _tplPanel.Bounds = content; _emojiPanel.Bounds = content;
-            _preview.SetBounds(lw, bodyTop, Math.Max(0, w - lw - edge), Math.Max(0, _footer.Top - bodyTop));
-            if (_embedded != null) _embedded.SetBounds(edge, _header.Bottom, w - edge * 2, ClientSize.Height - _header.Bottom - edge);
-            _split.Visible = SplitWanted;
-            _split.SetBounds(lw - Theme.S(4), bodyTop, _split.Width, _preview.Height);
-            _split.BringToFront();
+            LayoutWorkspace();
         }
 
         /// <summary>Disposição do visual "vidro": cada área vira um cartão com respiro entre eles.</summary>
-        void LayoutGlass()
+        void LayoutWorkspace()
         {
             int pad = Theme.S(10), gap = Theme.S(10), inset = Theme.S(6), edge = 1;
             int w = ClientSize.Width, h = ClientSize.Height, lw = ListWidth, navWidth = NavWidth;
@@ -831,64 +797,25 @@ namespace ClclModerno
             int top = _header.Bottom + Theme.S(2), bottom = h - pad;
             int cardH = Math.Max(0, bottom - top);
 
-            if (_embedded != null)
-            {
-                // Configurações abertas: lateral num cartão com a cor do tema e o conteúdo noutro, como no histórico
-                _navSplit.Visible = false; _split.Visible = false;
-                if (_settings == null)
-                {
-                    _cardSettingsSide = Rectangle.Empty;
-                    _cardEmbed = new Rectangle(pad, top, Math.Max(0, w - pad * 2), cardH);
-                    _embedded.Bounds = Rectangle.Inflate(_cardEmbed, -inset, -inset);
-                }
-                else
-                {
-                    _settings.ContentGap = gap + inset * 2;
-                    for (int pass = 0; pass < 2; pass++) // a largura da lateral depende da largura disponível
-                    {
-                        int sideW = _settings.NavWidthPx + inset * 2;
-                        _cardSettingsSide = new Rectangle(pad, top, sideW, cardH);
-                        int cl = _cardSettingsSide.Right + gap;
-                        _cardEmbed = new Rectangle(cl, top, Math.Max(0, w - pad - cl), cardH);
-                        _embedded.Bounds = new Rectangle(_cardSettingsSide.X + inset, top + inset, Math.Max(0, _cardEmbed.Right - inset - (_cardSettingsSide.X + inset)), Math.Max(0, cardH - inset * 2));
-                    }
-                }
-                Invalidate(false);
-                return;
-            }
-
             _cardSide = new Rectangle(pad, top, Math.Max(Theme.S(40), navWidth - pad - gap / 2), cardH);
             int listLeft = _cardSide.Right + gap;
             int listRight = PreviewOn ? lw - gap / 2 : w - pad;
             _cardList = new Rectangle(listLeft, top, Math.Max(Theme.S(60), listRight - listLeft), cardH);
             _cardPreview = PreviewOn ? new Rectangle(lw + gap / 2, top, Math.Max(0, w - pad - (lw + gap / 2)), cardH) : Rectangle.Empty;
 
-            // barra lateral dentro do seu cartão
-            bool slimNav = false;
-            var side = Rectangle.Inflate(_cardSide, -inset, -inset);
-            _sidebar.Bounds = side;
-            int buttonHeight = Theme.S(32), navPad = slimNav ? Theme.S(8) : Theme.S(10); // mesma margem dos itens da lateral
-            string wantCap = slimNav ? "" : I18n.T("Captura de tela");
-            string wantCfg = slimNav ? "" : I18n.T("Configurações");
-            if (_nav.CompactIcons != slimNav || _captureNav.Text != wantCap || _settingsNav.Text != wantCfg)
-            {
-                _nav.CompactIcons = slimNav;
-                _captureNav.Text = wantCap;
-                _settingsNav.Text = wantCfg;
-                _navTip.SetToolTip(_captureNav, slimNav ? I18n.T("Captura de tela") : "");
-                _navTip.SetToolTip(_settingsNav, slimNav ? I18n.T("Configurações") : "");
-                _nav.Invalidate();
-            }
-            int sb = side.Height - navPad;
-            _settingsNav.SetBounds(navPad, sb - buttonHeight, side.Width - navPad * 2, buttonHeight);
-            _captureNav.SetBounds(navPad, _settingsNav.Top - buttonHeight - Theme.S(6), _settingsNav.Width, buttonHeight);
-            _nav.CanToggle = CanExpandNav;
-            _nav.SetBounds(0, 0, side.Width, Math.Max(0, _captureNav.Top - Theme.S(8)));
+            _sidebar.Bounds = Rectangle.Inflate(_cardSide, -inset, -inset);
+            _nav.SetBounds(0, 0, _sidebar.Width, _sidebar.Height);
             LayoutCategoryRail();
-
-            _navSplit.Visible = false; // lateral travada, igual às Configurações
-            _navSplit.SetBounds(_cardSide.Right + gap / 2 - _navSplit.Width / 2, top, _navSplit.Width, cardH);
-            _navSplit.BringToFront();
+            _navSplit.Visible = false;
+            if (_embedded != null)
+            {
+                _cardSettingsSide = _cardSide;
+                _cardEmbed = new Rectangle(listLeft, top, Math.Max(0, w - pad - listLeft), cardH);
+                _embedded.Bounds = Rectangle.Inflate(_cardEmbed, -inset, -inset);
+                _split.Visible = false;
+                Invalidate(false);
+                return;
+            }
 
             // lista: busca, filtros e itens dentro do cartão
             var inner = Rectangle.Inflate(_cardList, -inset, -inset);
@@ -911,6 +838,14 @@ namespace ClclModerno
         {
             var g = e.Graphics;
             Fill.Bg(this, g, Theme.Bg);
+            if (!Theme.Glass)
+            {
+                if (_cardSide.Width > 4 && _cardSide.Height > 4)
+                    Theme.FillAndDrawRound(g, Theme.Surface, Theme.Border, _cardSide, Theme.Sf(12));
+                Rectangle content = _embedded == null ? _cardList : _cardEmbed;
+                if (content.Width > 4 && content.Height > 4)
+                    Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, content, Theme.Sf(12));
+            }
             g.DrawRectangle(Theme.PenOf(Theme.Border), 0, 0, Width - 1, Height - 1);
             Theme.DrawTopAccentGlow(g, Width, 0);
         }
@@ -955,14 +890,6 @@ namespace ClclModerno
             {
                 var wa = savedArea.IsEmpty ? Screen.FromPoint(anchor).WorkingArea : savedArea;
                 ApplySize(wa);
-                if (_embedded != null)
-                {
-                    _applyingSize = true;
-                    int ew = Math.Min(wa.Width - 16, Math.Max(Width, Theme.S(880)));
-                    int eh = Math.Min(wa.Height - 16, Math.Max(Height, Theme.S(640)));
-                    Size = new Size(ew, eh);
-                    _applyingSize = false;
-                }
                 int x, y;
                 if (!savedArea.IsEmpty)
                 {
@@ -1059,7 +986,7 @@ namespace ClclModerno
             if (_embedded != null) return;
             int t = _tabs.Selected;
             if (t >= TabEmoji) { EmojiData.Load(); EmojiData.Touch(); }
-            _nav.Selected = t;
+            UpdateSidebar();
             _footer.Visible = t != TabHistory;
             PerformLayout();
             _histPanel.Visible = t == TabHistory;
@@ -1162,8 +1089,8 @@ namespace ClclModerno
             _cats.PreferTwoColumns = false;
             bool show = _catsWanted && _tabs.Selected >= TabEmoji && _embedded == null && _cats.Icons.Count > 0;
             int pad = _nav.CompactIcons ? Theme.S(4) : Theme.S(10);
-            int top = Math.Min(_nav.PreferredItemsHeight, Math.Max(0, _captureNav.Top - Theme.S(60)));
-            int bottom = _captureNav.Top - Theme.S(10);
+            int top = _nav.PreferredItemsHeight;
+            int bottom = _sidebar.Height - Theme.S(8);
             if (show && bottom - top > Theme.S(40))
             {
                 _nav.Height = top;
@@ -1173,7 +1100,7 @@ namespace ClclModerno
             else
             {
                 _cats.Visible = false;
-                _nav.Height = Math.Max(0, _captureNav.Top - Theme.S(8));
+                _nav.Height = _sidebar.Height;
             }
             _cats.Invalidate();
         }

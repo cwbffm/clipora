@@ -300,11 +300,10 @@ namespace ClclModerno
                 int labelX = r.X + Theme.S(4);
                 if (Theme.PresetIsFixed(preset))
                 {
-                    var icon = new Rectangle(labelX + Theme.S(4), mini.Bottom + Theme.S(2), Theme.S(16), Theme.S(22));
+                    var icon = new Rectangle(mini.Left + Theme.S(3), mini.Top + Theme.S(1), Theme.S(14), Theme.S(14));
                     Theme.Glyph(g, "\uE72E", icon, sel ? Theme.AccentText : Theme.SubText, Theme.IconSmall);
-                    labelX = icon.Right + Theme.S(4);
                 }
-                TextRenderer.DrawText(g, I18n.T(Theme.PresetNames[preset]), sel ? Theme.UiBold : Theme.Small,
+                TextRenderer.DrawText(g, I18n.T(Theme.PresetNames[preset]), sel ? Theme.SmallBold : Theme.Small,
                     new Rectangle(labelX, mini.Bottom + Theme.S(2), Math.Max(1, r.Right - labelX - Theme.S(4)), r.Bottom - mini.Bottom - Theme.S(3)),
                     sel ? Theme.AccentText : Theme.SubText,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
@@ -482,6 +481,8 @@ namespace ClclModerno
         public bool Vertical { get; set; }
         public string[] Options = new string[0];
         public string[] Glyphs = null;
+        public string[] TileGlyphs;
+        public bool ShowMaterialTiles;
         int _sel, _hover = -1;
         readonly ToolTip _tip = new ToolTip();
         public event Action<int> Changed;
@@ -568,6 +569,31 @@ namespace ClclModerno
                         TextRenderer.DrawText(g, Options[i], sel ? Theme.SmallBold : Theme.Small, r, sel ? Theme.AccentText : Theme.SubText,
                             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                     }
+                }
+                return;
+            }
+            if (ShowMaterialTiles || TileGlyphs != null)
+            {
+                for (int i = 0; i < Options.Length; i++)
+                {
+                    var r = Rectangle.Inflate(Slot(i), -Theme.S(4), 0);
+                    if (r.Width < 8 || r.Height < 12) continue;
+                    bool selected = i == _sel;
+                    Theme.FillAndDrawRound(g, selected ? Theme.Selected : i == _hover ? Theme.Hover : Theme.Surface,
+                        selected ? Theme.Accent : Theme.Border, r, Theme.Sf(9), selected ? Theme.Sf(1.5f) : 1f);
+                    var sample = new Rectangle(r.X + Theme.S(8), r.Y + Theme.S(7), r.Width - Theme.S(16), r.Height - Theme.S(31));
+                    if (sample.Width > 0 && sample.Height > 0)
+                    {
+                        if (ShowMaterialTiles)
+                        {
+                            Color tint = Theme.Blend(Theme.Surface, Theme.Accent, i * .15f);
+                            using (var brush = new System.Drawing.Drawing2D.LinearGradientBrush(sample, Theme.Surface2, tint, 28f))
+                            using (var shape = Theme.Round(sample, Theme.Sf(6))) g.FillPath(brush, shape);
+                        }
+                        else Theme.Glyph(g, TileGlyphs[i], sample, selected ? Theme.AccentText : Theme.SubText);
+                    }
+                    Theme.Text1(g, Options[i], selected ? Theme.UiBold : Theme.Ui, selected ? Theme.AccentText : Theme.Text,
+                        new Rectangle(r.X, r.Bottom - Theme.S(23), r.Width, Theme.S(21)), TextFormatFlags.HorizontalCenter);
                 }
                 return;
             }

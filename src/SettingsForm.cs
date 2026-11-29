@@ -229,21 +229,13 @@ namespace ClclModerno
 
             // ---------- Aparência ----------
             pg = _pages[1]; y = PageTitle(pg, "Aparência");
-            _presets.Choices = new[] { 0, 1, 4 };
-            var customPresets = new PresetPicker { Choices = new[] { 2, 3 } };
-            _presets.Selected = customPresets.Selected = s.ThemePreset;
-
-            y = SectionTitle(pg, y, "Temas fixos");
-            var fixedCard = SettingsCard(pg, y, _presets.NeededHeight + Theme.S(20));
-            _presets.SetBounds(Theme.S(10), Theme.S(10), Math.Max(1, fixedCard.Width - Theme.S(20)), _presets.NeededHeight);
+            _presets.Choices = new[] { 0, 1, 4, 2, 3 };
+            _presets.Selected = s.ThemePreset;
+            var themeCard = SettingsCard(pg, y, Theme.S(202));
+            CardLabel(themeCard, "Tema", 12);
+            _presets.SetBounds(Theme.S(12), Theme.S(38), Math.Max(1, themeCard.Width - Theme.S(24)), _presets.NeededHeight);
             _presets.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            fixedCard.Controls.Add(_presets);
-
-            y = SectionTitle(pg, fixedCard.Bottom + Theme.S(10), "Temas personalizáveis");
-            var themeCard = SettingsCard(pg, y, customPresets.NeededHeight + Theme.S(88));
-            customPresets.SetBounds(Theme.S(10), Theme.S(10), Math.Max(1, themeCard.Width - Theme.S(20)), customPresets.NeededHeight);
-            customPresets.Anchor = _presets.Anchor;
-            themeCard.Controls.Add(customPresets);
+            themeCard.Controls.Add(_presets);
             _accent.Colors = new[]
             {
                 Theme.PresetPreviewAccent(s.ThemePreset), Color.Empty,
@@ -271,8 +263,8 @@ namespace ClclModerno
             _accent.Changed += i => { Theme.AccentChoice = i; Theme.CustomAccent = _customAccent; Theme.Apply(); };
             _accent.Clicked += i => { if (i == 7) pickRgb(); };
             var accentRow = new Panel { Tag = "desktopCard" };
-            var accentTitle = CardLabel(themeCard, "Cor de destaque", 98);
-            accentRow.SetBounds(Theme.S(10), Theme.S(121), Math.Max(1, themeCard.Width - Theme.S(20)), Theme.S(46));
+            var accentTitle = CardLabel(themeCard, "Cor de destaque", 126);
+            accentRow.SetBounds(Theme.S(10), Theme.S(148), Math.Max(1, themeCard.Width - Theme.S(20)), Theme.S(48));
             accentRow.Anchor = _presets.Anchor;
             themeCard.Controls.Add(accentRow);
             _accent.Location = new Point(0, Theme.S(5));
@@ -298,36 +290,36 @@ namespace ClclModerno
                 Theme.Restyle(accentTitle);
                 _accent.Invalidate();
             };
-            _presets.Changed += index =>
-            {
-                if (customPresets.Selected != index) customPresets.Selected = index;
-                activatePreset(index);
-            };
-            customPresets.Changed += index =>
-            {
-                if (_presets.Selected != index) _presets.Selected = index;
-            };
+            _presets.Changed += activatePreset;
             activatePreset(s.ThemePreset);
             y = themeCard.Bottom + Theme.S(10);
 
             _density.Options = I18n.TA(new[] { "Cartões", "Lista compacta" });
             _density.Selected = s.Compact ? 1 : 0;
-            // Desligado · Acrílico · Vidro líquido (o antigo "Vidro suave" passou a ser Acrílico)
-            _acrylic.Options = I18n.TA(new[] { "Desligado", "Acrílico", "Vidro líquido" });
-            _acrylic.Selected = s.Acrylic <= 0 ? 0 : s.Acrylic >= 3 ? 2 : 1;
+            _density.TileGlyphs = new[] { Theme.GDoc, "menu" };
+            _acrylic.Options = I18n.TA(new[] { "Desligado", "Vidro suave", "Acrílico", "Vidro líquido" });
+            _acrylic.ShowMaterialTiles = true;
+            _acrylic.Selected = Math.Max(0, Math.Min(3, s.Acrylic));
             _anims.Checked = s.Animations;
             _preview.Checked = s.ShowPreview;
 
-            y = SectionTitle(pg, y, "Interface");
-            var layout = SettingsCard(pg, y, Theme.S(206));
-            CardLabel(layout, "Material da janela", 12);
-            _acrylic.SetBounds(Theme.S(12), Theme.S(36), Math.Max(1, Math.Min(Theme.S(500), layout.Width - Theme.S(24))), Theme.S(32));
-            CardSwitch(layout, "Animações", _anims, 77);
-            CardSwitch(layout, "Painel de prévia", _preview, 113);
-            CardLabel(layout, "Estilo do histórico", 145);
-            _density.SetBounds(Theme.S(12), Theme.S(166), _acrylic.Width, Theme.S(30));
-            layout.Controls.AddRange(new Control[] { _acrylic, _density });
-            layout.SizeChanged += (sender, e) => _acrylic.Width = _density.Width = Math.Max(1, Math.Min(Theme.S(500), layout.Width - Theme.S(24)));
+            var material = SettingsCard(pg, y, Theme.S(128));
+            CardLabel(material, "Material da janela", 12);
+            _acrylic.SetBounds(Theme.S(12), Theme.S(36), Math.Max(1, material.Width - Theme.S(24)), Theme.S(80));
+            _acrylic.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            material.Controls.Add(_acrylic);
+
+            var historyStyle = SettingsCard(pg, material.Bottom + Theme.S(10), Theme.S(115));
+            CardLabel(historyStyle, "Estilo do histórico", 12);
+            _density.SetBounds(Theme.S(12), Theme.S(36), Math.Max(1, Math.Min(Theme.S(420), historyStyle.Width - Theme.S(24))), Theme.S(66));
+            historyStyle.Controls.Add(_density);
+            historyStyle.SizeChanged += (sender, e) => _density.Width = Math.Max(1, Math.Min(Theme.S(420), historyStyle.Width - Theme.S(24)));
+
+            var animations = SettingsCard(pg, historyStyle.Bottom + Theme.S(10), Theme.S(50));
+            CardSwitch(animations, "Animações", _anims, 15);
+            var previewCard = SettingsCard(pg, animations.Bottom + Theme.S(10), Theme.S(50));
+            CardSwitch(previewCard, "Painel de prévia", _preview, 15);
+            var layout = previewCard;
 
             _tone.Colors = EmojiData.ToneColors;
             _tone.Names = I18n.TA(EmojiData.ToneNames);
@@ -827,8 +819,9 @@ namespace ClclModerno
         /// <summary>Espaço entre a lateral e o conteúdo quando embutidas na janela de vidro (dois cartões).</summary>
         internal int ContentGap;
         /// <summary>A lateral mudou de largura (a janela principal refaz os cartões).</summary>
-        internal event Action NavResized;
-        int _lastNavW;
+
+        internal bool UnifiedNavigation;
+        internal void SelectPage(int page) { _nav.Selected = Math.Max(0, Math.Min(_pageHosts.Count - 1, page)); }
 
         internal void LayoutNav()
         {
@@ -836,7 +829,8 @@ namespace ClclModerno
             var host = _nav.Parent ?? (Control)this;
             int hostW = host.ClientSize.Width, hostH = host.ClientSize.Height;
             if (hostW <= 0 || hostH <= 0) return;
-            int navW = NavWidth;
+            int navW = UnifiedNavigation ? 0 : NavWidth;
+            _nav.Visible = !UnifiedNavigation;
             bool slim = false;
             if (_nav.CompactIcons != slim) { _nav.CompactIcons = slim; _nav.Invalidate(); }
             _nav.CanToggle = CanExpandNav;
@@ -855,7 +849,6 @@ namespace ClclModerno
                 _pageHosts[i].SyncContent();
             }
             _bar.SetBounds(cx, ph, cw, Theme.S(66));
-            if (navW != _lastNavW) { _lastNavW = navW; if (NavResized != null) NavResized(); }
         }
 
         string HotkeyConflict(int mods, int key)
@@ -1313,7 +1306,7 @@ namespace ClclModerno
             s.Language = _lang.SelectedIndex >= 0 && _lang.SelectedIndex < I18n.Codes.Length ? I18n.Codes[_lang.SelectedIndex] : "auto";
             s.ThemePreset = _presets.Selected;
             s.Compact = _density.Selected == 1;
-            s.Acrylic = _acrylic.Selected == 0 ? 0 : _acrylic.Selected == 2 ? 3 : 2;
+            s.Acrylic = _acrylic.Selected;
             if (_autoUpdate.Enabled) s.AutoUpdate = _autoUpdate.Checked;
             s.Animations = _anims.Checked;
             s.AccentChoice = _accent.Selected;

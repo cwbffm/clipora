@@ -563,7 +563,10 @@ namespace ClclModerno
         public string[] Groups = new string[0];
         int _sel, _hover = -1;
         readonly ToolTip _tip = new ToolTip();
-        public event Action<int> Changed;
+        public event Action<int> Changed, Activated;
+        public int ExpandableRow = -1;
+        public bool Expanded;
+        int _keyboardRow = -1;
         public SideNav()
         {
             Cursor = Cursors.Hand;
@@ -591,11 +594,19 @@ namespace ClclModerno
                 return;
             }
             if (Items.Length == 0) return;
+            if (Activated != null && (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space))
+            {
+                Activated(_keyboardRow >= 0 && _keyboardRow < Items.Length ? _keyboardRow : Selected);
+                e.Handled = e.SuppressKeyPress = true;
+                return;
+            }
+            int current = Activated != null && _keyboardRow >= 0 && _keyboardRow < Items.Length ? _keyboardRow : Selected;
             int next = e.KeyCode == Keys.Home ? 0 : e.KeyCode == Keys.End ? Items.Length - 1 :
-                e.KeyCode == Keys.Up ? Math.Max(0, Selected - 1) :
-                e.KeyCode == Keys.Down ? Math.Min(Items.Length - 1, Selected + 1) : -1;
+                e.KeyCode == Keys.Up ? Math.Max(0, current - 1) :
+                e.KeyCode == Keys.Down ? Math.Min(Items.Length - 1, current + 1) : -1;
             if (next < 0) return;
-            Selected = next;
+            if (Activated == null) Selected = next;
+            else { _keyboardRow = next; Invalidate(); }
             var slot = Slot(next);
             if (slot.Top < NavigationTop) SetScroll(_scroll + slot.Top - NavigationTop);
             else if (slot.Bottom > Height) SetScroll(_scroll + slot.Bottom - Height);
@@ -684,7 +695,7 @@ namespace ClclModerno
             }
             if (e.Y >= NavigationTop)
                 for (int i = 0; i < Items.Length; i++)
-                    if (Slot(i).Contains(e.Location)) { Selected = i; break; }
+                    if (Slot(i).Contains(e.Location)) { if (Activated == null) Selected = i; else { _keyboardRow = i; Activated(i); } break; }
         }
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -693,7 +704,7 @@ namespace ClclModerno
             Theme.DrawDesktopTint(g, ClientRectangle, 90f);
             Theme.Smooth(g);
             var host = Parent as EdgePanel;
-            if (!Theme.Glass || host == null || !host.UseBackdrop) g.DrawLine(Theme.PenOf(Theme.Border), Width - 1, 0, Width - 1, Height);
+            if (ExpandableRow < 0 && (!Theme.Glass || host == null || !host.UseBackdrop)) g.DrawLine(Theme.PenOf(Theme.Border), Width - 1, 0, Width - 1, Height);
             if (ShowBrand)
             {
                 int sz = Theme.S(22);
@@ -742,17 +753,23 @@ namespace ClclModerno
                         TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 }
                 var r = Slot(i);
-                bool sel = i == _sel, hov = i == _hover;
+                bool sel = i == _sel, hov = i == _hover || (Focused && Activated != null && i == _keyboardRow);
                 Theme.DrawNavigationSelection(g, r, sel, hov);
                 var fg = sel ? Theme.AccentText : hov ? Theme.Text : Theme.SubText;
                 int size = Theme.S(18);
-                int iconX = CompactIcons ? r.Left + (r.Width - size) / 2 : r.Left + Theme.S(9);
+                int iconX = CompactIcons ? r.Left + (r.Width - size) / 2 : r.Left + Theme.S(i > ExpandableRow && ExpandableRow >= 0 ? 19 : 9);
+                if (i == ExpandableRow && !CompactIcons)
+                {
+                    g.DrawLine(Theme.PenOf(Theme.Border), r.Left, r.Top, r.Right, r.Top);
+                    Theme.Glyph(g, Expanded ? "\uE70D" : "\uE76C",
+                        new Rectangle(r.Right - Theme.S(25), r.Top, Theme.S(20), r.Height), Theme.AccentText);
+                }
                 if (i < Glyphs.Length)
                     Theme.Glyph(g, Glyphs[i], new Rectangle(iconX, r.Top + (r.Height - size) / 2, size, size), fg);
                 if (!CompactIcons)
                 {
                     int textX = iconX + size + Theme.S(12);
-                    var textBounds = new Rectangle(textX, r.Y, Math.Max(1, r.Right - textX - Theme.S(8)), r.Height);
+                    var textBounds = new Rectangle(textX, r.Y, Math.Max(1, r.Right - textX - Theme.S(i == ExpandableRow ? 28 : 8)), r.Height);
                     TextRenderer.DrawText(g, Items[i], sel ? Theme.UiBold : Theme.Ui, textBounds, fg,
                         TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
                 }

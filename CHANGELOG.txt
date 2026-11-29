@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.67
+-------------
+• Reúne as abas e as configurações em uma barra lateral única.
+• Aparência apresenta temas, materiais e estilos do histórico em cartões.
+
 Versão 1.0.66
 -------------
 • O rodapé do Alt+C acompanha o fundo do tema sem um bloco atrás dos botões.
