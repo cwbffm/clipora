@@ -552,7 +552,7 @@ namespace ClclModerno
             int aw = pg.Width - Theme.S(56) - Theme.S(20);
             HeroBanner heroAbout;
             y = Hero(pg, y, I18n.F("Clipora {0} — Fork moderno do CLCL + Lightshot", Updater.CurrentVersionText),
-                "100% local e offline · área de transferência ágil + captura de tela com anotações.", "", out heroAbout);
+                "Histórico da área de transferência e captura de tela com anotações.", "", out heroAbout);
             _rebindLang.Add(() => heroAbout.Set(I18n.F("Clipora {0} — Fork moderno do CLCL + Lightshot", Updater.CurrentVersionText), heroAbout.DescText, heroAbout.BadgeText));
 
             var currentNotes = ChangelogDialog.Entries().FirstOrDefault(entry => entry.Version == Updater.CurrentVersionText);
@@ -575,14 +575,6 @@ namespace ClclModerno
                 y = history.Bottom + Theme.S(18);
             }
 
-            var abIntro = MakeLabel(
-                I18n.T("Aplicativo leve e 100% offline para Windows que reúne, em um único lugar, o fluxo ágil de área de transferência do CLCL (Nakka) e a captura de tela com anotações instantâneas no estilo Lightshot."),
-                Theme.Ui);
-            abIntro.SetBounds(Theme.S(28), y, aw, Theme.S(46));
-            abIntro.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            _rebindLang.Add(() => abIntro.Text = I18n.T("Aplicativo leve e 100% offline para Windows que reúne, em um único lugar, o fluxo ágil de área de transferência do CLCL (Nakka) e a captura de tela com anotações instantâneas no estilo Lightshot."));
-            pg.Controls.Add(abIntro); y += Theme.S(54);
-
             y = SectionTitle(pg, y, "O que está incluído");
             Func<string, string, Func<string>, AboutCard> addAboutCard = (glyph, titleKey, descFn) =>
             {
@@ -604,30 +596,64 @@ namespace ClclModerno
             addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado (DPAPI), proteção de senhas/tokens, backup completo (.clipora), 5 temas + RGB e 10 idiomas."));
             y += Theme.S(6);
 
-            var abCredCard = new AboutCard("\uE946", I18n.T("Execução 100% local e privada"),
-                I18n.T("Funciona 100% offline no seu computador, sem telemetria, sem envio de dados e sem dependências externas."));
-            abCredCard.SetBounds(Theme.S(28), y, aw, abCredCard.HeightFor(aw));
-            abCredCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            AutoGrow(abCredCard, abCredCard.HeightFor);
-            _rebindLang.Add(() => abCredCard.Set(I18n.T("Execução 100% local e privada"),
-                I18n.T("Funciona 100% offline no seu computador, sem telemetria, sem envio de dados e sem dependências externas.")));
-            pg.Controls.Add(abCredCard); y = abCredCard.Bottom + Theme.S(16);
+            y = SectionTitle(pg, y, "Atualizações");
+            _autoUpdate.Checked = s.AutoUpdate;
+            y = Row(pg, y, "Avisar sobre novas versões",
+                "Consulta publicações em segundo plano. A instalação começa quando você confirma em Sobre.", _autoUpdate, 0);
 
+            var actions = SettingsCard(pg, y, Theme.S(60));
             var data = new DarkButton { Text = I18n.T("Abrir pasta de dados") };
-            data.SetBounds(Theme.S(28), y, Theme.S(200), Theme.S(36));
             data.Click += (o, e) => { try { Process.Start(store.Dir); } catch { } };
             _rebindLang.Add(() => data.Text = I18n.T("Abrir pasta de dados"));
-            pg.Controls.Add(data);
-
             var checkUpd = new DarkButton { Text = I18n.T("Verificar atualizações"), Glyph = "\uE72C", Primary = true };
-            checkUpd.SetBounds(data.Right + Theme.S(12), y, Theme.S(220), Theme.S(36));
-            var updateStatus = MakeLabel("", Theme.Small, "sub");
-            updateStatus.SetBounds(Theme.S(28), y + Theme.S(46), aw, Theme.S(42));
-            updateStatus.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            var updateStatus = MakeLabel("", Theme.Small, "desktopCardSub");
             var installUpd = new DarkButton { Text = I18n.T("Atualizar agora"), Glyph = "", Primary = true, Visible = false };
             var githubUpd = new DarkButton { Text = I18n.T("Baixar pelo GitHub"), Visible = false };
-            installUpd.SetBounds(Theme.S(28), y + Theme.S(88), Theme.S(190), Theme.S(36));
-            githubUpd.SetBounds(installUpd.Right + Theme.S(10), installUpd.Top, Theme.S(190), Theme.S(36));
+            actions.Controls.AddRange(new Control[] { data, checkUpd, updateStatus, installUpd, githubUpd });
+
+            Action layoutActions = () =>
+            {
+                int pad = Theme.S(12), gap = Theme.S(8), height = Theme.S(36);
+                int width = Math.Max(1, actions.ClientSize.Width - 2 * pad);
+                int x = pad, top = pad;
+                Action<Control, int> placeButton = (button, preferred) =>
+                {
+                    int w = Math.Min(width, Theme.S(preferred));
+                    if (x > pad && x + w > pad + width) { x = pad; top += height + gap; }
+                    button.SetBounds(x, top, w, height);
+                    x += w + gap;
+                };
+                placeButton(data, 200);
+                placeButton(checkUpd, 220);
+                top += height;
+                bool hasStatus = !string.IsNullOrWhiteSpace(updateStatus.Text);
+                updateStatus.Visible = hasStatus;
+                if (hasStatus)
+                {
+                    int statusHeight = Math.Max(Theme.S(20), TextRenderer.MeasureText(updateStatus.Text, Theme.Small,
+                        new Size(width, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + Theme.S(4));
+                    top += gap;
+                    updateStatus.SetBounds(pad, top, width, statusHeight);
+                    top += statusHeight;
+                }
+                if (installUpd.Visible || githubUpd.Visible)
+                {
+                    x = pad;
+                    top += gap;
+                    if (installUpd.Visible) placeButton(installUpd, 190);
+                    if (githubUpd.Visible) placeButton(githubUpd, 190);
+                    top += height;
+                }
+                actions.Height = top + pad;
+                _pageHosts[6].SyncContent();
+            };
+            actions.ClientSizeChanged += (sender, e) => layoutActions();
+            actions.VisibleChanged += (sender, e) => layoutActions();
+            updateStatus.TextChanged += (sender, e) => layoutActions();
+            installUpd.VisibleChanged += (sender, e) => layoutActions();
+            githubUpd.VisibleChanged += (sender, e) => layoutActions();
+            layoutActions();
+
             AutomaticUpdate.Package ready = null;
             bool supported = AutomaticUpdate.Supports(Application.ExecutablePath);
             string releaseUrl = Updater.ReleasesUrl;
@@ -689,11 +715,6 @@ namespace ClclModerno
                     : I18n.T("Instalador verificado. Salve outras alterações em Configurações antes de reiniciar.");
             };
             _rebindLang.Add(() => checkUpd.Text = I18n.T("Verificar atualizações"));
-            pg.Controls.AddRange(new Control[] { checkUpd, updateStatus, installUpd, githubUpd });
-            _autoUpdate.Checked = s.AutoUpdate;
-            y = Row(pg, y + Theme.S(136), "Avisar sobre novas versões",
-                "Consulta publicações em segundo plano. A instalação começa quando você confirma em Sobre.", _autoUpdate, 0);
-
             // ---------- Botões ----------
             _bar = new Panel { Bounds = new Rectangle(cx, ClientSize.Height - Theme.S(66), cw, Theme.S(66)), Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
             _bar.Paint += (o, e) => e.Graphics.DrawLine(Theme.PenOf(Theme.Border), 0, 0, _bar.Width, 0);

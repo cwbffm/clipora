@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.48
+-------------
+• Simplifica a aba Sobre e aproxima os controles de atualização, que só reservam espaço para mensagens e ações quando necessário.
+
 Versão 1.0.47
 -------------
 • As categorias de Símbolos usam uma grade compacta de duas colunas na janela principal e no Alt+C quando há largura disponível, para manter mais ícones visíveis no Full HD e no 2K.
