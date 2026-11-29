@@ -17,7 +17,7 @@ namespace ClclModerno
     {
         public Bitmap Result;
         public string SavedPath;
-        public bool Saved;
+        public bool SaveAsJpeg;
         public bool Ocr;
 
         readonly Bitmap _shot;
@@ -464,8 +464,8 @@ namespace ClclModerno
                 {
                     TopMost = false;
                     if (d.ShowDialog(this) != DialogResult.OK) { TopMost = true; bmp.Dispose(); return; }
-                    SnipService.SaveImage(bmp, d.FileName, d.FilterIndex == 2);
-                    SavedPath = d.FileName; Saved = true;
+
+                    SavedPath = d.FileName; SaveAsJpeg = d.FilterIndex == 2;
                 }
             }
             Result = bmp;
@@ -803,7 +803,7 @@ namespace ClclModerno
         async System.Threading.Tasks.Task RunCapture(Action afterSnapshot)
         {
             IntPtr prev = IntPtr.Zero;
-            Bitmap result = null; string savedPath = null; bool saved = false, pin = false, ocr = false; Point pinAt = Point.Empty;
+            Bitmap result = null; string savedPath = null; bool saveAsJpeg = false, pin = false, ocr = false; Point pinAt = Point.Empty;
             try
             {
                 var snapshot = await System.Threading.Tasks.Task.Run(() =>
@@ -831,7 +831,7 @@ namespace ClclModerno
                     using (var ov = new SnipOverlay(shot, vs, _store, windows))
                     {
                         ov.ShowDialog();
-                        result = ov.Result; savedPath = ov.SavedPath; saved = ov.Saved; pin = ov.Pin; ocr = ov.Ocr;
+                        result = ov.Result; savedPath = ov.SavedPath; saveAsJpeg = ov.SaveAsJpeg; pin = ov.Pin; ocr = ov.Ocr;
                         pinAt = ov.Result != null ? ov.SelectionScreen : Point.Empty;
                     }
                 }
@@ -862,7 +862,24 @@ namespace ClclModerno
             {
                 byte[] png = await System.Threading.Tasks.Task.Run(() => Store.ToPng(result));
                 bool copied = await _copy(result, png);
-                if (!saved && _store.Settings.SnipAutoSave)
+                if (savedPath != null)
+                {
+                    string path = savedPath;
+                    try
+                    {
+                        await System.Threading.Tasks.Task.Run(() =>
+                        {
+                            if (saveAsJpeg) SaveImage(result, path, true);
+                            else File.WriteAllBytes(path, png);
+                        });
+                    }
+                    catch (Exception ex)
+                    {
+                        savedPath = null;
+                        Toast.Show(I18n.T("Não foi possível salvar a captura."), ex.Message);
+                    }
+                }
+                else if (_store.Settings.SnipAutoSave)
                 {
                     try
                     {

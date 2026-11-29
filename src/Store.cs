@@ -388,7 +388,13 @@ namespace ClclModerno
         public void Load()
         {
             try { LoadSettings(); } catch { }
-            try { LoadHistory(); } catch
+            try { LoadHistory(); }
+            catch (HistoryImageReadException)
+            {
+                History.Clear();
+                HistoryReadFailed = true;
+            }
+            catch
             {
                 History.Clear();
                 // guarda o arquivo com outro nome (nada é apagado) e começa um histórico novo, que volta a ser salvo
@@ -689,18 +695,25 @@ namespace ClclModerno
             return name.Length == 36 && name.EndsWith(".img") && name.Substring(0, 32).All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'));
         }
 
+        sealed class HistoryImageReadException : IOException
+        {
+            public HistoryImageReadException(Exception cause) : base("Não foi possível ler uma imagem do histórico.", cause) { }
+        }
+
         byte[] ReadImageFile(string name)
         {
             if (!ValidImageName(name)) return null;
             try
             {
                 var path = Path.Combine(P(ImageDir), name);
-                if (!File.Exists(path)) return null;
+
                 return Unprotect(File.ReadAllBytes(path));
             }
-            catch (IOException) { return null; }
-            catch (UnauthorizedAccessException) { return null; }
-            catch (System.Security.Cryptography.CryptographicException) { return null; }
+            catch (FileNotFoundException) { return null; }
+            catch (DirectoryNotFoundException) { return null; }
+            catch (IOException ex) { throw new HistoryImageReadException(ex); }
+            catch (UnauthorizedAccessException ex) { throw new HistoryImageReadException(ex); }
+            catch (System.Security.Cryptography.CryptographicException ex) { throw new HistoryImageReadException(ex); }
         }
 
         static byte[] Protect(byte[] data)
@@ -770,7 +783,7 @@ namespace ClclModerno
                 // apaga imagens que saíram do histórico (só depois de o histórico novo estar salvo)
                 try
                 {
-                    if (Directory.Exists(dir))
+                    if (Directory.Exists(dir) && !Directory.EnumerateFiles(Dir, "historico-danificado-*.dat").Any())
                         foreach (var f in Directory.GetFiles(dir, "*.img"))
                             if (!used.Contains(Path.GetFileName(f))) try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
                 }

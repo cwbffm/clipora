@@ -246,24 +246,38 @@ namespace ClclModerno
             else Delay(60, () => _snip.Begin());
         }
 
+        const string CaptureTokenFormat = "Clipora.CaptureToken";
+        byte[] _captureToken;
+        ClipItem _lastCapture;
+
         async System.Threading.Tasks.Task<bool> CopyImage(Bitmap bitmap, byte[] pngBytes)
         {
             try
             {
+                var token = Guid.NewGuid().ToByteArray();
+                using (var marker = new MemoryStream(token, false))
                 using (var pngStream = new MemoryStream(pngBytes, false))
                 {
                     var data = new DataObject();
                     data.SetImage(bitmap);
                     data.SetData("PNG", false, pngStream);
+                    data.SetData(CaptureTokenFormat, false, marker);
                     for (int attempt = 0; ; attempt++)
                     {
-                        try { Clipboard.SetDataObject(data, true, 1, 0); return true; }
+                        try
+                        {
+                            Clipboard.SetDataObject(data, true, 1, 0);
+                            _captureToken = token;
+                            _lastCapture = new ClipItem { Kind = ClipKind.Image, ImagePng = pngBytes, ImageW = bitmap.Width, ImageH = bitmap.Height };
+                            return true;
+                        }
                         catch (System.Runtime.InteropServices.ExternalException)
                         {
                             if (attempt >= 7) throw;
                         }
                         await System.Threading.Tasks.Task.Delay(60);
                         pngStream.Position = 0;
+                        marker.Position = 0;
                     }
                 }
             }
@@ -901,6 +915,19 @@ namespace ClclModerno
                 if (text.Length > 2000000) text = text.Substring(0, 2000000);
                 return new ClipItem { Kind = ClipKind.Text, Text = text, Source = source };
             }
+            if (_lastCapture != null && obj.GetDataPresent(CaptureTokenFormat, false))
+            {
+                var marker = obj.GetData(CaptureTokenFormat, false) as MemoryStream;
+                if (marker != null && marker.Length == _captureToken.Length && marker.ToArray().SequenceEqual(_captureToken))
+                {
+                    var capture = _lastCapture;
+                    if (!_store.Settings.SaveImages || capture.ImagePng.Length > 25 * 1024 * 1024) return null;
+                    return new ClipItem { Kind = ClipKind.Image, ImagePng = capture.ImagePng, ImageW = capture.ImageW, ImageH = capture.ImageH, Source = source };
+                }
+            }
+            _lastCapture = null;
+            _captureToken = null;
+
             if (_store.Settings.SaveImages && Clipboard.ContainsImage())
             {
                 using (var img = Clipboard.GetImage())

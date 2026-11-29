@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.31
+-------------
+• Preserva imagens de históricos em quarentena e protege o manifesto quando uma imagem está temporariamente inacessível.
+• O Print Screen reaproveita o PNG no histórico e salva PNG e JPEG manualmente em segundo plano.
+
 Versão 1.0.30
 -------------
 • O Print Screen prepara o PNG em segundo plano e reaproveita o arquivo na cópia e no salvamento automático.

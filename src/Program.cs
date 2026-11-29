@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.30.0")]
-[assembly: AssemblyFileVersion("1.0.30.0")]
+[assembly: AssemblyVersion("1.0.31.0")]
+[assembly: AssemblyFileVersion("1.0.31.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -158,11 +158,30 @@ namespace ClclModerno
                     recovered.History[1].ImagePng.SequenceEqual(png) &&
                     File.ReadAllBytes(migrationBackup).SequenceEqual(backupBytes));
 
+                var manifestPath = Path.Combine(tempDir, "historico.dat");
+                var imagePath = Directory.GetFiles(Path.Combine(tempDir, "imagens"), "*.img").Single();
+                byte[] manifestBefore = File.ReadAllBytes(manifestPath);
+                using (var locked = new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.None))
+                {
+                    var blocked = new Store(tempDir);
+                    blocked.Load();
+                    blocked.PrepareHistorySave()();
+                    check("Imagem temporariamente bloqueada preserva o manifesto",
+                        blocked.HistoryReadFailed && blocked.HistoryQuarantine == null &&
+                        File.ReadAllBytes(manifestPath).SequenceEqual(manifestBefore));
+                }
+
                 // Quarentena de histórico corrompido
                 File.WriteAllBytes(Path.Combine(tempDir, "historico.dat"), new byte[] { 1, 2, 3, 4, 5, 6 });
                 var st3 = new Store(tempDir);
                 st3.Load();
                 check("Histórico corrompido vai para quarentena", st3.HistoryQuarantine != null && File.Exists(st3.HistoryQuarantine));
+                st3.PrepareHistorySave()();
+                var afterQuarantine = new Store(tempDir);
+                afterQuarantine.Load();
+                afterQuarantine.PrepareHistorySave()();
+                check("Imagens de manifesto em quarentena sobrevivem a novos salvamentos", File.Exists(imagePath));
+
             }
             finally
             {
