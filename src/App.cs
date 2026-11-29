@@ -68,6 +68,7 @@ namespace ClclModerno
             _fgHook = Native.WatchForeground(TrackForeground);
             if (_fgHook == IntPtr.Zero) { _fgTimer.Tick += (s2, e2) => TrackForeground(); _fgTimer.Start(); }
             _popup.Icon = AppIcon;
+            _popup.ExternalShutdownRequested += ShutdownForInstaller;
             _popup.CurrentClipboardText = () => { try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { return ""; } };
             var _ = _popup.Handle; // cria a janela agora (para BeginInvoke)
 
@@ -1179,6 +1180,13 @@ namespace ClclModerno
             Shutdown();
         }
 
+        void ShutdownForInstaller()
+        {
+            if (_exiting) return;
+            try { SaveAll(); } catch { }
+            Shutdown();
+        }
+
         void Shutdown()
         {
             _exiting = true;
@@ -1210,6 +1218,9 @@ namespace ClclModerno
             }
             protected override void WndProc(ref Message m)
             {
+                if (m.Msg == Native.WM_QUERYENDSESSION) { m.Result = new IntPtr(1); return; }
+                if (m.Msg == Native.WM_ENDSESSION) { if (m.WParam != IntPtr.Zero) _app.ShutdownForInstaller(); m.Result = IntPtr.Zero; return; }
+                if (m.Msg == Native.WM_CLOSE) { _app.ShutdownForInstaller(); m.Result = IntPtr.Zero; return; }
                 if (m.Msg == Native.WM_CLIPBOARDUPDATE) { try { _app.OnClipboardUpdate(); } catch { } }
                 else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == HOTKEY_ID) _app.OpenPopup(true);
                 else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == FULL_ID) _app.OpenFullFromHotkey();

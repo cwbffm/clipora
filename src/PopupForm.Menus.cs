@@ -33,8 +33,6 @@ namespace ClclModerno
                 Add(_menu.Items, I18n.T(it.Reveal ? "Ocultar segredo" : "Mostrar segredo"), () => { it.Reveal = !it.Reveal; Refilter(true); });
             if (it.Kind == ClipKind.Text && (!it.Sensitive || it.Reveal))
                 _menu.Items.Add(TransformMenu(() => it.Text));
-            if (it.Kind == ClipKind.Text && !it.Sensitive)
-                Add(_menu.Items, I18n.T("Editar texto…"), EditHistoryText, "Ctrl+E");
             if (!IsBrowsingHistoryFolder)
             {
                 Add(_menu.Items, I18n.T(it.Pinned ? "Desafixar" : "Fixar no topo"), TogglePin, "Ctrl+P");
@@ -52,11 +50,10 @@ namespace ClclModerno
                 });
             if (it.Kind == ClipKind.Files)
                 Add(_menu.Items, I18n.T("Mostrar na pasta"), () => { var f = it.Text.Split('\n')[0].Trim().Replace("\"", ""); if (f.Length > 0 && !f.StartsWith(@"\\", StringComparison.Ordinal)) Open("explorer.exe", "/select,\"" + f + "\""); });
-            if (it.Kind == ClipKind.Image)
-            {
+            if (ImagePreview.CanShow(it))
                 Add(_menu.Items, I18n.T("Extrair texto (OCR)"), () => RunOcrOnClip(it));
+            if (it.Kind == ClipKind.Image)
                 Add(_menu.Items, I18n.T("Salvar imagem como…"), () => SaveImage(it));
-            }
             if (!IsBrowsingHistoryFolder)
             {
                 Add(_menu.Items, I18n.T("Excluir"), DeleteSelected, "Del", true);
@@ -171,8 +168,20 @@ namespace ClclModerno
 
         void RunOcrOnClip(ClipItem it)
         {
-            if (it == null || it.ImagePng == null) return;
-            OcrService.CopyRecognizedText(() => OcrService.ExtractFromPng(it.ImagePng));
+            if (it == null) return;
+            if (it.ImagePng != null)
+            {
+                OcrService.CopyRecognizedText(() => OcrService.ExtractFromPng(it.ImagePng));
+                return;
+            }
+            if (ImagePreview.CanShow(it))
+            {
+                OcrService.CopyRecognizedText(() =>
+                {
+                    using (var bmp = ImagePreview.Create(it, 2400, 2400))
+                        return bmp != null ? OcrService.ExtractText(bmp) : "";
+                });
+            }
         }
 
         void SaveImage(ClipItem it)
@@ -206,7 +215,7 @@ namespace ClclModerno
             else
             {
                 int lines = it.LineCount;
-                if (lines > 1) parts.Add(lines + " linhas");
+                if (lines > 1) parts.Add(I18n.F("{0} linhas", lines));
             }
             parts.Add(TimeAgo(it.Time));
             return string.Join(" · ", parts);
@@ -329,10 +338,10 @@ namespace ClclModerno
         public static string TimeAgo(DateTime t)
         {
             var d = DateTime.Now - t;
-            if (d.TotalSeconds < 60) return "agora";
+            if (d.TotalSeconds < 60) return I18n.T("agora");
             if (d.TotalMinutes < 60) return I18n.F("há {0} min", (int)d.TotalMinutes);
             if (d.TotalHours < 24 && t.Date == DateTime.Today) return I18n.F("há {0} h", (int)d.TotalHours);
-            if (t.Date == DateTime.Today.AddDays(-1)) return "ontem, " + t.ToString("HH:mm");
+            if (t.Date == DateTime.Today.AddDays(-1)) return I18n.F("ontem, {0}", t.ToString("HH:mm"));
             return t.ToString("dd/MM HH:mm");
         }
     }

@@ -25,33 +25,40 @@ namespace ClclModerno
         {
             get
             {
-                int n = Math.Max(1, Labels.Length);
+                int n = Math.Min(6, Math.Max(1, Labels.Length));
                 return Theme.S(8) + Theme.S(12) + n * Theme.S(30) + Math.Max(0, n - 1) * Theme.S(4);
             }
         }
+        public bool IconOnly;
+        Rectangle _toggleRect;
         public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; _layoutDirty = true; EnsureVisible(value); Invalidate(); if (Changed != null) Changed(value); } } }
         public void SetSelectedSilently(int i) { if (_sel != i) { _sel = i; _layoutDirty = true; } }
         public void UpdateHeight() { _layoutDirty = true; if (Height != Theme.S(34)) Height = Theme.S(34); Invalidate(); }
 
         string ChipText(int i, int mode) { return Labels[i] + (mode <= 1 && i < Counts.Length && Counts[i] > 0 ? "  " + Counts[i] : ""); }
 
-        // modo 0: ícone+nome+contador · 1: ícone+nome · 2: só ícone · 3: só ícone com rolagem
+        // modo 0: ícone+nome+contador · 1: ícone+nome · 2: só ícone+contador · 3: só ícone com rolagem
         const TextFormatFlags TF = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
         int LeftPart(int i, int mode)
         {
-            if (mode >= 2) return 0;
+            if (mode >= 2) return Theme.S(23);
             if (i < Glyphs.Length && Glyphs[i] != null) return Theme.S(25);
             if (i > 0 && i < Colors.Length && !Colors[i].IsEmpty) return Theme.S(18);
             return Theme.S(9);
         }
         int CountW(Graphics g, int i, int mode)
         {
-            if (mode > 0 || i >= Counts.Length || Counts[i] <= 0) return 0;
+            if ((mode != 0 && mode != 2) || i >= Counts.Length || Counts[i] <= 0) return 0;
             return TextRenderer.MeasureText(g, Counts[i].ToString(), Theme.Small, Size.Empty, TF).Width + Theme.S(6);
         }
         int ChipW(Graphics g, int i, int mode)
         {
-            if (mode >= 2) return Theme.S(30);
+            if (mode == 2)
+            {
+                int cw = CountW(g, i, 2);
+                return cw > 0 ? Theme.S(23) + cw + Theme.S(5) : Theme.S(32);
+            }
+            if (mode >= 3) return Theme.S(30);
             int tw = TextRenderer.MeasureText(g, Labels[i], i == _sel ? Theme.SmallBold : Theme.Small, Size.Empty, TF).Width;
             return LeftPart(i, mode) + tw + CountW(g, i, mode) + Theme.S(8);
         }
@@ -60,8 +67,10 @@ namespace ClclModerno
         {
             _r.Clear();
             int padL = Theme.S(8), padR = Theme.S(12), gap = Theme.S(4), h = Theme.S(26), y = (Height - h) / 2;
-            int avail = Math.Max(Theme.S(60), Width - padL - padR);
-            _mode = 0;
+            int toggleW = Theme.S(26);
+            _toggleRect = new Rectangle(Width - padR - toggleW, y, toggleW, h);
+            int avail = Math.Max(Theme.S(60), _toggleRect.Left - padL - Theme.S(6));
+            _mode = IconOnly ? 2 : 0;
             for (; _mode < 3; _mode++)
             {
                 int total = 0;
@@ -70,7 +79,7 @@ namespace ClclModerno
                 if (total <= avail) break;
             }
             bool scroll = _mode == 3;
-            int m = scroll ? 2 : _mode;
+            int m = _mode;
             int arrow = scroll ? Theme.S(26) : 0;
             int n = Labels.Length;
             int sumNat = 0;
@@ -86,13 +95,14 @@ namespace ClclModerno
                 _r.Add(new Rectangle(x, y, w, h));
                 x += w + gap;
             }
-            int content = x - gap + padR + arrow + (scroll ? _scroll : 0);
+            int content = x - gap + arrow + (scroll ? _scroll : 0);
+            int areaW = _toggleRect.Left - Theme.S(4);
             if (scroll)
             {
-                int max = Math.Max(0, content - Width);
+                int max = Math.Max(0, content - areaW);
                 if (_scroll > max) { _scroll = max; Arrange(g); return; }
                 _left = _scroll > 0 ? new Rectangle(0, 0, arrow + Theme.S(4), Height) : Rectangle.Empty;
-                _right = _scroll < max ? new Rectangle(Width - arrow - Theme.S(4), 0, arrow + Theme.S(4), Height) : Rectangle.Empty;
+                _right = _scroll < max ? new Rectangle(areaW - arrow - Theme.S(4), 0, arrow + Theme.S(4), Height) : Rectangle.Empty;
             }
             else { _scroll = 0; _left = _right = Rectangle.Empty; }
         }
@@ -101,8 +111,9 @@ namespace ClclModerno
         {
             if (i < 0 || i >= _r.Count || _mode != 3) return;
             var r = _r[i];
+            int rightLimit = _toggleRect.Left - Theme.S(34);
             if (r.Left < Theme.S(30)) _scroll -= Theme.S(30) - r.Left;
-            else if (r.Right > Width - Theme.S(30)) _scroll += r.Right - (Width - Theme.S(30));
+            else if (r.Right > rightLimit) _scroll += r.Right - rightLimit;
             _scroll = Math.Max(0, _scroll);
         }
 
@@ -112,14 +123,15 @@ namespace ClclModerno
         protected override void OnMouseWheel(MouseEventArgs e) { if (_mode == 3) ScrollBy(-e.Delta / 2); }
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            int h = _left.Contains(e.Location) ? -2 : _right.Contains(e.Location) ? -3 : _r.FindIndex(r => r.Contains(e.Location));
+            int h = _toggleRect.Contains(e.Location) ? -4 : _left.Contains(e.Location) ? -2 : _right.Contains(e.Location) ? -3 : _r.FindIndex(r => r.Contains(e.Location));
             if (h != _hover)
             {
                 _hover = h;
                 Cursor = h != -1 ? Cursors.Hand : Cursors.Default;
                 Invalidate();
                 string tipText = "";
-                if (h >= 0 && h < Labels.Length && _mode >= 1)
+                if (h == -4) tipText = I18n.T(IconOnly ? "Mostrar nomes dos filtros" : "Compactar filtros (só ícones)");
+                else if (h >= 0 && h < Labels.Length && _mode >= 1)
                     tipText = Labels[h] + (h < Counts.Length && Counts[h] > 0 ? " (" + Counts[h] + ")" : "");
                 _tip.SetToolTip(this, tipText);
             }
@@ -127,6 +139,7 @@ namespace ClclModerno
         protected override void OnMouseLeave(EventArgs e) { _hover = -1; _tip.SetToolTip(this, ""); Invalidate(); }
         protected override void OnMouseClick(MouseEventArgs e)
         {
+            if (_toggleRect.Contains(e.Location)) { IconOnly = !IconOnly; _layoutDirty = true; Invalidate(); return; }
             if (_left.Contains(e.Location)) { ScrollBy(-Width / 2); return; }
             if (_right.Contains(e.Location)) { ScrollBy(Width / 2); return; }
             int h = _r.FindIndex(r => r.Contains(e.Location));
@@ -139,11 +152,14 @@ namespace ClclModerno
             Fill.Bg(this, g, Theme.Bg);
             Theme.Smooth(g);
             if (_layoutDirty) { Arrange(g); _layoutDirty = false; }
-            int m = _mode == 3 ? 2 : _mode;
+            int m = _mode;
+            int clipRight = _toggleRect.IsEmpty ? Width : _toggleRect.Left - Theme.S(4);
+            var stClip = g.Save();
+            g.SetClip(new Rectangle(0, 0, clipRight, Height));
             for (int i = 0; i < _r.Count; i++)
             {
                 var r = _r[i];
-                if (r.Right < 0 || r.Left > Width) continue;
+                if (r.Right < 0 || r.Left > clipRight) continue;
                 bool sel = i == _sel, hov = i == _hover;
                 float rad = Theme.Sf(8);
                 Color col = i < Colors.Length ? Colors[i] : Color.Empty;
@@ -156,11 +172,27 @@ namespace ClclModerno
                 {
                     Theme.FillRound(g, Theme.Hover, r, rad);
                 }
-                if (m >= 2)
+                if (m >= 3)
                 {
                     string glyph = i < Glyphs.Length && !string.IsNullOrEmpty(Glyphs[i]) ? Glyphs[i] : "\uE8FD";
                     Color icCol = col.IsEmpty ? (sel ? Theme.AccentText : (hov ? Theme.Text : Theme.SubText)) : col;
                     Theme.Glyph(g, glyph, r, icCol, Theme.IconSmall);
+                    continue;
+                }
+                if (m == 2)
+                {
+                    int natW2 = ChipW(g, i, 2);
+                    int cx2 = r.X + Math.Max(0, (r.Width - natW2) / 2);
+                    string glyph = i < Glyphs.Length && !string.IsNullOrEmpty(Glyphs[i]) ? Glyphs[i] : "\uE8FD";
+                    Color icCol = col.IsEmpty ? (sel ? Theme.AccentText : (hov ? Theme.Text : Theme.SubText)) : col;
+                    int cwid2 = CountW(g, i, 2);
+                    if (cwid2 > 0)
+                    {
+                        Theme.Glyph(g, glyph, new Rectangle(cx2 + Theme.S(5), r.Y, Theme.S(16), r.Height), icCol, Theme.IconSmall);
+                        Color textCol2 = sel ? (col.IsEmpty ? Theme.AccentText : Theme.Text) : (hov ? Theme.Text : Theme.Faint);
+                        TextRenderer.DrawText(g, Counts[i].ToString(), sel ? Theme.SmallBold : Theme.Small, new Rectangle(cx2 + Theme.S(21), r.Y, cwid2, r.Height), textCol2, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TF);
+                    }
+                    else Theme.Glyph(g, glyph, r, icCol, Theme.IconSmall);
                     continue;
                 }
                 int natW = ChipW(g, i, m);
@@ -187,6 +219,14 @@ namespace ClclModerno
                 Theme.FillRound(g, _hover == pair.Id ? Theme.Hover : Theme.Surface, c, Theme.S(11));
                 Theme.DrawRound(g, Theme.Border, c, Theme.S(11));
                 Theme.Glyph(g, pair.G, c, Theme.Text, Theme.IconSmall);
+            }
+            g.Restore(stClip);
+            if (!_toggleRect.IsEmpty)
+            {
+                bool hovT = _hover == -4;
+                if (IconOnly || hovT)
+                    Theme.FillRound(g, IconOnly ? Theme.Selected : Theme.Hover, _toggleRect, Theme.Sf(7));
+                Theme.Glyph(g, IconOnly ? "\uE8A9" : "\uE8EC", _toggleRect, IconOnly ? Theme.AccentText : (hovT ? Theme.Text : Theme.Faint), Theme.IconSmall);
             }
         }
     }

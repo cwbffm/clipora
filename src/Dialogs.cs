@@ -75,7 +75,7 @@ namespace ClclModerno
                 t.Text = value ?? "";
                 t.SetBounds(Theme.S(20), Theme.S(40), Theme.S(360), t.PreferredHeight);
                 var ok = new DarkButton { Text = "OK", Primary = true };
-                var cancel = new DarkButton { Text = "Cancelar" };
+                var cancel = new DarkButton { Text = I18n.T("Cancelar") };
                 ok.SetBounds(Theme.S(280), Theme.S(98), Theme.S(100), Theme.S(34));
                 cancel.SetBounds(Theme.S(170), Theme.S(98), Theme.S(100), Theme.S(34));
                 ok.Click += (s, e) => { d.DialogResult = DialogResult.OK; d.Close(); };
@@ -101,8 +101,8 @@ namespace ClclModerno
                 d.ClientSize = new Size(Theme.S(560), Theme.S(420));
                 var t = MakeText(true);
                 t.Text = value;
-                var ok = new DarkButton { Text = "Salvar", Primary = true };
-                var cancel = new DarkButton { Text = "Cancelar" };
+                var ok = new DarkButton { Text = I18n.T("Salvar"), Primary = true };
+                var cancel = new DarkButton { Text = I18n.T("Cancelar") };
                 d.Controls.AddRange(new Control[] { t, ok, cancel });
                 Action lay = () =>
                 {
@@ -130,13 +130,13 @@ namespace ClclModerno
             ClientSize = new Size(Theme.S(400), Theme.S(156));
             var lbl = MakeLabel(text, Theme.Ui);
             lbl.SetBounds(Theme.S(22), Theme.S(22), Theme.S(356), Theme.S(66));
-            var ok = new DarkButton { Text = infoOnly ? "OK" : "Confirmar", Primary = true };
+            var ok = new DarkButton { Text = infoOnly ? "OK" : I18n.T("Confirmar"), Primary = true };
             ok.SetBounds(Theme.S(280), Theme.S(104), Theme.S(100), Theme.S(34));
             ok.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
             Controls.AddRange(new Control[] { lbl, ok });
             if (!infoOnly)
             {
-                var cancel = new DarkButton { Text = "Cancelar" };
+                var cancel = new DarkButton { Text = I18n.T("Cancelar") };
                 cancel.SetBounds(Theme.S(170), Theme.S(104), Theme.S(100), Theme.S(34));
                 cancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
                 Controls.Add(cancel);
@@ -159,12 +159,15 @@ namespace ClclModerno
 
         public ImageViewer(ClipItem it)
         {
-            _img = it.FullImage();
-            Text = "Imagem " + it.ImageW + " × " + it.ImageH + " — Clipora";
+            _img = it.FullImage() ?? ImagePreview.Create(it, 2400, 2400);
+            int imgW = _img != null ? _img.Width : it.ImageW;
+            int imgH = _img != null ? _img.Height : it.ImageH;
+            string title = it.Kind == ClipKind.Files ? System.IO.Path.GetFileName(it.Text) + " (" + imgW + " × " + imgH + ")" : I18n.T("Imagem") + " " + imgW + " × " + imgH;
+            Text = title + " — Clipora";
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = true; MinimizeBox = true;
             var wa = Screen.PrimaryScreen.WorkingArea;
-            ClientSize = new Size(Math.Min(wa.Width - 100, Math.Max(Theme.S(640), it.ImageW + 40)), Math.Min(wa.Height - 100, Math.Max(Theme.S(440), it.ImageH + 80)));
+            ClientSize = new Size(Math.Min(wa.Width - 100, Math.Max(Theme.S(640), imgW + 40)), Math.Min(wa.Height - 100, Math.Max(Theme.S(440), imgH + 80)));
             MinimumSize = new Size(Theme.S(420), Theme.S(320));
             DoubleBuffered = true;
             SetStyle(ControlStyles.ResizeRedraw | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);

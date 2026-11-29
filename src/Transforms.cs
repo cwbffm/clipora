@@ -103,7 +103,7 @@ namespace ClclModerno
             return r;
         }
 
-        static readonly string[] TrackingParams =
+        static readonly HashSet<string> TrackingParams = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "mc_cid", "mc_eid", "igshid", "igsh", "yclid",
             "_hsenc", "_hsmi", "mkt_tok", "ref_src", "ref_url", "twclid", "ttclid", "li_fat_id", "epik", "srsltid", "_ga", "_gl", "spm"
@@ -124,10 +124,10 @@ namespace ClclModerno
             var kept = query.Split('&').Where(p =>
             {
                 if (p.Length == 0) return false;
-                string k = p.Split('=')[0].ToLowerInvariant();
-                if (k.StartsWith("utm_")) return false;
+                string k = p.Split('=')[0];
+                if (k.StartsWith("utm_", StringComparison.OrdinalIgnoreCase)) return false;
                 if (TrackingParams.Contains(k)) return false;
-                if (shareSi && (k == "si" || k == "feature" || k == "pp")) return false;
+                if (shareSi && (k.Equals("si", StringComparison.OrdinalIgnoreCase) || k.Equals("feature", StringComparison.OrdinalIgnoreCase) || k.Equals("pp", StringComparison.OrdinalIgnoreCase))) return false;
                 return true;
             }).ToList();
             string clean = url.Substring(0, q) + (kept.Count > 0 ? "?" + string.Join("&", kept) : "") + frag;

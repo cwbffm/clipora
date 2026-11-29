@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.57.0")]
-[assembly: AssemblyFileVersion("1.0.57.0")]
+[assembly: AssemblyVersion("1.0.58.0")]
+[assembly: AssemblyFileVersion("1.0.58.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -482,6 +482,16 @@ namespace ClclModerno
                     check("ClipItem.SetText recalcula Key, Preview, SearchText e Type",
                         editClip.Key != oldKey && editClip.Preview.Contains("github.com")
                         && editClip.SearchText.Contains("cwbffm") && editClip.Type.Filter == "link");
+                    string missingDoc = Path.Combine(Path.GetTempPath(), "clipora_missing_" + Guid.NewGuid().ToString("N") + ".txt");
+                    string existingDoc = Path.Combine(Path.GetTempPath(), "clipora_existing_" + Guid.NewGuid().ToString("N") + ".txt");
+                    try
+                    {
+                        File.WriteAllText(existingDoc, "ok");
+                        var iconMissing = ClipTypes.FileIcon(missingDoc);
+                        var iconExisting = ClipTypes.FileIcon(existingDoc);
+                        check("FileIcon não contamina cache de extensão quando arquivo não existe", iconMissing == null && iconExisting != null);
+                    }
+                    finally { try { if (File.Exists(existingDoc)) File.Delete(existingDoc); } catch { } }
                 }
                 finally
                 {

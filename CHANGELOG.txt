@@ -1,6 +1,13 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.58
+-------------
+• O instalador e o desinstalador fecham o Clipora aberto em segundo plano automaticamente, salvando o histórico sem exibir a tela de aplicativos em uso.
+• Permite extrair texto (OCR) e ampliar imagens também em arquivos de imagem copiados pelo Explorador.
+• Unifica a busca do Alt+C com o índice normalizado do histórico e dos modelos, incluindo busca por múltiplas palavras e abreviações.
+• Remove o item duplicado de editar texto no menu do histórico, protege o cache de ícones de arquivos e amplia as traduções nos 10 idiomas.
+
 Versão 1.0.57
 -------------
 • O modo Automático usa o primeiro idioma de exibição do Windows compatível com o Clipora e traduz o rótulo do seletor.

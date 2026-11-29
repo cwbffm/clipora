@@ -106,7 +106,7 @@ namespace ClclModerno
             Controls.Add(_sidebar);
 
             _history.ItemHeight = Theme.S(Theme.Compact ? 36 : 58);
-            _history.EmptyTitle = "Nada copiado ainda";
+            _history.EmptyTitle = I18n.T("Nada copiado ainda");
             _history.EmptyText = I18n.T("Tudo o que você copiar (Ctrl+C) aparece aqui.");
             _history.DrawItem = DrawHistoryItem;
             _history.Activated += i => Choose(PasteMode.Auto);
@@ -350,7 +350,7 @@ namespace ClclModerno
             _columns.Visible = Theme.Compact;
             _header.Height = Theme.S(36); _tabs.Height = Theme.S(40); _search.Height = Theme.S(SearchBox.PanelHeight);
             _search.Box.Font = Theme.Ui;
-            LayoutCategoryRail(); _crumb.Height = Theme.S(36); _split.Width = Theme.S(8);
+            LayoutCategoryRail(); _crumb.Height = Theme.S(36); _split.Width = Theme.S(10); _navSplit.Width = Theme.S(10);
             _menu.Font = Theme.Ui;
             _preview.Rescale();
             MinimumSize = new Size(MinW, MinH);
@@ -575,9 +575,17 @@ namespace ClclModerno
             }
         }
         int MinNavWidth { get { return SlimNavWidth; } }
-        int MinListWidth { get { return Math.Max(Theme.S(260), (_chips != null ? _chips.MinIconWidth : 0) + Theme.S(16)); } }
+        int MinListWidth { get { return Math.Max(Theme.S(250), (_chips != null ? _chips.MinIconWidth : 0) + Theme.S(16)); } }
         int MinPreviewWidth { get { return Theme.S(250); } }
-        int MaxPreviewWidth { get { return Math.Max(MinPreviewWidth, Math.Min(Theme.S(Maximized ? 680 : 560), ClientSize.Width - NavWidth - MinListWidth - Theme.S(16))); } }
+        int MaxPreviewWidth
+        {
+            get
+            {
+                int avail = ClientSize.Width - NavWidth - MinListWidth - Theme.S(16);
+                int cap = Math.Max(Theme.S(Maximized ? 960 : 720), (int)(ClientSize.Width * 0.62));
+                return Math.Max(MinPreviewWidth, Math.Min(cap, avail));
+            }
+        }
         int MaxNavWidth { get { return Math.Max(MinNavTextWidth, Math.Min(Theme.S(300), ClientSize.Width - PreviewWidth - MinListWidth - Theme.S(16))); } }
         int MinW { get { return SlimNavWidth + MinListWidth + (PreviewOn ? MinPreviewWidth : 0) + Theme.S(24); } }
         int MinH { get { return Theme.S(420); } }
@@ -586,10 +594,10 @@ namespace ClclModerno
             get
             {
                 if (!PreviewOn) return 0;
-                int max = Math.Max(MinPreviewWidth, ClientSize.Width - MinNavWidth - MinListWidth - Theme.S(16));
+                int max = MaxPreviewWidth;
                 int w = _store.Settings.PreviewW > 0 ? _store.Settings.PreviewW
-                    : (int)(ClientSize.Width * (Maximized ? 0.33 : 0.26));
-                if (_store.Settings.PreviewW <= 0) w = Math.Min(Theme.S(Maximized ? 680 : 560), w);
+                    : (int)(ClientSize.Width * (Maximized ? 0.38 : 0.33));
+                if (_store.Settings.PreviewW <= 0) w = Math.Min(Theme.S(Maximized ? 760 : 600), w);
                 return Math.Max(MinPreviewWidth, Math.Min(max, w));
             }
         }
@@ -659,6 +667,17 @@ namespace ClclModerno
 
         protected override void WndProc(ref Message m)
         {
+            if (m.Msg == Native.WM_QUERYENDSESSION)
+            {
+                m.Result = new IntPtr(1);
+                return;
+            }
+            if (m.Msg == Native.WM_ENDSESSION)
+            {
+                if (m.WParam != IntPtr.Zero) RequestExternalShutdown();
+                m.Result = IntPtr.Zero;
+                return;
+            }
             if (m.Msg == 0x0112 && ((int)m.WParam.ToInt64() & 0xFFF0) == 0xF020)
             {
                 HidePopup();
@@ -948,9 +967,19 @@ namespace ClclModerno
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             base.OnFormClosing(e);
-            if (e.CloseReason != CloseReason.UserClosing) return;
+            if (e.CloseReason != CloseReason.UserClosing || _allowExternalClose) return;
             e.Cancel = true;
             HidePopup();
+        }
+
+        bool _allowExternalClose;
+        public event Action ExternalShutdownRequested;
+
+        void RequestExternalShutdown()
+        {
+            if (_allowExternalClose) return;
+            _allowExternalClose = true;
+            if (ExternalShutdownRequested != null) ExternalShutdownRequested();
         }
 
         public void HidePopup()
@@ -1024,7 +1053,7 @@ namespace ClclModerno
                     _histCrumb.Path = string.Join("/", _histStack.Select(x => x.Key).ToArray());
                     _histCrumb.Invalidate();
                     var entries = GetHistoryFolderEntries(words);
-                    _history.EmptyTitle = words.Length > 0 ? "Nada encontrado nesta pasta" : "Pasta vazia";
+                    _history.EmptyTitle = I18n.T(words.Length > 0 ? "Nada encontrado nesta pasta" : "Pasta vazia");
                     _history.EmptyText = words.Length > 0 ? "" : I18n.T("Pressione Backspace ou clique em “Histórico” para voltar.");
                     _history.SetItems(entries, keep);
                 }
@@ -1046,7 +1075,7 @@ namespace ClclModerno
                     _chips.UpdateHeight();
                     string fk = _filterKey;
                     var hist = all.Where(h => fk == "" || h.Type.Filter == fk).Cast<object>().ToList();
-                    _history.EmptyTitle = words.Length > 0 || fk != "" ? "Nada encontrado" : "Nada copiado ainda";
+                    _history.EmptyTitle = I18n.T(words.Length > 0 || fk != "" ? "Nada encontrado" : "Nada copiado ainda");
                     _history.EmptyText = words.Length > 0 || fk != "" ? "" : I18n.T("Tudo o que você copiar (Ctrl+C) aparece aqui.");
                     _history.SetItems(hist, keep);
                 }
@@ -1068,7 +1097,7 @@ namespace ClclModerno
                     _crumb.Path = _folder;
                     _crumb.Invalidate();
                 }
-                _templates.EmptyTitle = words.Length > 0 ? "Nada encontrado" : (_folder.Length > 0 ? "Pasta vazia" : "Nenhum modelo");
+                _templates.EmptyTitle = I18n.T(words.Length > 0 ? "Nada encontrado" : (_folder.Length > 0 ? "Pasta vazia" : "Nenhum modelo"));
                 _templates.EmptyText = words.Length > 0 ? "" : I18n.T("Modelos são textos fixos que você cola com um clique. Use “+ Modelo” ou “+ Pasta” aqui embaixo.");
                 _templates.SetItems(items, keep);
             }
@@ -1097,7 +1126,7 @@ namespace ClclModerno
             int tone = _store.Settings.SkinTone;
             if (q.Length > 0)
             {
-                sections.Add(new EmojiSection { Title = "Resultados para “" + q + "”", Items = EmojiData.Search(q, tone) });
+                sections.Add(new EmojiSection { Title = I18n.F("Resultados para “{0}”", q), Items = EmojiData.Search(q, tone) });
                 _cats.Visible = false;
             }
             else
@@ -1147,7 +1176,7 @@ namespace ClclModerno
             }
             _cats.GroupHeadings = new Dictionary<int, string>(); // sem títulos de grupo: todas as categorias sempre à vista
             _cats.Icons = icons; _cats.Names = names; if (!keep) _cats.Current = 0; LayoutCategoryRail(); _cats.Invalidate();
-            _grid.EmptyText = "Nenhum símbolo encontrado";
+            _grid.EmptyText = I18n.T("Nenhum símbolo encontrado");
             _grid.SetSections(sections, keep);
         }
 
@@ -1183,13 +1212,13 @@ namespace ClclModerno
             _footer.Buttons.Clear();
             if (t == TabTemplates)
             {
-                _footer.Buttons.Add(new FooterButton { Id = "newtpl", Text = "+ Modelo", Primary = true });
-                _footer.Buttons.Add(new FooterButton { Id = "newfolder", Text = "+ Pasta" });
+                _footer.Buttons.Add(new FooterButton { Id = "newtpl", Text = I18n.T("+ Modelo"), Primary = true });
+                _footer.Buttons.Add(new FooterButton { Id = "newfolder", Text = I18n.T("+ Pasta") });
             }
-            if (t == TabHistory) _footer.Hint = "Duplo clique/Enter colar · Ctrl+clique seleciona vários";
-            else if (t == TabTemplates) _footer.Hint = _search.Box.Text.Length > 0 ? "Duplo clique ou Enter: colar/abrir · Ctrl+M mover" : "Arraste um modelo para uma pasta · Ctrl+M mover · ⌫ voltar";
-            else if (t == TabEmoji) _footer.Hint = "Enter inserir · botão direito: tons de pele";
-            else _footer.Hint = "Enter inserir · Tab trocar aba";
+            if (t == TabHistory) _footer.Hint = I18n.T("Duplo clique/Enter colar · Ctrl+clique seleciona vários");
+            else if (t == TabTemplates) _footer.Hint = I18n.T(_search.Box.Text.Length > 0 ? "Duplo clique ou Enter: colar/abrir · Ctrl+M mover" : "Arraste um modelo para uma pasta · Ctrl+M mover · ⌫ voltar");
+            else if (t == TabEmoji) _footer.Hint = I18n.T("Enter inserir · botão direito: tons de pele");
+            else _footer.Hint = I18n.T("Enter inserir · Tab trocar aba");
             _footer.Invalidate();
         }
 

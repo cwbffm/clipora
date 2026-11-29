@@ -88,11 +88,22 @@ namespace ClclModerno
             {"disk", new[] {"iso","img","bin","cue","vhd","vhdx"}},
         };
 
+        static readonly Dictionary<string, string> ExtMap = BuildExtMap();
+
+        static Dictionary<string, string> BuildExtMap()
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in Ext)
+                foreach (var ext in kv.Value)
+                    map[ext] = kv.Key;
+            return map;
+        }
+
         static string Cat(string ext)
         {
-            ext = (ext ?? "").TrimStart('.').ToLowerInvariant();
-            foreach (var kv in Ext) if (kv.Value.Contains(ext)) return kv.Key;
-            return "";
+            ext = (ext ?? "").TrimStart('.');
+            string category;
+            return ExtMap.TryGetValue(ext, out category) ? category : "";
         }
 
         static readonly Regex Url = new Regex(@"^(https?://|www\.)\S+$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -267,7 +278,7 @@ namespace ClclModerno
                     using (var ic = Icon.ExtractAssociatedIcon(path)) if (ic != null) b = ic.ToBitmap();
             }
             catch { }
-            if (_icons.Count < MaxIconCache) _icons[key] = b;
+            if (b != null && _icons.Count < MaxIconCache) _icons[key] = b;
             return b;
         }
 

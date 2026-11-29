@@ -831,7 +831,7 @@ namespace ClclModerno
         bool _down, _hover;
         int _startX;
         readonly ToolTip _tip = new ToolTip();
-        public SplitterBar() { Cursor = Cursors.VSplit; Width = Theme.S(8); UpdateTip(); I18n.Changed += UpdateTip; }
+        public SplitterBar() { Cursor = Cursors.VSplit; Width = Theme.S(10); UpdateTip(); I18n.Changed += UpdateTip; }
         void UpdateTip() { if (!IsDisposed) _tip.SetToolTip(this, I18n.T("Arraste para redimensionar · duplo clique volta ao padrão")); }
         protected override void Dispose(bool disposing) { if (disposing) { I18n.Changed -= UpdateTip; _tip.Dispose(); } base.Dispose(disposing); }
         protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); }
@@ -845,14 +845,19 @@ namespace ClclModerno
             var g = e.Graphics;
             Fill.Bg(this, g, Theme.Bg);
             Theme.Smooth(g);
-            float cx = Width / 2f;
+            float cx = Width / 2f, cy = Height / 2f;
             if (_hover || _down)
             {
-                Theme.FillRound(g, _down ? Theme.Accent : Theme.Border, new RectangleF(cx - Theme.Sf(1.5f), Theme.S(6), Theme.Sf(3), Height - Theme.S(12)), Theme.Sf(1.5f));
+                Theme.FillRound(g, _down ? Theme.Accent : Color.FromArgb(Theme.IsDark ? 120 : 140, Theme.Accent), new RectangleF(cx - Theme.Sf(1.5f), Theme.S(6), Theme.Sf(3), Height - Theme.S(12)), Theme.Sf(1.5f));
             }
-            // alça no meio
-            var dotBrush = Theme.BrushOf(_hover || _down ? Theme.Text : Theme.Faint);
-            for (int i = -1; i <= 1; i++) g.FillEllipse(dotBrush, cx - Theme.Sf(1.5f), Height / 2f + i * Theme.Sf(6) - Theme.Sf(1.5f), Theme.Sf(3), Theme.Sf(3));
+            // cápsula central de redimensionamento com pontos/setas para deixar óbvio onde puxar
+            float pillW = Theme.Sf(8), pillH = Theme.Sf(_hover || _down ? 44 : 36);
+            var pill = new RectangleF(cx - pillW / 2f, cy - pillH / 2f, pillW, pillH);
+            Theme.FillAndDrawRound(g, _down ? Theme.Selected : (_hover ? Theme.Hover : Theme.Surface2),
+                _down || _hover ? Theme.Accent : Theme.Border, pill, pillW / 2f, 1f);
+            var dotBrush = Theme.BrushOf(_down ? Theme.AccentText : (_hover ? Theme.Text : Theme.SubText));
+            for (int i = -2; i <= 2; i++)
+                g.FillEllipse(dotBrush, cx - Theme.Sf(1.4f), cy + i * Theme.Sf(5.2f) - Theme.Sf(1.4f), Theme.Sf(2.8f), Theme.Sf(2.8f));
         }
     }
 

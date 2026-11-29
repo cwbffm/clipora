@@ -7,6 +7,9 @@ namespace ClclModerno
     {
         public static readonly bool IsWindows = Environment.OSVersion.Platform == PlatformID.Win32NT;
 
+        public const int WM_CLOSE = 0x0010;
+        public const int WM_QUERYENDSESSION = 0x0011;
+        public const int WM_ENDSESSION = 0x0016;
         public const int WM_HOTKEY = 0x0312;
         public const int WM_CLIPBOARDUPDATE = 0x031D;
         public const int MOD_ALT = 0x1, MOD_CONTROL = 0x2, MOD_SHIFT = 0x4, MOD_WIN = 0x8, MOD_NOREPEAT = 0x4000;

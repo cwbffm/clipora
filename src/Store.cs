@@ -236,15 +236,15 @@ namespace ClclModerno
         public string Abbrev = "";  // abreviação que expande sozinha (ex.: ;ass)
         public int HotMods, HotKey;  // atalho global próprio (0 = nenhum)
 
-        string _searchCache, _cacheName, _cacheText, _cacheFolder;
+        string _searchCache, _cacheName, _cacheText, _cacheFolder, _cacheAbbrev;
         public string SearchText
         {
             get
             {
-                if (_searchCache != null && _cacheName == Name && _cacheText == Text && _cacheFolder == Folder)
+                if (_searchCache != null && _cacheName == Name && _cacheText == Text && _cacheFolder == Folder && _cacheAbbrev == Abbrev)
                     return _searchCache;
-                _cacheName = Name; _cacheText = Text; _cacheFolder = Folder;
-                string raw = (Name ?? "") + " " + (Text ?? "") + " " + (Folder ?? "");
+                _cacheName = Name; _cacheText = Text; _cacheFolder = Folder; _cacheAbbrev = Abbrev;
+                string raw = (Name ?? "") + " " + (Text ?? "") + " " + (Folder ?? "") + " " + (Abbrev ?? "");
                 _searchCache = EmojiData.Normalize(raw.Length > 4096 ? raw.Substring(0, 4096) : raw);
                 return _searchCache;
             }

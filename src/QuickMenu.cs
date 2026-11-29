@@ -180,7 +180,6 @@ namespace ClclModerno
             _historyDirty = false;
             _lastClips = null;
             _lastTemplates = null;
-            _searchText.Clear();
             _menu = NewMenu();
             _menu.AllowResize = true;
             _menu.RowWidth = Math.Max(Theme.S(180), MenuW - Theme.S(8));
@@ -388,21 +387,8 @@ namespace ClclModerno
         }
 
         // ---------- corpo (muda com o filtro) ----------
-        readonly Dictionary<string, string> _searchText = new Dictionary<string, string>();
         List<ClipItem> _lastClips;
         List<Template> _lastTemplates;
-
-        bool Matches(string value, string query)
-        {
-            if (string.IsNullOrEmpty(value)) return false;
-            string normalized;
-            if (!_searchText.TryGetValue(value, out normalized))
-            {
-                normalized = Transforms.RemoveAccents(value).ToLowerInvariant();
-                if (value.Length <= 1024 && _searchText.Count < 512) _searchText[value] = normalized;
-            }
-            return normalized.Contains(query);
-        }
 
         void BuildBody()
         {
@@ -418,11 +404,10 @@ namespace ClclModerno
             List<Template> tps = null;
             if (q.Length > 0 && !q.StartsWith(":"))
             {
-                var nq = Transforms.RemoveAccents(q).ToLowerInvariant();
-                Func<string, bool> hit = t => Matches(t, nq);
-                clips = allHistory.Where(h => !(h.Sensitive && !h.Reveal) && (hit(h.Text) || hit(h.Source) || hit(h.Preview)))
+                var words = EmojiData.Normalize(q).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                clips = allHistory.Where(h => !(h.Sensitive && !h.Reveal) && words.All(w => h.SearchText.Contains(w)))
                     .Take(Math.Max(n, 15)).ToList();
-                tps = _store.Templates.Where(t => hit(t.Name) || hit(t.Text) || hit(t.Abbrev)).Take(8).ToList();
+                tps = _store.Templates.Where(t => words.All(w => t.SearchText.Contains(w))).Take(8).ToList();
                 if (_lastClips != null && clips.SequenceEqual(_lastClips) && tps.SequenceEqual(_lastTemplates)) return;
             }
             _lastClips = clips;
@@ -466,10 +451,10 @@ namespace ClclModerno
 
                 if (tps.Count > 0)
                 {
-                    _menu.Items.Add(Caption("Modelos"));
+                    _menu.Items.Add(Caption(I18n.T("Modelos")));
                     foreach (var t in tps) _menu.Items.Add(TemplateEntry(t, true));
                 }
-                if (clips.Count == 0 && tps.Count == 0) _menu.Items.Add(new MenuRow(RowHeight, "Nada encontrado") { Enabled = false });
+                if (clips.Count == 0 && tps.Count == 0) _menu.Items.Add(new MenuRow(RowHeight, I18n.T("Nada encontrado")) { Enabled = false });
                 _menu.AttachFooter(); _menu.ResumeLayout();
                 return;
             }
@@ -518,10 +503,10 @@ namespace ClclModerno
         {
             var actions = new[]
             {
-                new { Hint = "Captura de tela", Key = Settings.HotkeyToText(settings.SnipMods, settings.SnipKey), Glyph = "\uE722", Run = StartCapture, Enabled = true, Danger = false },
-                new { Hint = "Abrir janela completa", Key = settings.FullKey == 0 ? "" : Settings.HotkeyToText(settings.FullMods, settings.FullKey), Glyph = "\uE8A7", Run = OpenFull, Enabled = true, Danger = false },
-                new { Hint = "Limpar todo o histórico", Key = "", Glyph = "\uE74D", Run = ClearHistory, Enabled = _store.History.Count > 0, Danger = true },
-                new { Hint = "Configurações", Key = "", Glyph = Theme.GSettings, Run = OpenSettings, Enabled = true, Danger = false }
+                new { Hint = I18n.T("Captura de tela"), Key = Settings.HotkeyToText(settings.SnipMods, settings.SnipKey), Glyph = "\uE722", Run = StartCapture, Enabled = true, Danger = false },
+                new { Hint = I18n.T("Abrir janela completa"), Key = settings.FullKey == 0 ? "" : Settings.HotkeyToText(settings.FullMods, settings.FullKey), Glyph = "\uE8A7", Run = OpenFull, Enabled = true, Danger = false },
+                new { Hint = I18n.T("Limpar todo o histórico"), Key = "", Glyph = "\uE74D", Run = ClearHistory, Enabled = _store.History.Count > 0, Danger = true },
+                new { Hint = I18n.T("Configurações"), Key = "", Glyph = Theme.GSettings, Run = OpenSettings, Enabled = true, Danger = false }
             };
             int height = Theme.S(28);
             int gap = Theme.S(6), buttonWidth = Theme.S(34);
@@ -610,11 +595,11 @@ namespace ClclModerno
             try
             {
                 var entries = Directory.EnumerateFileSystemEntries(path).Take(200).OrderBy(Path.GetFileName, StringComparer.CurrentCultureIgnoreCase).ToArray();
-                if (entries.Length == 0) menu.DropDownItems.Add(new MenuRow(RowHeight, "Pasta vazia") { Enabled = false });
+                if (entries.Length == 0) menu.DropDownItems.Add(new MenuRow(RowHeight, I18n.T("Pasta vazia")) { Enabled = false });
                 else AddFileEntries(menu, entries);
             }
             catch (IOException) { menu.DropDownItems.Add(new MenuRow(RowHeight, I18n.T("Pasta indisponível")) { Enabled = false }); }
-            catch (UnauthorizedAccessException) { menu.DropDownItems.Add(new MenuRow(RowHeight, "Pasta sem acesso") { Enabled = false }); }
+            catch (UnauthorizedAccessException) { menu.DropDownItems.Add(new MenuRow(RowHeight, I18n.T("Pasta sem acesso")) { Enabled = false }); }
         }
 
         void AddFileEntries(ToolStripMenuItem menu, string[] paths)
@@ -628,7 +613,7 @@ namespace ClclModerno
             for (int start = 0; start < paths.Length; start += pageSize)
             {
                 int first = start, end = Math.Min(start + pageSize, paths.Length);
-                var group = Sub("Itens " + (first + 1) + " a " + end, Theme.GFolder);
+                var group = Sub(I18n.F("Itens {0} a {1}", first + 1, end), Theme.GFolder);
                 PopulateOnOpening(group, () =>
                 {
                     for (int i = first; i < end; i++) group.DropDownItems.Add(FileEntry(paths[i]));
@@ -702,7 +687,7 @@ namespace ClclModerno
 
         ToolStripMenuItem TemplatesMenu()
         {
-            var root = (MenuRow)Sub("Modelos", Theme.GFolder);
+            var root = (MenuRow)Sub(I18n.T("Modelos"), Theme.GFolder);
             root.Image = Glyph(Theme.GFolder, Theme.AccentText, true);
             root.ClipColor = Theme.Accent;
             root.Tag = "Modelos";
@@ -713,7 +698,7 @@ namespace ClclModerno
 
         void PopulateOnOpening(ToolStripMenuItem menu, Action populate)
         {
-            var placeholder = new MenuRow(RowHeight, "Carregando…") { Enabled = false };
+            var placeholder = new MenuRow(RowHeight, I18n.T("Carregando…")) { Enabled = false };
             menu.DropDownItems.Add(placeholder);
             menu.DropDownOpening += (sender, args) =>
             {
@@ -727,7 +712,7 @@ namespace ClclModerno
         void PopulateTemplates(ToolStripMenuItem root)
         {
             var tps = _store.Templates;
-            if (tps.Count == 0) { root.DropDownItems.Add(new MenuRow(RowHeight, "Nenhum modelo — crie na janela completa") { Enabled = false }); return; }
+            if (tps.Count == 0) { root.DropDownItems.Add(new MenuRow(RowHeight, I18n.T("Nenhum modelo — crie na janela completa")) { Enabled = false }); return; }
             var paths = tps.Select(t => new KeyValuePair<string, Template>((t.Folder ?? "").Trim('/'), t));
             PopulateTemplateFolder(root, paths);
         }
@@ -895,9 +880,16 @@ namespace ClclModerno
                     }
                     catch { }
                 }));
-            if (it.Kind == ClipKind.Image)
-                m.Items.Add(Cmd(I18n.T("Extrair texto (OCR)"), "\uE8C1", "",
-                    () => OcrService.CopyRecognizedText(() => OcrService.ExtractFromPng(it.ImagePng))));
+            if (ImagePreview.CanShow(it))
+                m.Items.Add(Cmd(I18n.T("Extrair texto (OCR)"), "\uE8C1", "", () =>
+                {
+                    if (it.ImagePng != null) OcrService.CopyRecognizedText(() => OcrService.ExtractFromPng(it.ImagePng));
+                    else OcrService.CopyRecognizedText(() =>
+                    {
+                        using (var bmp = ImagePreview.Create(it, 2400, 2400))
+                            return bmp != null ? OcrService.ExtractText(bmp) : "";
+                    });
+                }));
             if (it.Kind == ClipKind.Files)
                 m.Items.Add(Cmd(I18n.T("Mostrar na pasta"), Theme.GFolder, "", () => { try { var first = (it.Text ?? "").Split('\n')[0].Trim().Replace("\"", ""); if (first.Length > 0 && !first.StartsWith(@"\\", StringComparison.Ordinal)) System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + first + "\""); } catch { } }));
             if (DeleteClip != null)

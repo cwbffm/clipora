@@ -28,7 +28,8 @@ namespace ClclModerno
         public event Action<int> ToneChanged;
         public event Action<string> ActionClicked;
         public event Action<ClipItem> ImageOpen;
-        Rectangle _imageRect;
+        Rectangle _imageRect, _zoomPillRect;
+        bool _zoomHover;
         readonly List<DarkButton> _buttons = new List<DarkButton>();
         readonly Segmented _sep = new Segmented();
         public event Action SeparatorChanged;
@@ -117,6 +118,8 @@ namespace ClclModerno
                     if (_full != null) { _full.Dispose(); _full = null; }
                     _fullFor = null;
                     _imageRect = Rectangle.Empty;
+                    _zoomPillRect = Rectangle.Empty;
+                    _zoomHover = false;
                     LoadImagePreview();
                 }
                 var entry = value as EmojiEntry;
@@ -157,8 +160,10 @@ namespace ClclModerno
             }
             else if (SingleActionRow)
             {
+                var it0 = (ClipItem)_item;
                 spec.Add(new[] { "paste", "Colar", "p" });
                 spec.Add(new[] { "copy", "Copiar" });
+                if (ImagePreview.CanShow(it0)) spec.Add(new[] { "view", "Ampliar" });
                 spec.Add(new[] { "more", "⋯" });
             }
             else if (_item is ClipItem)
@@ -169,7 +174,7 @@ namespace ClclModerno
                 if (it.Sensitive) spec.Add(new[] { "reveal", it.Reveal ? "Ocultar" : "Mostrar" });
                 spec.Add(new[] { "pin", it.Pinned ? "Desafixar" : "Fixar" });
                 if (it.Kind == ClipKind.Text && !it.Sensitive) spec.Add(new[] { "edit", "Editar" });
-                if (it.Kind == ClipKind.Image) spec.Add(new[] { "view", "Ampliar" });
+                if (ImagePreview.CanShow(it)) spec.Add(new[] { "view", "Ampliar" });
                 spec.Add(new[] { "more", "Mais…" });
                 spec.Add(new[] { "delete", "Excluir", "d" });
             }
@@ -237,12 +242,13 @@ namespace ClclModerno
             int pad = Theme.S(16), mLeft = card.Left + pad, w = Math.Max(1, card.Width - pad * 2), h = Theme.S(34), gap = Theme.S(6);
             if (_buttons.Count == 0) { _tones.Location = new Point(mLeft, card.Bottom - pad - Theme.S(28)); return; }
             int y2 = card.Bottom - pad - h;
-            if (SingleActionRow && _buttons.Count == 3)
+            if (SingleActionRow && (_buttons.Count == 3 || _buttons.Count == 4))
             {
-                int more = Theme.S(34), action = Math.Max(1, (w - more - gap * 2) / 2);
-                _buttons[0].SetBounds(mLeft, y2, action, h);
-                _buttons[1].SetBounds(_buttons[0].Right + gap, y2, action, h);
-                _buttons[2].SetBounds(card.Right - pad - more, y2, more, h);
+                int more = Theme.S(34), count = _buttons.Count - 1;
+                int action = Math.Max(1, (w - more - gap * count) / count);
+                for (int i = 0; i < count; i++)
+                    _buttons[i].SetBounds(mLeft + i * (action + gap), y2, action, h);
+                _buttons[count].SetBounds(card.Right - pad - more, y2, more, h);
             }
             else if (_buttons.Count == 1) { _buttons[0].SetBounds(mLeft, y2, w, h); }
             else
@@ -267,13 +273,30 @@ namespace ClclModerno
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            Cursor = _item is ClipItem && ((ClipItem)_item).Kind == ClipKind.Image && _imageRect.Contains(e.Location) ? Cursors.Hand : Cursors.Default;
+            var it = _item as ClipItem;
+            bool overImg = ImagePreview.CanShow(it) && (_imageRect.Contains(e.Location) || _zoomPillRect.Contains(e.Location));
+            Cursor = overImg ? Cursors.Hand : Cursors.Default;
+            if (overImg != _zoomHover) { _zoomHover = overImg; Invalidate(); }
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (_zoomHover) { _zoomHover = false; Invalidate(); }
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            var it = _item as ClipItem;
+            if (e.Button == MouseButtons.Left && ImagePreview.CanShow(it) && _zoomPillRect.Contains(e.Location) && ImageOpen != null)
+                ImageOpen(it);
         }
 
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             var it = _item as ClipItem;
-            if (it != null && it.Kind == ClipKind.Image && _imageRect.Contains(e.Location) && ImageOpen != null) ImageOpen(it);
+            if (ImagePreview.CanShow(it) && _imageRect.Contains(e.Location) && ImageOpen != null) ImageOpen(it);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -310,7 +333,7 @@ namespace ClclModerno
             else if (_item is EmojiEntry)
             {
                 DrawEmoji(g, (EmojiEntry)_item, area);
-                if (_tones.Visible) Theme.Text1(g, "TOM DE PELE", Theme.BadgeFont, Theme.Faint, new Rectangle(_tones.Left, _tones.Top - Theme.S(22), card.Width - pad * 2, Theme.S(18)));
+                if (_tones.Visible) Theme.Text1(g, I18n.T("TOM DE PELE"), Theme.BadgeFont, Theme.Faint, new Rectangle(_tones.Left, _tones.Top - Theme.S(22), card.Width - pad * 2, Theme.S(18)));
             }
         }
 
@@ -359,31 +382,41 @@ namespace ClclModerno
         void DrawClip(Graphics g, ClipItem it, Rectangle a)
         {
             _imageRect = Rectangle.Empty;
+            _zoomPillRect = Rectangle.Empty;
             string when = PopupForm.TimeAgo(it.Time) + " (" + it.Time.ToString("dd/MM/yyyy HH:mm") + ")";
-            string meta = "Copiado " + when + (string.IsNullOrEmpty(it.Source) ? "" : "\nde " + it.Source);
+            string meta = I18n.F("Copiado {0}", when) + (string.IsNullOrEmpty(it.Source) ? "" : "\n" + I18n.F("de {0}", it.Source));
             if (ImagePreview.CanShow(it))
             {
                 LoadImagePreview();
                 bool bitmap = it.Kind == ClipKind.Image;
                 if (bitmap || _loadingPreview || _full != null)
                 {
-                    int y = bitmap ? Heading(g, "Imagem", it.ImageW + " × " + it.ImageH + " pixels", a) :
-                        Heading(g, Path.GetFileName(it.Text), it.Type.Label, a);
+                    string dimText = bitmap ? it.ImageW + " × " + it.ImageH + " px"
+                        : (_full != null ? it.Type.Label + " · " + _full.Width + " × " + _full.Height + " px" : it.Type.Label);
+                    int y = bitmap ? Heading(g, I18n.T("Imagem"), dimText, a) :
+                        Heading(g, Path.GetFileName(it.Text), dimText, a);
                     if (_full != null)
                     {
-                        int boxH = a.Bottom - Theme.S(58) - y;
+                        int boxH = a.Bottom - Theme.S(46) - y;
                         if (boxH >= Theme.S(36))
                         {
                             var box = new Rectangle(a.X, y, a.Width, boxH);
-                            Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, box, Theme.Sf(9), 1f);
-                            int innerW = Math.Max(1, box.Width - Theme.S(16)), innerH = Math.Max(1, box.Height - Theme.S(16));
+                            Theme.FillAndDrawRound(g, Theme.Bg, _zoomHover ? Theme.Accent : Theme.Border, box, Theme.Sf(9), 1f);
+                            int innerW = Math.Max(1, box.Width - Theme.S(12)), innerH = Math.Max(1, box.Height - Theme.S(12));
                             float k = Math.Min((float)innerW / _full.Width, (float)innerH / _full.Height);
-                            k = Math.Min(k, 1f);
+                            // permite ampliar imagens pequenas até 1.5x na prévia para melhor visualização
+                            k = Math.Min(k, 1.5f);
                             int w = Math.Max(1, (int)(_full.Width * k)), h = Math.Max(1, (int)(_full.Height * k));
                             _imageRect = new Rectangle(box.X + (box.Width - w) / 2, box.Y + (box.Height - h) / 2, w, h);
+                            var oldMode = g.InterpolationMode;
+                            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
                             g.DrawImage(_full, _imageRect);
-                            if (bitmap && box.Bottom + Theme.S(18) <= a.Bottom - Theme.S(36))
-                                Theme.Text1(g, "Duplo clique para ampliar", Theme.Small, Theme.Faint, new Rectangle(box.X, box.Bottom + Theme.S(4), box.Width, Theme.S(16)), TextFormatFlags.HorizontalCenter);
+                            g.InterpolationMode = oldMode;
+                            int pillSz = Theme.S(28);
+                            _zoomPillRect = new Rectangle(box.Right - pillSz - Theme.S(8), box.Top + Theme.S(8), pillSz, pillSz);
+                            Theme.FillAndDrawRound(g, Color.FromArgb(_zoomHover ? 225 : 175, Theme.Surface),
+                                _zoomHover ? Theme.Accent : Theme.Border, _zoomPillRect, Theme.Sf(7), 1f);
+                            Theme.Glyph(g, "\uE740", _zoomPillRect, _zoomHover ? Theme.AccentText : Theme.Text, Theme.IconSmall);
                         }
                     }
                     Meta(g, meta, a);
@@ -405,7 +438,7 @@ namespace ClclModerno
                     var infoBox = new Rectangle(a.X, fieldY, a.Width, Math.Max(Theme.S(60), a.Bottom - Theme.S(44) - fieldY));
                     Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, infoBox, Theme.Sf(9), 1f);
                     int iy = infoBox.Y + Theme.S(10), ix = infoBox.X + Theme.S(12), iw = Math.Max(1, infoBox.Width - Theme.S(24));
-                    foreach (var field in new[] { new[] { "LOCAL", Path.GetDirectoryName(file) ?? file }, new[] { "TIPO", it.Type.Label + (Path.HasExtension(file) ? "  (" + Path.GetExtension(file) + ")" : "") } })
+                    foreach (var field in new[] { new[] { I18n.T("LOCAL"), Path.GetDirectoryName(file) ?? file }, new[] { I18n.T("TIPO"), it.Type.Label + (Path.HasExtension(file) ? "  (" + Path.GetExtension(file) + ")" : "") } })
                     {
                         if (iy + Theme.S(40) > infoBox.Bottom) break;
                         Theme.Text1(g, field[0], Theme.BadgeFont, Theme.Faint, new Rectangle(ix, iy, iw, Theme.S(16)));
