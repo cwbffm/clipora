@@ -49,6 +49,7 @@ namespace ClclModerno
             public event Action<Size> ResizeFinished;
             public event Action DragEnded;
             public bool Dragging { get { return _moving || _resizing; } }
+            public void RefreshGlass() { _glass.Capture(this); Invalidate(true); }
             public event Action<Point> MoveFinished;
             int FooterBarH { get { return Theme.S(42); } }
             int FooterBarTop { get { return Math.Max(0, ClientSize.Height - FooterBarH); } }

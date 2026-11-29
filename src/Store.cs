@@ -273,17 +273,14 @@ namespace ClclModerno
         public int PreviewW = 0;
         public int SidebarW = 0;
         public bool Abbreviations = true;
-        public bool AutoHide = false;
         public bool QuickMenu = true;          // o atalho abre o menu compacto (como no CLCL)
         public int MenuItems = 20;            // quantidade máxima de itens acessíveis no Alt+C (1..50)
         public int MenuVisibleItems = 10;     // itens visíveis na tela inicial do Alt+C (10 ou 20)
         public Point? MenuPosition;
         public int MenuFontPx = 0, MenuWidthPx = 0, MenuHeightPx = 0; // menu compacto em pixels (0 = automático)
-        public bool HideOnClickOut = true; // clicar fora da janela completa manda para a bandeja
         public int FullMods = Native.MOD_ALT | Native.MOD_SHIFT, FullKey = 0x43; // janela completa: Alt+Shift+C
         public bool WinCHotkey = false; // atalho extra Win+C (desligado por padrão para não conflitar no Windows 11)
         public bool WinPrtScnSaved = false; public int WinPrtScnPrev = -1;     // fechar a janela ao clicar fora / ao escolher um item
-        public bool CloseToTray = true;   // o X manda para a bandeja (senão, encerra o programa)
         public bool AlwaysOnTop = false;
         public bool AutoUpdate;
         public int Acrylic = 1;        // 0 desligado, 1 vidro suave, 2 acrílico, 3 vidro líquido
@@ -470,7 +467,6 @@ namespace ClclModerno
                     case "SidebarW": s.SidebarW = Math.Max(0, iv); break;
                     case "JoinSep": s.JoinSep = Math.Max(0, Math.Min(4, iv)); break;
                     case "Abbreviations": s.Abbreviations = v == "1"; break;
-                    case "AutoHide": s.AutoHide = v == "1"; break;
                     case "QuickMenu": s.QuickMenu = v == "1"; break;
                     case "MenuFontPx": s.MenuFontPx = Math.Max(0, Math.Min(64, iv)); break;
                     case "MenuWidthPx": s.MenuWidthPx = Math.Max(0, Math.Min(4000, iv)); break;
@@ -481,7 +477,6 @@ namespace ClclModerno
                             s.MenuPosition = new Point(mx, my);
                         break;
                     case "MenuHeightPx": s.MenuHeightPx = Math.Max(0, Math.Min(4000, iv)); break;
-                    case "HideOnClickOut": s.HideOnClickOut = v == "1"; break;
                     case "MenuItems": s.MenuItems = Math.Max(1, Math.Min(50, iv)); break;
                     case "MenuVisibleItems": menuVisibleSaved = true; s.MenuVisibleItems = iv >= 20 ? 20 : 10; break;
                     case "FullMods": s.FullMods = iv; break;
@@ -489,7 +484,6 @@ namespace ClclModerno
                     case "WinCHotkey": s.WinCHotkey = v == "1"; break;
                     case "WinPrtScnSaved": s.WinPrtScnSaved = v == "1"; break;
                     case "WinPrtScnPrev": s.WinPrtScnPrev = iv; break;
-                    case "CloseToTray": s.CloseToTray = v == "1"; break;
                     case "AlwaysOnTop": s.AlwaysOnTop = v == "1"; break;
                     case "AutoUpdate": s.AutoUpdate = v == "1"; break;
                     case "Acrylic": s.Acrylic = Math.Max(0, Math.Min(3, iv)); break;
@@ -562,14 +556,12 @@ namespace ClclModerno
             sb.AppendLine("SidebarW=" + s.SidebarW);
             sb.AppendLine("JoinSep=" + s.JoinSep);
             sb.AppendLine("Abbreviations=" + (s.Abbreviations ? 1 : 0));
-            sb.AppendLine("AutoHide=" + (s.AutoHide ? 1 : 0));
             sb.AppendLine("QuickMenu=" + (s.QuickMenu ? 1 : 0));
             sb.AppendLine("MenuScale2026=1");
             sb.AppendLine("MenuFontPx=" + s.MenuFontPx);
             sb.AppendLine("MenuWidthPx=" + s.MenuWidthPx);
             if (s.MenuPosition.HasValue) sb.AppendLine("MenuPosition=" + s.MenuPosition.Value.X + "," + s.MenuPosition.Value.Y);
             sb.AppendLine("MenuHeightPx=" + s.MenuHeightPx);
-            sb.AppendLine("HideOnClickOut=" + (s.HideOnClickOut ? 1 : 0));
             sb.AppendLine("MenuItems=" + s.MenuItems);
             sb.AppendLine("MenuVisibleItems=" + (s.MenuVisibleItems >= 20 ? 20 : 10));
             sb.AppendLine("FullMods=" + s.FullMods);
@@ -577,7 +569,6 @@ namespace ClclModerno
             sb.AppendLine("WinCHotkey=" + (s.WinCHotkey ? 1 : 0));
             sb.AppendLine("WinPrtScnSaved=" + (s.WinPrtScnSaved ? 1 : 0));
             sb.AppendLine("WinPrtScnPrev=" + s.WinPrtScnPrev);
-            sb.AppendLine("CloseToTray=" + (s.CloseToTray ? 1 : 0));
             sb.AppendLine("AlwaysOnTop=" + (s.AlwaysOnTop ? 1 : 0));
             sb.AppendLine("AutoUpdate=" + (s.AutoUpdate ? 1 : 0));
             sb.AppendLine("Acrylic=" + s.Acrylic);

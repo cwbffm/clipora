@@ -848,14 +848,8 @@ namespace ClclModerno
             if (result == null) return;
             if (ocr)
             {
-                string txt = OcrService.ExtractText(result);
-                result.Dispose();
-                if (txt == null) { Toast.Show("OCR", I18n.T("OCR indisponível neste Windows.")); return; }
-                if (txt.Length == 0) { Toast.Show("OCR", I18n.T("Nenhum texto encontrado na imagem.")); return; }
-                try { Clipboard.SetText(txt, TextDataFormat.UnicodeText); } catch { }
-                string pv = txt.Replace("\r", "").Replace("\n", " ");
-                if (pv.Length > 80) pv = pv.Substring(0, 80) + "…";
-                Toast.Show(I18n.T("Texto extraído (OCR) ✓"), pv);
+                using (result)
+                    await OcrService.CopyRecognizedTextAsync(() => OcrService.ExtractText(result));
                 return;
             }
             using (result)

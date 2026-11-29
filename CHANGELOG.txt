@@ -1,6 +1,12 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.43
+-------------
+• Mantém a janela aberta até minimizar ou fechar para a bandeja.
+• Preserva a preferência do Windows antes de assumir o Print Screen.
+• Executa OCR em segundo plano e corrige a posição do fundo acrílico do Alt+C.
+
 Versão 1.0.42
 -------------
 • Novo material da janela: Vidro líquido. Mais transparente que o Acrílico, sem granulado, com brilho diagonal, luz refletida na base e borda que pega luz dos dois lados. Vale para a janela, o Alt+C e os painéis.

@@ -175,49 +175,66 @@ namespace ClclModerno
             return _scene;
         }
 
-        /// <summary>Lê o que está atrás da janela (sem ela mesma), desfoca em segundo plano e redesenha.</summary>
+        static readonly object CaptureLock = new object();
+
         public void Capture(Control owner)
         {
-            if (!Theme.Glass || Theme.AcrylicLevel == 0 || !Native.IsWindows || SystemInformation.HighContrast || SystemInformation.TerminalServerSession) { Drop(); return; }
+            Drop();
+            if (!Theme.AcrylicOn || !Native.IsWindows || SystemInformation.HighContrast ||
+                SystemInformation.TerminalServerSession || !owner.IsHandleCreated || !owner.Visible) return;
+
+            int ticket = _ticket;
+            // O WinForms ainda pode reposicionar o menu durante o evento Opened.
+            owner.BeginInvoke((Action)(() => CaptureAfterLayout(owner, ticket)));
+        }
+
+        async void CaptureAfterLayout(Control owner, int ticket)
+        {
+            if (ticket != _ticket || owner.IsDisposed || !owner.Visible) return;
             var top = owner.TopLevelControl ?? owner;
-            if (!owner.IsHandleCreated || !top.IsHandleCreated || !owner.Visible) return;
+            if (!top.IsHandleCreated) return;
+            var handle = top.Handle;
             var bounds = owner.RectangleToScreen(owner.ClientRectangle);
             if (bounds.Width < 8 || bounds.Height < 8) return;
-            if (!Native.ExcludeFromCapture(top.Handle, true)) return; // Windows antigo: fica só com as manchas de cor
-            Bitmap raw = null;
+
+            Bitmap blurred;
             try
             {
-                raw = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppArgb);
-                using (var g = Graphics.FromImage(raw)) CapNative.CopyScreen(g, bounds);
-            }
-            catch { if (raw != null) { raw.Dispose(); raw = null; } }
-            finally { Native.ExcludeFromCapture(top.Handle, false); }
-            if (raw == null) return;
-            int ticket = ++_ticket;
-            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
-            {
-                Bitmap blurred = null;
-                try { blurred = Acrylic.Blur(raw); } catch { }
-                finally { raw.Dispose(); }
-                if (blurred == null) return;
-                try
+                blurred = await System.Threading.Tasks.Task.Run(() =>
                 {
-                    owner.BeginInvoke((Action)(() =>
+                    if (ticket != System.Threading.Volatile.Read(ref _ticket)) return null;
+                    using (var raw = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppArgb))
                     {
-                        if (ticket != _ticket || owner.IsDisposed) { blurred.Dispose(); return; }
-                        if (_blur != null) _blur.Dispose();
-                        _blur = blurred;
-                        owner.Invalidate(true);
-                    }));
-                }
-                catch { blurred.Dispose(); }
-            });
+                        lock (CaptureLock)
+                        {
+                            if (ticket != System.Threading.Volatile.Read(ref _ticket) || !Native.ExcludeFromCapture(handle, true)) return null;
+                            try
+                            {
+                                using (var graphics = Graphics.FromImage(raw)) CapNative.CopyScreen(graphics, bounds);
+                            }
+                            finally { Native.ExcludeFromCapture(handle, false); }
+                        }
+                        return Acrylic.Blur(raw);
+                    }
+                });
+            }
+            catch (Exception) { return; } // o material usa as cores do tema se a captura falhar
+
+            if (blurred == null) return;
+            if (ticket != _ticket || owner.IsDisposed || !owner.Visible || !Theme.AcrylicOn ||
+                owner.RectangleToScreen(owner.ClientRectangle) != bounds)
+            {
+                blurred.Dispose();
+                return;
+            }
+            _blur = blurred;
+            owner.Invalidate(true);
         }
 
         /// <summary>Esquece o fundo de trás (a janela foi para outro lugar ou o acrílico foi desligado).</summary>
         public void Drop()
         {
-            ++_ticket;
+            System.Threading.Interlocked.Increment(ref _ticket);
             if (_blur != null) { _blur.Dispose(); _blur = null; }
         }
 

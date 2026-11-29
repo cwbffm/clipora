@@ -57,11 +57,10 @@ namespace ClclModerno
         readonly HotkeyBox _prevKey = new HotkeyBox(), _fullKey = new HotkeyBox(), _mHotkey = new HotkeyBox();
         readonly Segmented _quickMode = new Segmented(), _mVisible = new Segmented(), _mHotPreset = new Segmented();
         readonly NumericUpDown _mFont = new NumericUpDown(), _mW = new NumericUpDown(), _mH = new NumericUpDown(), _mItems = new NumericUpDown();
-        readonly ToggleSwitch _clickOut = new ToggleSwitch();
         readonly ToggleSwitch _secrets = new ToggleSwitch(), _abbr = new ToggleSwitch();
         readonly NumericUpDown _secretMin = new NumericUpDown();
         string _syncFolder;
-        readonly ToggleSwitch _cleanLinks = new ToggleSwitch(), _autoHide = new ToggleSwitch(), _closeTray = new ToggleSwitch(), _onTop = new ToggleSwitch(), _winC = new ToggleSwitch();
+        readonly ToggleSwitch _cleanLinks = new ToggleSwitch(), _onTop = new ToggleSwitch(), _winC = new ToggleSwitch();
         readonly HotkeyBox _plainKey = new HotkeyBox();
         readonly List<Action> _rebindLang = new List<Action>();
 
@@ -167,12 +166,6 @@ namespace ClclModerno
             y = Block(pg, y, "Onde abrir a janela", "Perto do mouse, do cursor de texto, no centro, ou no último lugar para onde você arrastou a janela.", _pos);
             _autoPaste.Checked = s.AutoPaste;
             y = Row(pg, y, "Colar automaticamente", "Ao escolher um item, cola direto no programa em que você estava.", _autoPaste, 0);
-            _closeTray.Checked = s.CloseToTray;
-            y = Row(pg, y, "Botão fechar (X) manda para a bandeja", "Desligado: o X encerra o programa. Ligado: ele continua rodando perto do relógio.", _closeTray, 0);
-            _clickOut.Checked = s.HideOnClickOut;
-            y = Row(pg, y, "Clicar fora manda a janela para a bandeja", "Ao clicar em outro programa, a janela completa vai para perto do relógio. Escolher um emoji ou item não conta como clicar fora.", _clickOut, 0);
-            _autoHide.Checked = s.AutoHide;
-            y = Row(pg, y, "Fechar ao escolher um item", "Ligado: a janela some depois de colar. Desligado: continua aberta para escolher mais.", _autoHide, 0);
             _onTop.Checked = s.AlwaysOnTop;
             y = Row(pg, y, "Manter a janela sempre por cima", "Fica na frente das outras janelas.", _onTop, 0);
             _startup.Checked = s.StartWithWindows;
@@ -1032,13 +1025,10 @@ namespace ClclModerno
             s.SkinTone = _tone.Selected;
             if (s.PopupPos != _pos.Selected) s.PopupMoved = false;
             s.PopupPos = _pos.Selected;
-            s.CloseToTray = _closeTray.Checked;
-            s.AutoHide = _autoHide.Checked;
             s.QuickMenu = _quickMode.Selected == 0;
             s.FullMods = _fullKey.Mods; s.FullKey = _fullKey.Key;
             s.WinCHotkey = _winC.Checked;
             s.MenuWidthPx = _mW.Value == 0 ? 0 : Math.Max(200, (int)_mW.Value); s.MenuHeightPx = _mH.Value == 0 ? 0 : Math.Max(200, (int)_mH.Value); s.MenuFontPx = _mFont.Value == 0 ? 0 : Math.Max(9, (int)_mFont.Value); s.MenuItems = (int)_mItems.Value; s.MenuVisibleItems = _mVisible.Selected == 1 ? 20 : 10;
-            s.HideOnClickOut = _clickOut.Checked;
             s.AlwaysOnTop = _onTop.Checked;
             s.CleanLinks = _cleanLinks.Checked;
             if (_prevKey.Key != 0) { s.PrevMods = _prevKey.Mods; s.PrevKey = _prevKey.Key; }

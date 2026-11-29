@@ -151,7 +151,12 @@ namespace ClclModerno
             Point location = _centered
                 ? new Point(area.Left + (area.Width - _menu.Width) / 2, area.Top + (area.Height - _menu.Height) / 2)
                 : _at;
-            _menu.Location = FitPosition(location, _menu.Size, area);
+            var position = FitPosition(location, _menu.Size, area);
+            if (_menu.Location != position)
+            {
+                _menu.Location = position;
+                _menu.RefreshGlass();
+            }
         }
 
         static Point FitPosition(Point point, Size size, Rectangle area)
@@ -181,6 +186,7 @@ namespace ClclModerno
             _menu.RowWidth = Math.Max(Theme.S(180), MenuW - Theme.S(8));
             _menu.MoveFinished += position =>
             {
+                _menu.RefreshGlass();
                 _store.Settings.MenuPosition = position;
                 _at = position;
                 _centered = false;
@@ -884,16 +890,8 @@ namespace ClclModerno
                     catch { }
                 }));
             if (it.Kind == ClipKind.Image)
-                m.Items.Add(Cmd(I18n.T("Extrair texto (OCR)"), "\uE8C1", "", () =>
-                {
-                    string ocrTxt = OcrService.ExtractFromPng(it.ImagePng);
-                    if (ocrTxt == null) { Toast.Show("OCR", I18n.T("OCR indisponível neste Windows.")); return; }
-                    if (ocrTxt.Length == 0) { Toast.Show("OCR", I18n.T("Nenhum texto encontrado na imagem.")); return; }
-                    try { Clipboard.SetText(ocrTxt, TextDataFormat.UnicodeText); } catch { }
-                    string pv = ocrTxt.Replace("\r", "").Replace("\n", " ");
-                    if (pv.Length > 80) pv = pv.Substring(0, 80) + "…";
-                    Toast.Show(I18n.T("Texto extraído (OCR) ✓"), pv);
-                }));
+                m.Items.Add(Cmd(I18n.T("Extrair texto (OCR)"), "\uE8C1", "",
+                    () => OcrService.CopyRecognizedText(() => OcrService.ExtractFromPng(it.ImagePng))));
             if (it.Kind == ClipKind.Files)
                 m.Items.Add(Cmd(I18n.T("Mostrar na pasta"), Theme.GFolder, "", () => { try { var first = (it.Text ?? "").Split('\n')[0].Trim().Replace("\"", ""); if (first.Length > 0 && !first.StartsWith(@"\\", StringComparison.Ordinal)) System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + first + "\""); } catch { } }));
             if (DeleteClip != null)

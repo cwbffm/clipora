@@ -34,7 +34,6 @@ namespace ClclModerno
                     if (HasMulti) _history.ClearMulti();
                     else if (!searchEmpty) _search.Box.Text = "";
                     else if (t == TabHistory && IsBrowsingHistoryFolder) BackHistoryFolder();
-                    else HidePopup();
                     return true;
                 case Keys.F11:
                     ToggleMaximize();
@@ -333,7 +332,6 @@ namespace ClclModerno
                 if (HasMulti)
                 {
                     string joined = _store.Join(MultiItems());
-                    HideAfterPick();
                     if (PasteText != null) PasteText(joined, mode);
                     return;
                 }
@@ -344,7 +342,6 @@ namespace ClclModerno
                     OpenHistoryFolder(it);
                     return;
                 }
-                HideAfterPick();
                 if (PasteClip != null) PasteClip(it, mode);
                 return;
             }
@@ -352,7 +349,6 @@ namespace ClclModerno
             if (sel is FolderRef) { OpenFolder(((FolderRef)sel).Path); return; }
             var tp = sel as Template;
             if (tp == null) return;
-            HideAfterPick();
             int cursorBack;
             string expanded = Store.ExpandTemplate(tp.Text, CurrentClipboardText(), out cursorBack);
             if (PasteTextWithCursor != null) PasteTextWithCursor(expanded, mode, cursorBack);
@@ -364,8 +360,6 @@ namespace ClclModerno
             if (e.IsText) _store.Settings.RecentSymbols = PushRecent(_store.Settings.RecentSymbols, e.Char, '\u001F', 30);
             else _store.Settings.RecentEmojis = PushRecent(_store.Settings.RecentEmojis, e.Char, '|', 36);
             if (DataChanged != null) DataChanged();
-            _closeAfterEmojiCopy = Visible;
-            HideAfterPick();
             if (PasteText != null) PasteText(e.Char, mode);
         }
 
@@ -381,22 +375,16 @@ namespace ClclModerno
         {
             var b = e.Parent ?? e;
             if (b.IsText || b.Skins == null) return;
-            _suspendHide = true;
-            try
+            using (var vp = new VariantPicker(e))
             {
-                using (var vp = new VariantPicker(e))
+                var wa = Screen.FromPoint(screen).WorkingArea;
+                vp.Location = new Point(Math.Min(screen.X, wa.Right - vp.Width - 4), Math.Min(screen.Y + 4, wa.Bottom - vp.Height - 4));
+                if (vp.ShowDialog(this) == DialogResult.OK && vp.Result != null)
                 {
-                    var wa = Screen.FromPoint(screen).WorkingArea;
-                    vp.Location = new Point(Math.Min(screen.X, wa.Right - vp.Width - 4), Math.Min(screen.Y + 4, wa.Bottom - vp.Height - 4));
-                    if (vp.ShowDialog(this) == DialogResult.OK && vp.Result != null)
-                    {
-                        _suspendHide = false;
-                        ChooseEmoji(vp.Result, PasteMode.Auto);
-                        return;
-                    }
+                    ChooseEmoji(vp.Result, PasteMode.Auto);
+                    return;
                 }
             }
-            finally { _suspendHide = false; }
             if (Visible) { Activate(); _search.Box.Focus(); }
         }
 
@@ -494,9 +482,8 @@ namespace ClclModerno
 
         T RunModal<T>(Func<T> f)
         {
-            _suspendHide = true;
             try { return f(); }
-            finally { _suspendHide = false; if (Visible) { Activate(); _search.Box.Focus(); } }
+            finally { if (Visible) { Activate(); _search.Box.Focus(); } }
         }
 
         bool Confirm(string text, bool infoOnly = false) { return RunModal(() => DarkDialog.Confirm(this, text, infoOnly)); }
@@ -543,10 +530,10 @@ namespace ClclModerno
 
         void EditHistoryText()
         {
-            EditClipItem(_history.SelectedItem as ClipItem, false);
+            EditClipItem(_history.SelectedItem as ClipItem);
         }
 
-        public void EditClipItem(ClipItem it, bool fromQuickMenu)
+        public void EditClipItem(ClipItem it)
         {
             if (it == null || it.Kind != ClipKind.Text || (it.Sensitive && !it.Reveal)) return;
             bool pasteNow = false;
@@ -573,7 +560,6 @@ namespace ClclModerno
             }
             if (pasteNow)
             {
-                if (fromQuickMenu) HidePopup(); else HideAfterPick();
                 if (PasteClip != null) PasteClip(it, PasteMode.Auto);
             }
         }

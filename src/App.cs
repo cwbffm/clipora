@@ -17,7 +17,6 @@ namespace ClclModerno
         SnipService _snip;
         KeyboardShortcutOverride _prtHook, _winCHook;
         QuickMenu _quick;
-        ClickOutsideHook _clickHook;
         bool _snipOk = true;
         string _snipNote;
         bool _prevOk = true;
@@ -65,7 +64,6 @@ namespace ClclModerno
             _popup.OpenSettings += ShowSettings;
             HotkeyBox.EditingChanged += OnHotkeyEditingChanged;
             _popup.DataChanged += ScheduleSave;
-            _popup.CloseRequested += () => { if (_store.Settings.CloseToTray) _popup.HidePopup(); else Exit(); };
             // avisado pelo Windows quando a janela ativa muda, em vez de verificar 4 vezes por segundo
             _fgHook = Native.WatchForeground(TrackForeground);
             if (_fgHook == IntPtr.Zero) { _fgTimer.Tick += (s2, e2) => TrackForeground(); _fgTimer.Start(); }
@@ -94,17 +92,8 @@ namespace ClclModerno
                 DeleteClip = it => { _store.History.Remove(it); ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory(); },
                 ToggleRevealClip = it => { it.Reveal = !it.Reveal; _popup.RefreshData(); _quick.RefreshHistory(); },
                 SaveAsTemplate = it => { OpenPopup(false, true); _popup.SaveClipAsTemplate(it); },
-                EditClip = it => { bool wasHidden = !_popup.Visible; if (wasHidden) OpenPopup(false, true); _popup.EditClipItem(it, wasHidden); },
+                EditClip = it => { bool wasHidden = !_popup.Visible; if (wasHidden) OpenPopup(false, true); _popup.EditClipItem(it); },
             };
-            _clickHook = new ClickOutsideHook(_popup)
-            {
-                Clicked = p =>
-                {
-                    if (!_popup.CanAutoHide || _popup.Bounds.Contains(p)) return;
-                    _popup.ClickedOutside(Native.WindowAt(p));
-                }
-            };
-            _popup.VisibleChanged += (s2, e2) => { if (_popup.Visible) _clickHook.Start(); else _clickHook.Stop(); };
             _winCHook = new KeyboardShortcutOverride(_popup, 0x43) { Mods = Native.MOD_WIN, Pressed = () => { Native.MaskMenuKey(); OpenPopup(true); } };
             _prtHook = new KeyboardShortcutOverride(_popup, 0x2C) { Pressed = CaptureFromHotkey };
             _popup.CaptureRequested += () => Delay(200, () => _snip.Begin());
@@ -175,7 +164,7 @@ namespace ClclModerno
             menu.ShowCheckMargin = true;
             _tray.ContextMenuStrip = menu;
             _tray.Icon = AppIcon;
-            _tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) { if (_popup.Visible) _popup.HidePopup(); else OpenPopup(false); } };
+            _tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) { if (_popup.Visible) _popup.BringToFrontNow(); else OpenPopup(false); } };
             UpdateTray();
             _tray.Visible = true;
             if (_store.HistoryQuarantine != null)
@@ -240,10 +229,7 @@ namespace ClclModerno
                 _snip.Begin(afterSnapshot: _quick.Close);
                 return;
             }
-            if (!_popup.Visible) { _snip.Begin(); return; }
-            _popup.HidePopupIfAuto();
-            if (_popup.Visible) _snip.Begin();
-            else Delay(60, () => _snip.Begin());
+            _snip.Begin();
         }
 
         const string CaptureTokenFormat = "Clipora.CaptureToken";
@@ -380,18 +366,32 @@ namespace ClclModerno
                     if (!restore)
                     {
                         var cur = k.GetValue("PrintScreenKeyForSnippingEnabled");
-                        if (!st.WinPrtScnSaved) { st.WinPrtScnPrev = cur is int ? (int)cur : -1; st.WinPrtScnSaved = true; ScheduleSave(); }
+                        if (!st.WinPrtScnSaved)
+                        {
+                            lock (_prefLock)
+                            {
+                                st.WinPrtScnPrev = cur is int ? (int)cur : -1;
+                                st.WinPrtScnSaved = true;
+                                try { _store.SaveSettings(); }
+                                catch { st.WinPrtScnSaved = false; throw; }
+                            }
+                        }
                         if (!(cur is int) || (int)cur != 0) k.SetValue("PrintScreenKeyForSnippingEnabled", 0, RegistryValueKind.DWord);
                     }
                     else if (st.WinPrtScnSaved)
                     {
                         if (st.WinPrtScnPrev >= 0) k.SetValue("PrintScreenKeyForSnippingEnabled", st.WinPrtScnPrev, RegistryValueKind.DWord);
                         else k.DeleteValue("PrintScreenKeyForSnippingEnabled", false);
-                        st.WinPrtScnSaved = false; ScheduleSave();
+                        lock (_prefLock)
+                        {
+                            st.WinPrtScnSaved = false;
+                            try { _store.SaveSettings(); }
+                            catch { st.WinPrtScnSaved = true; throw; }
+                        }
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { LogPreferenceFailure("WindowsPrintScreen", ex); }
         }
 
         /// <summary>Enquanto o usuário escolhe um atalho, os atalhos globais ficam desligados (senão o Print Screen dispararia a captura).</summary>
@@ -420,8 +420,9 @@ namespace ClclModerno
                 // Print Screen: assume a tecla no lugar do Windows (gancho de teclado)
                 _prtHook.Mods = s.SnipMods;
                 _snipOk = _prtHook.Start();
-                if (s.SnipMods == 0) WindowsPrintScreen(false);
+
                 if (!_snipOk) _snipOk = Native.RegisterHotKey(_msg.Handle, SNIP_ID, s.SnipMods | Native.MOD_NOREPEAT, s.SnipKey);
+                WindowsPrintScreen(!_snipOk || s.SnipMods != 0);
             }
             else
             {
@@ -516,8 +517,7 @@ namespace ClclModerno
             }
             if (_popup.Visible)
             {
-                // já aberta: se está na frente, esconde; se está atrás, traz para a frente
-                if (fg == _popup.Handle) { _popup.HidePopup(); return; }
+                // Uma janela já aberta só precisa voltar ao primeiro plano.
                 if (fromHotkey && !IsOurWindow(fg)) _prevWindow = fg;
                 _popup.BringToFrontNow();
                 return;
@@ -549,7 +549,6 @@ namespace ClclModerno
                 var saved = s.MenuPosition.Value;
                 if (Screen.AllScreens.Any(screen => screen.WorkingArea.Contains(saved))) at = saved;
             }
-            if (!_settingsOpen) _popup.HidePopup();
             try { _quick.Show(at, s.PopupPos == 2); }
             catch (Exception ex) { Warn(I18n.F("Não consegui abrir o menu: {0}", ex.Message)); OpenPopup(true, true); }
         }
@@ -750,7 +749,6 @@ namespace ClclModerno
             var target = preferredTarget != IntPtr.Zero && Native.IsWindow(preferredTarget) ? preferredTarget :
                 _lastExternal != IntPtr.Zero && Native.IsWindow(_lastExternal) ? _lastExternal : _prevWindow;
             if (target == IntPtr.Zero || !Native.IsWindow(target)) { Toast.Show(I18n.T("Copiado ✓"), I18n.T("Cole com Ctrl+V onde quiser.")); return; }
-            _popup.SuppressClickOut(1200); // colar não conta como "clicar fora"
             Native.ForceForeground(target);
             var t = new System.Windows.Forms.Timer { Interval = 90 };
             t.Tick += (s, e) =>
@@ -1177,7 +1175,6 @@ namespace ClclModerno
             UnregisterAllHotkeys();
             _winCHook.Stop();
             _prtHook.Stop();
-            _clickHook.Stop();
             WindowsPrintScreen(true); // ao sair, devolve o Print Screen para o Windows
             foreach (var id in _tplHot.Keys) Native.UnregisterHotKey(_msg.Handle, id);
             _expander.Stop();

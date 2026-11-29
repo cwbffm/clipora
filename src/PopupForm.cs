@@ -54,7 +54,6 @@ namespace ClclModerno
         readonly PreviewPane _preview;
         readonly Footer _footer = new Footer();
         readonly ContextMenuStrip _menu = new ContextMenuStrip();
-        bool _suspendHide;
         string _folder = "";
 
         public PopupForm(Store store)
@@ -184,7 +183,7 @@ namespace ClclModerno
             _preview.ActionClicked += OnPreviewAction;
             _preview.SeparatorChanged += () => { if (DataChanged != null) DataChanged(); };
             _preview.ImageOpen += it => RunModal(() => { using (var v = new ImageViewer(it)) v.ShowDialog(this); return 0; });
-            _header.CloseClicked += () => { if (CloseRequested != null) CloseRequested(); else HidePopup(); };
+            _header.CloseClicked += HidePopup;
             _header.MinimizeClicked += HidePopup;
             _split.Dragged += dx => { if (_splitStartW == 0) _splitStartW = PreviewWidth; int maxP = MaxPreviewWidth; _store.Settings.PreviewW = Math.Max(MinPreviewWidth, Math.Min(maxP, _splitStartW - dx)); PerformLayout(); Update(); };
             _split.DragEnded += () => { _splitStartW = 0; if (DataChanged != null) DataChanged(); };
@@ -220,7 +219,6 @@ namespace ClclModerno
             _menu.Opening += (s, e) => { if (_menu.IsHandleCreated) Native.ApplyFrame(_menu.Handle, Theme.IsDark, true); };
             _menu.Closed += (s, e) => _search.Box.Focus();
 
-            Deactivate += (s, e) => { if (CanAutoHide) BeginInvoke((Action)(() => ClickedOutside(Native.GetForegroundWindow()))); };
             Disposed += (sender, e) => { I18n.Changed -= ApplyLanguage; Theme.Changed -= OnThemeChanged; if (_animTimer != null) _animTimer.Dispose(); };
             Theme.Changed += OnThemeChanged;
             ApplySize();
@@ -483,7 +481,6 @@ namespace ClclModerno
             return null;
         }
 
-        public void SuspendHide(bool on) { _suspendHide = on; if (!on && Visible) { Activate(); _search.Box.Focus(); } }
 
         /// <summary>Depois das Configurações: mantém tamanho/posição, só reorganiza o conteúdo.</summary>
         public void AfterSettings(bool previewChanged)
@@ -645,6 +642,12 @@ namespace ClclModerno
 
         protected override void WndProc(ref Message m)
         {
+            if (m.Msg == 0x0112 && ((int)m.WParam.ToInt64() & 0xFFF0) == 0xF020)
+            {
+                HidePopup();
+                m.Result = IntPtr.Zero;
+                return;
+            }
             // Bloqueia ativação de menu do sistema ao pressionar Alt sozinho (SC_KEYMENU), evitando travamento/foco perdido
             if (m.Msg == 0x0112 && ((int)m.WParam.ToInt64() & 0xFFF0) == 0xF100) { m.Result = IntPtr.Zero; return; }
             if (CanResize && ResizeEdge.Handle(this, ref m)) return;
@@ -900,38 +903,6 @@ namespace ClclModerno
             else _search.Box.Focus();
         }
 
-        public event Action CloseRequested;
-
-        int _noHideUntil;
-        bool _closeAfterEmojiCopy;
-        /// <summary>Evita esconder a janela quando é o próprio Clipora que passa o foco (ao colar).</summary>
-        public void SuppressClickOut(int ms) { _noHideUntil = Environment.TickCount + ms; }
-
-        /// <summary>Pode esconder sozinha agora? (opção ligada, sem Configurações abertas, sem menu/diálogo do Clipora)</summary>
-        public bool CanAutoHide
-        {
-            get
-            {
-                return Visible && (_store.Settings.HideOnClickOut || _closeAfterEmojiCopy) && !_suspendHide && !_menu.Visible && _embedded == null
-                    && unchecked(Environment.TickCount - _noHideUntil) > 0;
-            }
-        }
-
-        /// <summary>Clique/foco foi para outra janela: manda para a bandeja, a não ser que seja janela do próprio Clipora ou a bandeja.</summary>
-        public void ClickedOutside(IntPtr target)
-        {
-            if (!CanAutoHide || target == IntPtr.Zero) return;
-            var root = Native.RootOf(target);
-            uint pid; Native.GetWindowThreadProcessId(root, out pid);
-            if (pid == (uint)System.Diagnostics.Process.GetCurrentProcess().Id) return;
-            var cls = Native.ClassName(root);
-            if (cls == "Shell_TrayWnd" || cls == "NotifyIconOverflowWindow" || cls == "Shell_SecondaryTrayWnd" || cls == "TopLevelWindowForOverflowXamlIsland") return;
-            HidePopup();
-        }
-
-        /// <summary>Depois de escolher um item: só esconde se a opção "fechar ao clicar fora/escolher" estiver ligada.</summary>
-        void HideAfterPick() { if (_store.Settings.AutoHide) HidePopup(); }
-
         public void BringToFrontNow()
         {
             if (!Visible) return;
@@ -940,13 +911,19 @@ namespace ClclModerno
             _search.Box.Focus();
         }
 
-        public void HidePopupIfAuto() { if (_store.Settings.AutoHide) HidePopup(); else if (Visible) WindowState = FormWindowState.Normal; }
 
         public void ApplyWindowOptions() { TopMost = _store.Settings.AlwaysOnTop; }
 
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (e.CloseReason != CloseReason.UserClosing) return;
+            e.Cancel = true;
+            HidePopup();
+        }
+
         public void HidePopup()
         {
-            _closeAfterEmojiCopy = false;
             if (!Visible) return;
             if (_settings != null) _settings.Finish(false);
             Hide();
@@ -1178,7 +1155,7 @@ namespace ClclModerno
         void OnFooterButton(string id)
         {
             if (id == "settings") { if (OpenSettings != null) OpenSettings(); }
-            else if (id == "capture") { HidePopup(); if (CaptureRequested != null) CaptureRequested(); }
+            else if (id == "capture" && CaptureRequested != null) CaptureRequested();
             else if (id == "newtpl") EditTemplateDialog(null, null, _folder);
             else if (id == "newfolder") NewFolder();
         }

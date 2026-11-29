@@ -22,7 +22,7 @@ namespace ClclModerno
             {
                 Add(_menu.Items, I18n.T("Abrir conteúdo da pasta"), () => OpenHistoryFolder(it), "Enter");
                 Add(_menu.Items, I18n.T("Copiar pasta inteira"), CopyHistorySelection, "Ctrl+C");
-                Add(_menu.Items, I18n.T("Colar pasta"), () => { HideAfterPick(); if (PasteClip != null) PasteClip(it, PasteMode.Auto); });
+                Add(_menu.Items, I18n.T("Colar pasta"), () => { if (PasteClip != null) PasteClip(it, PasteMode.Auto); });
             }
             else
             {
@@ -131,7 +131,7 @@ namespace ClclModerno
                 mi.Click += (s, e) => BeginInvoke((Action)(() =>
                 {
                     string result = fn(getText() ?? "");
-                    HideAfterPick();
+
                     if (PasteText != null) PasteText(result, PasteMode.Auto);
                 }));
                 root.DropDownItems.Add(mi);
@@ -165,20 +165,14 @@ namespace ClclModerno
 
         void Open(string target, string args = null)
         {
-            try { HidePopup(); if (args == null) Process.Start(target); else Process.Start(target, args); }
+            try { if (args == null) Process.Start(target); else Process.Start(target, args); }
             catch (Exception ex) { Confirm(I18n.F("Não foi possível abrir: {0}", ex.Message), true); }
         }
 
         void RunOcrOnClip(ClipItem it)
         {
             if (it == null || it.ImagePng == null) return;
-            string txt = OcrService.ExtractFromPng(it.ImagePng);
-            if (txt == null) { Toast.Show("OCR", I18n.T("OCR indisponível neste Windows.")); return; }
-            if (txt.Length == 0) { Toast.Show("OCR", I18n.T("Nenhum texto encontrado na imagem.")); return; }
-            try { Clipboard.SetText(txt, TextDataFormat.UnicodeText); } catch { }
-            string pv = txt.Replace("\r", "").Replace("\n", " ");
-            if (pv.Length > 80) pv = pv.Substring(0, 80) + "…";
-            Toast.Show(I18n.T("Texto extraído (OCR) ✓"), pv);
+            OcrService.CopyRecognizedText(() => OcrService.ExtractFromPng(it.ImagePng));
         }
 
         void SaveImage(ClipItem it)

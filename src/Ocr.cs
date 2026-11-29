@@ -105,6 +105,25 @@ namespace ClclModerno
             }
         }
 
+        public static async void CopyRecognizedText(Func<string> recognize)
+        {
+            await CopyRecognizedTextAsync(recognize);
+        }
+
+        public static async System.Threading.Tasks.Task CopyRecognizedTextAsync(Func<string> recognize)
+        {
+            string text;
+            try { text = await System.Threading.Tasks.Task.Run(recognize); }
+            catch (Exception ex) { Toast.Show("OCR", ex.Message); return; }
+            if (text == null) { Toast.Show("OCR", I18n.T("OCR indisponível neste Windows.")); return; }
+            if (text.Length == 0) { Toast.Show("OCR", I18n.T("Nenhum texto encontrado na imagem.")); return; }
+            try { System.Windows.Forms.Clipboard.SetText(text, System.Windows.Forms.TextDataFormat.UnicodeText); }
+            catch (System.Runtime.InteropServices.ExternalException ex) { Toast.Show("OCR", ex.Message); return; }
+            string preview = text.Replace("\r", "").Replace("\n", " ");
+            if (preview.Length > 80) preview = preview.Substring(0, 80) + "…";
+            Toast.Show(I18n.T("Texto extraído (OCR) ✓"), preview);
+        }
+
         /// <summary>Extrai texto de um Bitmap (retorna string vazia se nada reconhecido, ou null se OCR indisponível).</summary>
         public static string ExtractText(Bitmap bmp)
         {
