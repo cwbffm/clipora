@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.53.0")]
-[assembly: AssemblyFileVersion("1.0.53.0")]
+[assembly: AssemblyVersion("1.0.54.0")]
+[assembly: AssemblyFileVersion("1.0.54.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -91,6 +91,19 @@ namespace ClclModerno
 
                 var st2 = new Store(tempDir);
                 st2.Load();
+                check("Aviso de atualizações desabilitado persiste", !st2.Settings.AutoUpdate);
+                st.Settings.AutoUpdate = true;
+                st.SaveSettings();
+                var updateStore = new Store(tempDir);
+                updateStore.Load();
+                check("Aviso de atualizações habilitado persiste", updateStore.Settings.AutoUpdate);
+                var searchable = new ClipItem { Text = "examplebody", Source = "firstsource" };
+                string cached = searchable.SearchText;
+                check("Busca reaproveita texto normalizado", Object.ReferenceEquals(cached, searchable.SearchText));
+                searchable.Sensitive = true;
+                searchable.Source = "secondsource";
+                check("Busca atualiza origem e oculta conteúdo sensível", searchable.SearchText.Contains("secondsource") && !searchable.SearchText.Contains("examplebody"));
+
                 check("DPAPI history roundtrip sem segredos", st2.History.Count == 1 && st2.History[0].Text == "Histórico persistido");
                 var t2 = st2.Templates.FirstOrDefault(x => x.Name == "t");
                 check("Templates v3 roundtrip", t2 != null && t2.Abbrev == ";ass" && t2.Folder == "C/B");

@@ -101,7 +101,9 @@ namespace ClclModerno
         string _previewCache;
         int _lineCount = -1;
         string _searchCache;
-        string _searchCacheText;
+        string _searchCacheText, _searchCacheSource, _searchCacheLanguage;
+        ClipKind _searchCacheKind;
+        bool _searchCacheSensitive;
 
         public int LineCount
         {
@@ -120,10 +122,18 @@ namespace ClclModerno
         {
             get
             {
-                string raw = (Kind == ClipKind.Image || Sensitive ? "" : (Text ?? "")) + " " + (Source ?? "") + " " + Type.Label;
-                if (_searchCache != null && _searchCacheText == Text) return _searchCache;
+                if (_searchCache != null && _searchCacheText == Text && _searchCacheSource == Source &&
+                    _searchCacheKind == Kind && _searchCacheSensitive == Sensitive && _searchCacheLanguage == I18n.ActiveLang)
+                    return _searchCache;
                 _searchCacheText = Text;
-                _searchCache = EmojiData.Normalize(raw.Length > 8192 ? raw.Substring(0, 8192) : raw);
+                _searchCacheSource = Source;
+                _searchCacheKind = Kind;
+                _searchCacheSensitive = Sensitive;
+                _searchCacheLanguage = I18n.ActiveLang;
+                string text = Kind == ClipKind.Image || Sensitive ? "" : (Text ?? "");
+                if (text.Length > 8192) text = text.Substring(0, char.IsHighSurrogate(text[8191]) ? 8191 : 8192);
+                string raw = text + " " + (Source ?? "") + " " + Type.Label;
+                _searchCache = EmojiData.Normalize(raw.Length > 8192 ? raw.Substring(0, char.IsHighSurrogate(raw[8191]) ? 8191 : 8192) : raw);
                 return _searchCache;
             }
         }

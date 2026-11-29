@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.54
+-------------
+• Preserva a opção de avisar sobre novas versões ao reiniciar para atualizar.
+• A busca do histórico reaproveita o texto indexado sem remontar entradas já pesquisadas.
+
 Versão 1.0.53
 -------------
 • Reorganiza Modelos e pastas e atualiza a contagem após importar.

@@ -30,7 +30,7 @@ namespace ClclModerno
         readonly Segmented _acrylic = new Segmented();
         readonly Segmented _density = new Segmented();
         readonly ToggleSwitch _autoUpdate = new ToggleSwitch();
-        public Func<AutomaticUpdate.Package, string> InstallUpdate;
+        public Func<AutomaticUpdate.Package, bool, string> InstallUpdate;
         readonly ToggleSwitch _anims = new ToggleSwitch();
         public bool ClearRequested, TemplatesImported;
         /// <summary>Janela dona das caixas de diálogo (a janela principal, quando as Configurações estão embutidas).</summary>
@@ -716,7 +716,7 @@ namespace ClclModerno
             {
                 if (ready != null)
                 {
-                    string error = InstallUpdate(ready);
+                    string error = InstallUpdate(ready, _autoUpdate.Checked);
                     if (error != null) updateStatus.Text = error;
                     return;
                 }

@@ -1147,12 +1147,17 @@ namespace ClclModerno
                     I18n.T("Nova versão disponível em Configurações → Sobre."), ToolTipIcon.Info);
         }
 
-        string InstallUpdate(AutomaticUpdate.Package package)
+        string InstallUpdate(AutomaticUpdate.Package package, bool notifyUpdates)
         {
             if (_snip.IsBusy) return I18n.T("Conclua a captura antes de instalar.");
+            bool previous = _store.Settings.AutoUpdate;
+            _store.Settings.AutoUpdate = notifyUpdates;
             string preferenceError = SaveAll();
             if (preferenceError != null)
+            {
+                _store.Settings.AutoUpdate = previous;
                 return preferenceError + " " + I18n.T("A instalação foi adiada.");
+            }
             if (_historySaveFailed || _store.HistoryReadFailed)
                 return I18n.T("O Clipora não pôde confirmar o salvamento do histórico. A instalação foi adiada.");
             if (!package.Launch(Application.ExecutablePath))
