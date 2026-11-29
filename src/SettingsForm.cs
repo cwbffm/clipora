@@ -19,7 +19,7 @@ namespace ClclModerno
         readonly HotkeyBox _hotkey = new HotkeyBox();
         readonly NumericUpDown _age = new NumericUpDown();
         readonly ToggleSwitch _autoPaste = new ToggleSwitch(), _images = new ToggleSwitch(), _startup = new ToggleSwitch(), _preview = new ToggleSwitch();
-        readonly Segmented _theme = new Segmented(), _pos = new Segmented();
+        readonly Segmented _pos = new Segmented();
         readonly ThemeChoice _lang = new ThemeChoice();
         readonly SwatchPicker _accent = new SwatchPicker(), _tone = new SwatchPicker();
         readonly TextBox _ignore = MakeText(true);
@@ -222,26 +222,21 @@ namespace ClclModerno
 
             // ---------- Aparência ----------
             pg = _pages[1]; y = PageTitle(pg, "Aparência");
-            _theme.Options = I18n.TA(new[] { "Automático", "Claro", "Escuro" });
-            _theme.Selected = s.ThemeMode;
-            Action<int> syncThemeModeUi = presetIdx =>
-            {
-                _theme.Enabled = Theme.PresetIsAdaptive(presetIdx);
-                _theme.Invalidate();
-            };
-            _theme.Changed += i => { Theme.Mode = (ThemeMode)i; Theme.Apply(); _presets.Invalidate(); _accent.Colors[0] = Theme.PresetPreviewAccent(_presets.Selected); _accent.Invalidate(); syncThemeModeUi(_presets.Selected); };
-            _presets.Selected = s.ThemePreset;
-            _presets.Height = _presets.NeededHeight(Theme.S(500));
-            _presets.Changed += i => { Theme.Preset = i; Theme.Apply(); _accent.Colors[0] = Theme.PresetPreviewAccent(i); _accent.Invalidate(); syncThemeModeUi(i); };
-            syncThemeModeUi(s.ThemePreset);
-            y = SectionTitle(pg, y, "Tema");
-            var themeCard = SettingsCard(pg, y, _presets.Height + Theme.S(50));
-            _presets.SetBounds(Theme.S(10), Theme.S(10), themeCard.Width - Theme.S(20), _presets.Height);
+            _presets.Choices = new[] { 0, 1, 4 };
+            var customPresets = new PresetPicker { Choices = new[] { 2, 3 } };
+            _presets.Selected = customPresets.Selected = s.ThemePreset;
+
+            y = SectionTitle(pg, y, "Temas fixos");
+            var fixedCard = SettingsCard(pg, y, _presets.NeededHeight + Theme.S(20));
+            _presets.SetBounds(Theme.S(10), Theme.S(10), Math.Max(1, fixedCard.Width - Theme.S(20)), _presets.NeededHeight);
             _presets.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            _theme.SetBounds(Theme.S(10), _presets.Bottom, themeCard.Width - Theme.S(20), Theme.S(30));
-            _theme.Anchor = _presets.Anchor;
-            themeCard.Controls.AddRange(new Control[] { _presets, _theme });
-            y = themeCard.Bottom + Theme.S(10);
+            fixedCard.Controls.Add(_presets);
+
+            y = SectionTitle(pg, fixedCard.Bottom + Theme.S(10), "Temas personalizáveis");
+            var themeCard = SettingsCard(pg, y, customPresets.NeededHeight + Theme.S(88));
+            customPresets.SetBounds(Theme.S(10), Theme.S(10), Math.Max(1, themeCard.Width - Theme.S(20)), customPresets.NeededHeight);
+            customPresets.Anchor = _presets.Anchor;
+            themeCard.Controls.Add(customPresets);
             _accent.Colors = new[]
             {
                 Theme.PresetPreviewAccent(s.ThemePreset), Color.Empty,
@@ -268,9 +263,12 @@ namespace ClclModerno
             };
             _accent.Changed += i => { Theme.AccentChoice = i; Theme.CustomAccent = _customAccent; Theme.Apply(); };
             _accent.Clicked += i => { if (i == 7) pickRgb(); };
-            y = SectionTitle(pg, y, "Cor de destaque");
-            var accentRow = SettingsCard(pg, y, Theme.S(54));
-            _accent.Location = new Point(Theme.S(10), Theme.S(12));
+            var accentRow = new Panel { Tag = "desktopCard" };
+            var accentTitle = CardLabel(themeCard, "Cor de destaque", 98);
+            accentRow.SetBounds(Theme.S(10), Theme.S(121), Math.Max(1, themeCard.Width - Theme.S(20)), Theme.S(46));
+            accentRow.Anchor = _presets.Anchor;
+            themeCard.Controls.Add(accentRow);
+            _accent.Location = new Point(0, Theme.S(5));
             var rgbBtn = new DarkButton { Text = I18n.T("Cor RGB…"), Glyph = "" };
             rgbBtn.SetBounds(_accent.Right + Theme.S(10), Theme.S(10), Theme.S(106), Theme.S(34));
             rgbBtn.Click += (o, e) => pickRgb();
@@ -281,7 +279,28 @@ namespace ClclModerno
                 _accent.Width = Math.Max(Theme.S(144), Math.Min(Theme.S(288), available));
                 rgbBtn.Left = _accent.Right + Theme.S(10);
             };
-            y = accentRow.Bottom + Theme.S(10);
+            Action<int> activatePreset = index =>
+            {
+                Theme.Preset = index;
+                Theme.Apply();
+                _accent.Colors[0] = Theme.PresetPreviewAccent(index);
+                bool editable = !Theme.PresetIsFixed(index);
+                _accent.Enabled = rgbBtn.Enabled = editable;
+                accentTitle.Tag = editable ? "desktopCard" : "desktopCardSub";
+                Theme.Restyle(accentTitle);
+                _accent.Invalidate();
+            };
+            _presets.Changed += index =>
+            {
+                if (customPresets.Selected != index) customPresets.Selected = index;
+                activatePreset(index);
+            };
+            customPresets.Changed += index =>
+            {
+                if (_presets.Selected != index) _presets.Selected = index;
+            };
+            activatePreset(s.ThemePreset);
+            y = themeCard.Bottom + Theme.S(10);
 
             _density.Options = I18n.TA(new[] { "Cartões", "Lista compacta" });
             _density.Selected = s.Compact ? 1 : 0;
@@ -1099,7 +1118,6 @@ namespace ClclModerno
             s.SaveImages = _images.Checked;
             s.StartWithWindows = _startup.Checked;
             s.ShowPreview = _preview.Checked;
-            s.ThemeMode = _theme.Selected;
             s.Language = _lang.SelectedIndex >= 0 && _lang.SelectedIndex < I18n.Codes.Length ? I18n.Codes[_lang.SelectedIndex] : "auto";
             s.ThemePreset = _presets.Selected;
             s.Compact = _density.Selected == 1;

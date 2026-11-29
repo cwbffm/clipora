@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.49.0")]
-[assembly: AssemblyFileVersion("1.0.49.0")]
+[assembly: AssemblyVersion("1.0.50.0")]
+[assembly: AssemblyFileVersion("1.0.50.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -189,6 +189,32 @@ namespace ClclModerno
             }
 
             // Emojis & 5 Temas adaptativos
+            int previousPreset = Theme.Preset, previousAccent = Theme.AccentChoice;
+            var previousMode = Theme.Mode;
+            var previousCustom = Theme.CustomAccent;
+            bool fixedColors = true, editableColors = true;
+            foreach (int preset in new[] { 0, 1, 4, 2, 3 })
+            {
+                Theme.Preset = preset;
+                Theme.Mode = ThemeMode.Dark;
+                Theme.AccentChoice = 0;
+                Theme.Apply();
+                var original = Theme.Accent;
+                var background = Theme.Bg;
+                Theme.Mode = ThemeMode.Light;
+                Theme.AccentChoice = 7;
+                Theme.CustomAccent = Color.Magenta;
+                Theme.Apply();
+                if (Theme.PresetIsFixed(preset)) fixedColors &= Theme.Accent == original && Theme.Bg == background;
+                else editableColors &= Theme.Accent != original;
+            }
+            Theme.Preset = previousPreset;
+            Theme.AccentChoice = previousAccent;
+            Theme.Mode = previousMode;
+            Theme.CustomAccent = previousCustom;
+            Theme.Apply();
+            check("Temas fixos preservam a paleta e Preto e Branco aceitam RGB", fixedColors && editableColors);
+
             var releaseNotes = ChangelogDialog.Entries();
             check("Notas offline incluem a versão instalada e as anteriores",
                 releaseNotes.Count > 1 && releaseNotes[0].Version == Updater.CurrentVersionText &&
@@ -201,7 +227,7 @@ namespace ClclModerno
             var darkMint = Theme.Bg;
             Theme.Mode = ThemeMode.Light; Theme.Apply();
             var lightMint = Theme.Bg;
-            check("Verde Menta adapta escuro/claro", darkMint != lightMint && !Theme.IsDark);
+            check("Verde Menta mantém sua paleta", darkMint == lightMint && Theme.IsDark);
             Theme.Preset = 1; Theme.Mode = ThemeMode.Dark; Theme.Apply();
             check("Cinza Fosco com laranja aplicado", Theme.IsDark && Theme.Accent == Color.FromArgb(0xF9, 0x73, 0x16));
             Theme.Preset = 2; Theme.Mode = ThemeMode.Light; Theme.Apply();
@@ -211,8 +237,8 @@ namespace ClclModerno
             Theme.Preset = Theme.DefaultPreset; Theme.Mode = ThemeMode.Dark; Theme.Apply();
             check("Grafite Âmbar tem destaque âmbar no modo escuro", Theme.IsDark && Theme.Accent == Color.FromArgb(0xF5, 0xBA, 0x55));
             Theme.Mode = ThemeMode.Light; Theme.Apply();
-            check("Grafite Âmbar adapta ao modo claro", !Theme.IsDark && Theme.Accent == Color.FromArgb(0x9B, 0x57, 0x0A));
-            Theme.CustomAccent = Color.FromArgb(0x12, 0xAB, 0x34); Theme.AccentChoice = 7; Theme.Apply();
+            check("Grafite Âmbar mantém a paleta", Theme.IsDark && Theme.Accent == Color.FromArgb(0xF5, 0xBA, 0x55));
+            Theme.Preset = 3; Theme.CustomAccent = Color.FromArgb(0x12, 0xAB, 0x34); Theme.AccentChoice = 7; Theme.Apply();
             check("Cor RGB personalizada aplicada", Theme.Accent == Color.FromArgb(0x12, 0xAB, 0x34));
             Theme.AccentChoice = 0; Theme.Preset = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply();
 

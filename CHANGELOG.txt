@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.50
+-------------
+• Aparência separa temas fixos e personalizáveis. Verde Menta, Cinza Fosco e Grafite Âmbar preservam suas paletas; Preto e Branco aceitam cores de destaque e RGB.
+
 Versão 1.0.49
 -------------
 • Padroniza os cartões, ações e espaçamentos das Configurações. Sobre mantém a ordem e o alinhamento dos cartões quando a janela muda de tamanho.

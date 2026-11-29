@@ -101,10 +101,10 @@ namespace ClclModerno
         {
             if (i < 0 || i >= Presets.Length) return Presets[0];
             var p = Presets[i];
-            if (p != null && p.Adaptive && !IsDarkMode() && p.LightAlt != null) return p.LightAlt;
+            if (p != null && !PresetIsFixed(i) && p.Adaptive && !IsDarkMode() && p.LightAlt != null) return p.LightAlt;
             return p;
         }
-        public static bool PresetIsAdaptive(int i) { return i >= 0 && i < Presets.Length && Presets[i] != null && Presets[i].Adaptive; }
+        public static bool PresetIsFixed(int i) { return i == 0 || i == 1 || i == 4; }
         public static Color PresetPreviewBg(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x1A1A20) : H(0xF7F7FA)) : p.Bg; }
         public static Color PresetPreviewSurface(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x23232B) : Color.White) : p.Surface; }
         public static Color PresetPreviewBorder(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x363642) : H(0xD5DCE6)) : p.Border; }
@@ -194,11 +194,12 @@ namespace ClclModerno
             bool dark = IsDarkMode();
             var pal = ResolvePreset(Preset);
             if (pal != null) dark = pal.Dark;
-            Color acc = AccentChoice == 1 ? WindowsAccent()
-                : AccentChoice == 7 ? (CustomAccent.IsEmpty ? AccentPresets[7] : CustomAccent)
-                : AccentChoice == 0 ? (pal != null ? pal.Accent : AccentPresets[0])
-                : AccentPresets[Math.Max(0, Math.Min(AccentPresets.Length - 1, AccentChoice))];
-            if (AccentChoice == 1 && acc.IsEmpty) acc = AccentPresets[0];
+            int choice = PresetIsFixed(Preset) ? 0 : AccentChoice;
+            Color acc = choice == 1 ? WindowsAccent()
+                : choice == 7 ? (CustomAccent.IsEmpty ? AccentPresets[7] : CustomAccent)
+                : choice == 0 ? (pal != null ? pal.Accent : AccentPresets[0])
+                : AccentPresets[Math.Max(0, Math.Min(AccentPresets.Length - 1, choice))];
+            if (choice == 1 && acc.IsEmpty) acc = AccentPresets[0];
 
             Color oldBg = Bg, oldSurf = Surface, oldSel = Selected, oldAcc = Accent, oldText = Text;
             bool oldDark = IsDark;
@@ -208,7 +209,7 @@ namespace ClclModerno
                 Bg = pal.Bg; Surface = pal.Surface; Surface2 = pal.Surface2; Hover = pal.Hover; Border = pal.Border;
                 Text = pal.Text; SubText = pal.Sub; Faint = pal.Faint; Pin = pal.Pin; Danger = pal.Danger;
                 Scroll = dark ? Color.FromArgb(80, 255, 255, 255) : Color.FromArgb(70, 0, 0, 0);
-                if (AccentChoice == 0 && !pal.Selected.IsEmpty)
+                if (choice == 0 && !pal.Selected.IsEmpty)
                 {
                     Accent = pal.Accent;
                     AccentDim = pal.Accent;

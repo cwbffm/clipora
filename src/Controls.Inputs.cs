@@ -197,26 +197,24 @@ namespace ClclModerno
         int _sel, _hover = -1;
         readonly List<Rectangle> _r = new List<Rectangle>();
         public event Action<int> Changed;
+        public int[] Choices;
         public PresetPicker() { Cursor = Cursors.Hand; }
         public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; Invalidate(); if (Changed != null) Changed(value); } } }
-        public int NeededHeight(int width)
-        {
-            int cols = Theme.PresetNames.Length <= 4 ? Math.Max(1, Theme.PresetNames.Length) : 3;
-            int rows = (Theme.PresetNames.Length + cols - 1) / cols;
-            return rows * Theme.S(84);
-        }
+        public int NeededHeight { get { return Theme.S(86); } }
+
         void Arrange()
         {
             _r.Clear();
-            int cols = Theme.PresetNames.Length <= 4 ? Math.Max(1, Theme.PresetNames.Length) : 3;
-            int cw = (Width - Theme.S(8) * (cols - 1)) / cols, ch = Theme.S(76);
-            for (int i = 0; i < Theme.PresetNames.Length; i++)
-                _r.Add(new Rectangle((i % cols) * (cw + Theme.S(8)), (i / cols) * (ch + Theme.S(8)), cw, ch));
+            if (Choices == null || Choices.Length == 0) return;
+            int gap = Theme.S(8);
+            int width = Math.Max(1, (Width - gap * (Choices.Length - 1)) / Choices.Length);
+            for (int i = 0; i < Choices.Length; i++)
+                _r.Add(new Rectangle(i * (width + gap), 0, width, Theme.S(80)));
         }
         protected override void OnResize(EventArgs e) { base.OnResize(e); Arrange(); Invalidate(); }
         protected override void OnMouseMove(MouseEventArgs e) { int h = _r.FindIndex(r => r.Contains(e.Location)); if (h != _hover) { _hover = h; Invalidate(); } }
         protected override void OnMouseLeave(EventArgs e) { _hover = -1; Invalidate(); }
-        protected override void OnMouseClick(MouseEventArgs e) { int h = _r.FindIndex(r => r.Contains(e.Location)); if (h >= 0) Selected = h; }
+        protected override void OnMouseClick(MouseEventArgs e) { int h = _r.FindIndex(r => r.Contains(e.Location)); if (h >= 0) Selected = Choices[h]; }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -226,9 +224,10 @@ namespace ClclModerno
             for (int i = 0; i < _r.Count; i++)
             {
                 var r = _r[i];
-                bool sel = i == _sel;
+                int preset = Choices[i];
+                bool sel = preset == _sel;
                 var mini = new Rectangle(r.X + Theme.S(6), r.Y + Theme.S(6), r.Width - Theme.S(12), Theme.S(46));
-                Color bg = Theme.PresetPreviewBg(i), sf = Theme.PresetPreviewSurface(i), bd = Theme.PresetPreviewBorder(i), ac = Theme.PresetPreviewAccent(i), tx = Theme.PresetPreviewText(i);
+                Color bg = Theme.PresetPreviewBg(preset), sf = Theme.PresetPreviewSurface(preset), bd = Theme.PresetPreviewBorder(preset), ac = Theme.PresetPreviewAccent(preset), tx = Theme.PresetPreviewText(preset);
                 Theme.FillAndDrawRound(g, sel ? Theme.Selected : (i == _hover ? Theme.Hover : Theme.Surface), sel ? Theme.Accent : Theme.Border, r, Theme.Sf(10), sel ? Theme.Sf(1.8f) : 1f);
                 Theme.FillAndDrawRound(g, bg, bd, mini, Theme.Sf(6), 1f);
 
@@ -258,8 +257,15 @@ namespace ClclModerno
                     Theme.Glyph(g, "\uE73E", chk, Theme.OnAccent, Theme.IconSmall);
                 }
 
-                TextRenderer.DrawText(g, Theme.PresetNames[i], sel ? Theme.UiBold : Theme.Small,
-                    new Rectangle(r.X + Theme.S(4), mini.Bottom + Theme.S(2), r.Width - Theme.S(8), r.Bottom - mini.Bottom - Theme.S(3)),
+                int labelX = r.X + Theme.S(4);
+                if (Theme.PresetIsFixed(preset))
+                {
+                    var icon = new Rectangle(labelX + Theme.S(4), mini.Bottom + Theme.S(2), Theme.S(16), Theme.S(22));
+                    Theme.Glyph(g, "\uE72E", icon, sel ? Theme.AccentText : Theme.SubText, Theme.IconSmall);
+                    labelX = icon.Right + Theme.S(4);
+                }
+                TextRenderer.DrawText(g, Theme.PresetNames[preset], sel ? Theme.UiBold : Theme.Small,
+                    new Rectangle(labelX, mini.Bottom + Theme.S(2), Math.Max(1, r.Right - labelX - Theme.S(4)), r.Bottom - mini.Bottom - Theme.S(3)),
                     sel ? Theme.AccentText : Theme.SubText,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
@@ -577,10 +583,11 @@ namespace ClclModerno
             for (int i = 0; i < Colors.Length; i++)
             {
                 var r = Slot(i);
-                if (i == _sel) using (var p = new Pen(Theme.Accent, Theme.Sf(2))) g.DrawEllipse(p, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3);
+                if (Enabled && i == _sel) using (var p = new Pen(Theme.Accent, Theme.Sf(2))) g.DrawEllipse(p, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3);
                 else if (i == _hover) using (var p = new Pen(Theme.Border, Theme.Sf(2))) g.DrawEllipse(p, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3);
                 int inset = Theme.S(5);
                 var c = Colors[i];
+                if (!Enabled) c = Theme.Blend(Theme.Surface, c.IsEmpty ? Theme.SubText : c, 0.35f);
                 if (c.IsEmpty)
                 {
                     // "cor do Windows": arco-íris simplificado
