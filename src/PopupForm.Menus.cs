@@ -298,41 +298,83 @@ namespace ClclModerno
             }
         }
 
+        /// <summary>Cartão de cada linha de modelos: fundo suave sempre visível, destaque ao passar e ao selecionar.</summary>
+        static void DrawTemplateCard(Graphics g, Rectangle r, bool sel, bool hover)
+        {
+            var card = new RectangleF(r.X + Theme.S(2) + 0.5f, r.Y + Theme.S(2) + 0.5f, r.Width - Theme.S(4) - 1f, r.Height - Theme.S(4) - 1f);
+            Color fill = sel ? Theme.Selected : hover ? Theme.Hover : Color.FromArgb(Theme.IsDark ? 14 : 150, Theme.IsDark ? Color.White : Theme.DesktopCard);
+            Color border = sel ? Theme.Blend(Theme.DesktopBorder, Theme.Accent, 0.45f) : hover ? Theme.DesktopBorder : Color.FromArgb(Theme.IsDark ? 22 : 60, Theme.DesktopBorder);
+            Theme.FillAndDrawRound(g, fill, border, card, Theme.Sf(9));
+        }
+
+        /// <summary>"3 modelos · 1 pasta" para uma pasta (conta tudo que está dentro dela).</summary>
+        string FolderSummary(string path)
+        {
+            string prefix = path + "/";
+            int templates = _store.Templates.Count(t => t.Folder == path || (t.Folder ?? "").StartsWith(prefix, StringComparison.Ordinal));
+            int folders = _store.ChildFolders(path).Count;
+            if (templates == 0 && folders == 0) return I18n.T("Vazia");
+            var parts = new List<string>();
+            parts.Add(templates == 1 ? I18n.T("1 modelo") : I18n.F("{0} modelos", templates));
+            if (folders > 0) parts.Add(folders == 1 ? I18n.T("1 pasta") : I18n.F("{0} pastas", folders));
+            return string.Join(" · ", parts);
+        }
+
+        static string FirstLine(string text)
+        {
+            foreach (var line in (text ?? "").Replace("\r", "").Split('\n'))
+            {
+                string t = line.Trim();
+                if (t.Length > 0) return t.Length > 160 ? t.Substring(0, 160) : t;
+            }
+            return "";
+        }
+
         void DrawTemplateItem(Graphics g, object o, Rectangle r, bool sel, bool hover, int index)
         {
-            DrawListRow(g, r, sel, hover);
-            int icon = Theme.S(26);
-            var box = new Rectangle(r.Left + Theme.S(10), r.Top + (r.Height - icon) / 2, icon, icon);
-            int x = box.Right + Theme.S(10), right = r.Right - Theme.S(12);
+            DrawTemplateCard(g, r, sel, hover);
+            bool twoLines = r.Height >= Theme.S(48);
+            int icon = Theme.S(twoLines ? 32 : 26);
+            var box = new Rectangle(r.Left + Theme.S(12), r.Top + (r.Height - icon) / 2, icon, icon);
+            int x = box.Right + Theme.S(12), right = r.Right - Theme.S(14);
+            int lineH = Theme.S(20);
+            var titleRect = twoLines ? new Rectangle(x, r.Y + r.Height / 2 - lineH, 0, lineH) : new Rectangle(x, r.Y, 0, r.Height);
+            var subRect = new Rectangle(x, r.Y + r.Height / 2, 0, lineH);
             var folder = o as FolderRef;
             if (folder != null)
             {
-                Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 42 : 26, Theme.Pin), box, Theme.Sf(7));
+                Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 48 : 30, Theme.Pin), box, Theme.Sf(8));
                 Theme.Glyph(g, Theme.GFolder, box, Theme.Pin);
-                Theme.Glyph(g, Theme.GChevron, new Rectangle(right - Theme.S(16), r.Y, Theme.S(16), r.Height), Theme.Faint, Theme.IconSmall);
-                Theme.Text1(g, Store.LeafName(folder.Path), sel ? Theme.UiBold : Theme.Ui, Theme.Text, new Rectangle(x, r.Y, Math.Max(1, right - x - Theme.S(24)), r.Height));
+                Theme.Glyph(g, Theme.GChevron, new Rectangle(right - Theme.S(16), r.Y, Theme.S(16), r.Height), sel || hover ? Theme.Text : Theme.Faint, Theme.IconSmall);
+                int w = Math.Max(1, right - x - Theme.S(24));
+                titleRect.Width = w; subRect.Width = w;
+                Theme.Text1(g, Store.LeafName(folder.Path), Theme.UiBold, Theme.Text, titleRect);
+                if (twoLines) Theme.Text1(g, FolderSummary(folder.Path), Theme.Small, Theme.SubText, subRect);
                 return;
             }
 
             var template = (Template)o;
-            Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 42 : 24, Theme.Accent), box, Theme.Sf(7));
+            Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 42 : 24, Theme.Accent), box, Theme.Sf(8));
             Theme.Glyph(g, Theme.GDoc, box, Theme.AccentText);
             string shortcut = template.HotKey == 0 ? "" : Settings.HotkeyToText(template.HotMods, template.HotKey);
             string hints = string.Join(" · ", new[] { shortcut, template.Abbrev }.Where(h => !string.IsNullOrEmpty(h)));
             if (hints.Length > 0 && right - x >= Theme.S(180))
             {
-                int width = Math.Min((right - x) / 2, TextRenderer.MeasureText(hints, Theme.Small).Width + Theme.S(12));
+                int width = Math.Min((right - x) / 2, TextRenderer.MeasureText(hints, Theme.Small).Width + Theme.S(14));
                 right -= width;
-                var pr = new Rectangle(right, r.Y + (r.Height - Theme.S(22)) / 2, width, Theme.S(22));
-                Theme.FillRound(g, Theme.Surface2, pr, Theme.Sf(6));
-                Theme.DrawRound(g, Theme.Border, pr, Theme.Sf(6));
+                var pr = new Rectangle(right, r.Y + (r.Height - Theme.S(24)) / 2, width, Theme.S(24));
+                Theme.FillRound(g, Theme.Surface2, pr, Theme.Sf(7));
+                Theme.DrawRound(g, Theme.Border, pr, Theme.Sf(7));
                 TextRenderer.DrawText(g, hints, Theme.Small, pr, Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-                right -= Theme.S(10);
+                right -= Theme.S(12);
             }
             string name = template.Name;
             if (_search.Box.Text.Length > 0 && !string.IsNullOrEmpty(template.Folder))
                 name = template.Folder.Replace("/", " › ") + " · " + name;
-            Theme.Text1(g, name, sel ? Theme.UiBold : Theme.Ui, Theme.Text, new Rectangle(x, r.Y, Math.Max(1, right - x), r.Height));
+            int tw = Math.Max(1, right - x);
+            titleRect.Width = tw; subRect.Width = tw;
+            Theme.Text1(g, name, sel ? Theme.UiBold : Theme.Ui, Theme.Text, titleRect);
+            if (twoLines) Theme.Text1(g, FirstLine(template.Text), Theme.Small, Theme.SubText, subRect);
         }
 
         public static string TimeAgo(DateTime t)

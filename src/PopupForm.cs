@@ -137,7 +137,7 @@ namespace ClclModerno
             _histPanel.Controls.Add(_histCrumb);
             _histPanel.Controls.Add(_chips);
 
-            _templates.ItemHeight = Theme.S(Theme.Compact ? 36 : 44);
+            _templates.ItemHeight = Theme.S(Theme.Compact ? 40 : 58);
             _templates.DrawItem = DrawTemplateItem;
             _templates.Activated += i => Choose(PasteMode.Auto);
             _templates.Clicked += i => EnsurePreview();
@@ -160,12 +160,14 @@ namespace ClclModerno
             _tplPanel.Controls.Add(_templates);
             _tplPanel.Controls.Add(_crumb);
 
-            _cats.Dock = DockStyle.Left;
-            _emojiPanel.SizeChanged += (sender, e) => LayoutCategoryRail();
-            // barra de categorias fixa: só ícones, uma coluna (sem arrastar para mostrar nomes)
+            // categorias de emojis e símbolos ficam na lateral, logo abaixo das abas; o quadro mostra só a grade
+            _cats.MaxColumns = 8;
+            _cats.GridRowHeight = 32;
+            _cats.CellWidth = 32;
+            _cats.Visible = false;
+            _sidebar.Controls.Add(_cats);
             _grid.Dock = DockStyle.Fill;
             _emojiPanel.Controls.Add(_grid);
-            _emojiPanel.Controls.Add(_cats);
 
             _cats.Picked += i => _grid.ScrollToSection(i);
             _grid.SectionChanged += i => _cats.Current = i;
@@ -346,7 +348,7 @@ namespace ClclModerno
         public void Rescale()
         {
             _history.ItemHeight = Theme.S(Theme.Compact ? 36 : 58);
-            _templates.ItemHeight = Theme.S(Theme.Compact ? 36 : 44);
+            _templates.ItemHeight = Theme.S(Theme.Compact ? 40 : 58);
             _columns.Visible = Theme.Compact;
             _header.Height = Theme.S(36); _tabs.Height = Theme.S(40); _search.Height = Theme.S(SearchBox.PanelHeight);
             _search.Box.Font = Theme.Ui;
@@ -594,7 +596,9 @@ namespace ClclModerno
             get
             {
                 if (!PreviewOn) return 0;
-                int max = MaxPreviewWidth;
+                // limite pela lateral recolhida: usar NavWidth aqui faria NavWidth -> CanExpandNav -> PreviewWidth em laço infinito
+                int max = Math.Max(MinPreviewWidth, Math.Min(Math.Max(Theme.S(Maximized ? 960 : 720), (int)(ClientSize.Width * 0.62)),
+                    ClientSize.Width - MinNavWidth - MinListWidth - Theme.S(16)));
                 int w = _store.Settings.PreviewW > 0 ? _store.Settings.PreviewW
                     : (int)(ClientSize.Width * (Maximized ? 0.38 : 0.33));
                 if (_store.Settings.PreviewW <= 0) w = Math.Min(Theme.S(Maximized ? 760 : 600), w);
@@ -779,6 +783,7 @@ namespace ClclModerno
             _captureNav.SetBounds(navPad, _settingsNav.Top - buttonHeight - Theme.S(6), _settingsNav.Width, buttonHeight);
             _nav.CanToggle = CanExpandNav;
             _nav.SetBounds(0, 0, _sidebar.Width, Math.Max(0, _captureNav.Top - Theme.S(8)));
+            LayoutCategoryRail();
 
             _navSplit.Visible = _embedded == null && !_navCollapsed;
             _navSplit.SetBounds(navWidth - Theme.S(3), _header.Bottom, _navSplit.Width, Math.Max(0, ClientSize.Height - _header.Bottom - edge));
@@ -841,6 +846,7 @@ namespace ClclModerno
             _captureNav.SetBounds(navPad, _settingsNav.Top - buttonHeight - Theme.S(6), _settingsNav.Width, buttonHeight);
             _nav.CanToggle = CanExpandNav;
             _nav.SetBounds(0, 0, side.Width, Math.Max(0, _captureNav.Top - Theme.S(8)));
+            LayoutCategoryRail();
 
             _navSplit.Visible = !_navCollapsed;
             _navSplit.SetBounds(_cardSide.Right + gap / 2 - _navSplit.Width / 2, top, _navSplit.Width, cardH);
@@ -1109,12 +1115,28 @@ namespace ClclModerno
             SyncPreview();
         }
 
+        bool _catsWanted;
+
+        /// <summary>Coloca as categorias na lateral, entre as abas e os botões de baixo, em grade de ícones.</summary>
         void LayoutCategoryRail()
         {
-            // Símbolos mantêm a mesma grade quando a janela muda de monitor.
             _cats.ShowNames = false;
-            _cats.PreferTwoColumns = _tabs.Selected == TabSymbols;
-            _cats.Width = _cats.PreferTwoColumns ? _cats.CompactWidthFor(_emojiPanel.ClientSize.Height, false) : Theme.S(48);
+            _cats.PreferTwoColumns = false;
+            bool show = _catsWanted && _tabs.Selected >= TabEmoji && _embedded == null && _cats.Icons.Count > 0;
+            int pad = _nav.CompactIcons ? Theme.S(4) : Theme.S(10);
+            int top = Math.Min(_nav.PreferredItemsHeight, Math.Max(0, _captureNav.Top - Theme.S(60)));
+            int bottom = _captureNav.Top - Theme.S(10);
+            if (show && bottom - top > Theme.S(40))
+            {
+                _nav.Height = top;
+                _cats.SetBounds(pad, top + Theme.S(4), Math.Max(Theme.S(34), _sidebar.Width - pad * 2), bottom - top - Theme.S(4));
+                _cats.Visible = true;
+            }
+            else
+            {
+                _cats.Visible = false;
+                _nav.Height = Math.Max(0, _captureNav.Top - Theme.S(8));
+            }
             _cats.Invalidate();
         }
 
@@ -1127,11 +1149,11 @@ namespace ClclModerno
             if (q.Length > 0)
             {
                 sections.Add(new EmojiSection { Title = I18n.F("Resultados para “{0}”", q), Items = EmojiData.Search(q, tone) });
-                _cats.Visible = false;
+                _catsWanted = false;
             }
             else
             {
-                _cats.Visible = true;
+                _catsWanted = true;
                 foreach (var section in EmojiData.Browse(_store.Settings))
                 {
                     sections.Add(section);
@@ -1159,11 +1181,11 @@ namespace ClclModerno
                 var wide = hits.Where(h => SymbolData.IsKaomoji(h.Char)).ToList();
                 if (plain.Count > 0) sections.Add(new EmojiSection { Title = I18n.T("Símbolos"), Items = plain });
                 if (wide.Count > 0) sections.Add(new EmojiSection { Title = "Kaomoji", Items = wide, Wide = true });
-                _cats.Visible = false;
+                _catsWanted = false;
             }
             else
             {
-                _cats.Visible = true;
+                _catsWanted = true;
                 var recent = Recents(_store.Settings.RecentSymbols, '\u001F').Select(c => SymbolData.Find(c) ?? new EmojiEntry { Char = c, IsText = true, Label = I18n.T("Recentes") }).ToList();
                 var rs = recent.Where(r => !SymbolData.IsKaomoji(r.Char)).ToList();
                 if (rs.Count > 0) { sections.Add(new EmojiSection { Title = I18n.T("Recentes"), Items = rs }); icons.Add(null); names.Add(I18n.T("Recentes")); }

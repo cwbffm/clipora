@@ -124,7 +124,9 @@ namespace ClclModerno
             string name;
             Names.TryGetValue(c, out name);
             var e = new EmojiEntry { Char = c, IsText = true, Label = name != null ? Capital(name.Split(' ')[0]) + " · " + section : section };
-            e.Search = EmojiData.Normalize((name ?? "") + " " + section + " " + c);
+            // fora do português, o nome Unicode em inglês substitui o apelido em português
+            if (!EmojiData.PortugueseNames) { var en = EmojiData.EnglishName(c); if (!string.IsNullOrEmpty(en)) e.Label = Capital(en) + " · " + section; }
+            e.Search = EmojiData.Normalize((name ?? "") + " " + section + " " + (EmojiData.EnglishName(c) ?? "") + " " + c);
             return e;
         }
 

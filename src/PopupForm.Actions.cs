@@ -129,7 +129,7 @@ namespace ClclModerno
 
         void NewFolder()
         {
-            string name = Prompt("Nova pasta", "Nome da pasta" + (_folder.Length > 0 ? " (dentro de “" + _folder.Replace("/", " › ") + "”)" : ""), "");
+            string name = Prompt(I18n.T("Nova pasta"), _folder.Length > 0 ? I18n.F("Nome da pasta (dentro de “{0}”)", _folder.Replace("/", " › ")) : I18n.T("Nome da pasta"), "");
             if (string.IsNullOrWhiteSpace(name)) return;
             string path = Store.CleanPath(_folder.Length > 0 ? _folder + "/" + name.Replace("/", "-") : name.Replace("/", "-"));
             _store.EnsureFolder(path);
@@ -141,7 +141,7 @@ namespace ClclModerno
 
         void RenameFolder(string path)
         {
-            string name = Prompt("Renomear pasta", "Novo nome", Store.LeafName(path));
+            string name = Prompt(I18n.T("Renomear pasta"), I18n.T("Novo nome"), Store.LeafName(path));
             if (string.IsNullOrWhiteSpace(name)) return;
             string parent = Store.Parent(path);
             string np = Store.CleanPath(parent.Length > 0 ? parent + "/" + name.Replace("/", "-") : name.Replace("/", "-"));
@@ -176,7 +176,7 @@ namespace ClclModerno
                 tp.Folder = folder;
                 _store.EnsureFolder(folder);
                 Changed();
-                _footer.Flash("“" + tp.Name + "” movido para " + (folder.Length == 0 ? "Modelos" : folder.Replace("/", " › ")));
+                _footer.Flash(I18n.F("“{0}” movido para {1}", tp.Name, folder.Length == 0 ? I18n.T("Modelos") : folder.Replace("/", " › ")));
             }
             else if (item is FolderRef)
             {
@@ -185,7 +185,7 @@ namespace ClclModerno
                 if (np == null) { Confirm(I18n.T("Não dá para mover essa pasta para lá (já existe uma pasta com esse nome ou é ela mesma)."), true); return; }
                 if (_folder == path || _folder.StartsWith(path + "/")) _folder = np + _folder.Substring(path.Length);
                 Changed();
-                _footer.Flash("Pasta movida para " + (folder.Length == 0 ? "Modelos" : folder.Replace("/", " › ")));
+                _footer.Flash(I18n.F("Pasta movida para {0}", folder.Length == 0 ? I18n.T("Modelos") : folder.Replace("/", " › ")));
             }
         }
 
@@ -195,8 +195,8 @@ namespace ClclModerno
             if (sel == null) return;
             string current = sel is Template ? ((Template)sel).Folder ?? "" : Store.Parent(((FolderRef)sel).Path);
             string exclude = sel is FolderRef ? ((FolderRef)sel).Path : null;
-            string name = sel is Template ? "“" + ((Template)sel).Name + "”" : "a pasta “" + Store.LeafName(((FolderRef)sel).Path) + "”";
-            string dest = RunModal(() => FolderPicker.Pick(this, _store, "Mover " + name + " para…", current, exclude));
+            string name = sel is Template ? "“" + ((Template)sel).Name + "”" : I18n.F("a pasta “{0}”", Store.LeafName(((FolderRef)sel).Path));
+            string dest = RunModal(() => FolderPicker.Pick(this, _store, I18n.F("Mover {0} para…", name), current, exclude));
             if (dest != null) MoveTo(sel, dest);
         }
 

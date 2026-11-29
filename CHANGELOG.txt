@@ -1,6 +1,14 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.59
+-------------
+• Emojis e Símbolos: as categorias saem do quadro e ficam na barra lateral, logo abaixo das abas, em grade de ícones. Clicar num ícone leva direto à categoria; o quadro mostra só os emojis e símbolos.
+• Modelos: pastas e modelos em cartões com duas linhas. Pastas mostram quantos modelos e subpastas têm; modelos mostram o início do texto.
+• Traduções revisadas nos 10 idiomas: avisos, atualização automática, backup, sincronização, captura, dicas da janela e categorias de símbolos agora aparecem no idioma escolhido.
+• Fora do português, emojis e símbolos mostram o nome em inglês (padrão Unicode), e a busca também encontra pelos nomes em inglês.
+• Corrige o travamento ao abrir a janela com a prévia ligada (cálculo da largura da prévia entrava em laço).
+
 Versão 1.0.58
 -------------
 • O instalador e o desinstalador fecham o Clipora aberto em segundo plano automaticamente, salvando o histórico sem exibir a tela de aplicativos em uso.

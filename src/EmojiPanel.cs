@@ -516,7 +516,7 @@ namespace ClclModerno
             {
                 int isz = Theme.S(18);
                 EmojiData.Draw(g, show, new RectangleF(fx, foot.Top + (foot.Height - isz) / 2f, isz, isz));
-                string lbl = string.IsNullOrEmpty(show.Label) ? show.Char : char.ToUpper(show.Label[0]) + show.Label.Substring(1);
+                string dn = EmojiData.DisplayName(show); string lbl = string.IsNullOrEmpty(dn) ? show.Char : char.ToUpper(dn[0]) + dn.Substring(1);
                 Theme.Text1(g, lbl, Theme.Small, Theme.Text, new Rectangle(fx + isz + Theme.S(8), foot.Top, Math.Max(40, Width - fx - isz - Theme.S(16)), foot.Height));
             }
 

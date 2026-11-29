@@ -141,7 +141,7 @@ namespace ClclModerno
         public event Action<int, int> DroppedOnItem;
         public event Action<int, Point> DroppedOutside;
         public event Action<Point?> DragMoving;
-        public string DropHint = "Soltar aqui";
+        public string DropHint = I18n.T("Soltar aqui");
         int _dragSrc = -1, _dropTarget = -1;
         Point _dragStart;
         bool _dragging, _suppressClick;
@@ -637,7 +637,7 @@ namespace ClclModerno
     {
         public event Action<string> Navigate;
         public string Path = "";
-        public string RootName = "Modelos";
+        public string RootName = I18n.T("Modelos");
         readonly List<KeyValuePair<Rectangle, string>> _hits = new List<KeyValuePair<Rectangle, string>>();
         int _hover = -1;
 
@@ -747,7 +747,7 @@ namespace ClclModerno
             if (h != _hover)
             {
                 _hover = h; Cursor = h == 2 ? Cursors.SizeAll : Cursors.Hand; Invalidate();
-                _tip.SetToolTip(this, h == 0 ? (Maximized ? "Restaurar (F11)" : "Maximizar (F11)") : h == 1 ? "Fechar" : h == 3 ? "Minimizar para a bandeja (Esc)" : "Arraste para mover · duplo clique maximiza");
+                _tip.SetToolTip(this, I18n.T(h == 0 ? (Maximized ? "Restaurar (F11)" : "Maximizar (F11)") : h == 1 ? "Fechar" : h == 3 ? "Minimizar para a bandeja (Esc)" : "Arraste para mover · duplo clique maximiza"));
             }
         }
         protected override void OnMouseLeave(EventArgs e) { _hover = -1; Invalidate(); }

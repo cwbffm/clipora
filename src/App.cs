@@ -312,7 +312,7 @@ namespace ClclModerno
         {
             _miTemplates.DropDownItems.Clear();
             Fill(_miTemplates, "");
-            if (_miTemplates.DropDownItems.Count == 0) _miTemplates.DropDownItems.Add(new ToolStripMenuItem("(nenhum modelo)") { Enabled = false });
+            if (_miTemplates.DropDownItems.Count == 0) _miTemplates.DropDownItems.Add(new ToolStripMenuItem(I18n.T("(nenhum modelo)")) { Enabled = false });
             StyleTree(_miTemplates);
         }
 
@@ -322,15 +322,15 @@ namespace ClclModerno
             {
                 var mi = new ToolStripMenuItem(Store.LeafName(f));
                 Fill(mi, f);
-                if (mi.DropDownItems.Count == 0) mi.DropDownItems.Add(new ToolStripMenuItem("(vazia)") { Enabled = false });
+                if (mi.DropDownItems.Count == 0) mi.DropDownItems.Add(new ToolStripMenuItem(I18n.T("(vazia)")) { Enabled = false });
                 parent.DropDownItems.Add(mi);
             }
             foreach (var t in _store.Templates.Where(x => (x.Folder ?? "") == folder))
             {
                 var tp = t;
                 var mi = new ToolStripMenuItem(t.Name.Length > 50 ? t.Name.Substring(0, 50) + "…" : t.Name);
-                mi.ToolTipText = "Clique para copiar";
-                mi.Click += (s, e) => { _prevWindow = IntPtr.Zero; OnPasteText(Store.ExpandTemplate(tp.Text, _popup.CurrentClipboardText()), PasteMode.CopyOnly); _tray.ShowBalloonTip(1500, "Copiado", tp.Name, ToolTipIcon.None); };
+                mi.ToolTipText = I18n.T("Clique para copiar");
+                mi.Click += (s, e) => { _prevWindow = IntPtr.Zero; OnPasteText(Store.ExpandTemplate(tp.Text, _popup.CurrentClipboardText()), PasteMode.CopyOnly); _tray.ShowBalloonTip(1500, I18n.T("Copiado"), tp.Name, ToolTipIcon.None); };
                 parent.DropDownItems.Add(mi);
             }
         }
@@ -983,10 +983,10 @@ namespace ClclModerno
                         string saveError = SaveAll();
                         if (saveError != null)
                             DarkDialog.Confirm(_popup, saveError, true);
-                        if (!_hotkeyOk) Warn(_store.Settings.HotkeyText + " já é usado por outro programa. Escolha outro atalho.");
-                        else if (!_snipOk) Warn(Settings.HotkeyToText(_store.Settings.SnipMods, _store.Settings.SnipKey) + " (captura de tela) já é usado por outro programa.");
-                        else if (!_prevOk) Warn(Settings.HotkeyToText(_store.Settings.PrevMods, _store.Settings.PrevKey) + " (colar item anterior) já é usado por outro programa.");
-                        else if (!_plainOk) Warn(Settings.HotkeyToText(_store.Settings.PlainMods, _store.Settings.PlainKey) + " (colar texto simples) já é usado por outro programa.");
+                        if (!_hotkeyOk) Warn(I18n.F("{0} já é usado por outro programa. Escolha outro atalho.", _store.Settings.HotkeyText));
+                        else if (!_snipOk) Warn(I18n.F("{0} (captura de tela) já é usado por outro programa.", Settings.HotkeyToText(_store.Settings.SnipMods, _store.Settings.SnipKey)));
+                        else if (!_prevOk) Warn(I18n.F("{0} (colar item anterior) já é usado por outro programa.", Settings.HotkeyToText(_store.Settings.PrevMods, _store.Settings.PrevKey)));
+                        else if (!_plainOk) Warn(I18n.F("{0} (colar texto simples) já é usado por outro programa.", Settings.HotkeyToText(_store.Settings.PlainMods, _store.Settings.PlainKey)));
                     }
                     else RegisterHotkey();
                 }

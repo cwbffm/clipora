@@ -173,7 +173,7 @@ namespace ClclModerno
             SetStyle(ControlStyles.ResizeRedraw | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
             _info.Dock = DockStyle.Bottom; _info.Height = Theme.S(26); _info.Font = Theme.Small; _info.Tag = "sub";
             _info.TextAlign = ContentAlignment.MiddleCenter;
-            _info.Text = "Roda do mouse: zoom · arrastar: mover · duplo clique: ajustar/100% · Ctrl+C copiar · Esc fecha";
+            _info.Text = I18n.T("Roda do mouse: zoom · arrastar: mover · duplo clique: ajustar/100% · Ctrl+C copiar · Esc fecha");
             Controls.Add(_info);
             KeyDown += (s, e) =>
             {
@@ -262,7 +262,7 @@ namespace ClclModerno
             nova.Click += (o, e) =>
             {
                 var sel = _list.SelectedItem as string ?? "";
-                string name = DarkDialog.Prompt(this, "Nova pasta", "Nome da pasta" + (sel.Length > 0 ? " (dentro de “" + sel.Replace("/", " › ") + "”)" : ""), "");
+                string name = DarkDialog.Prompt(this, I18n.T("Nova pasta"), sel.Length > 0 ? I18n.F("Nome da pasta (dentro de “{0}”)", sel.Replace("/", " › ")) : I18n.T("Nome da pasta"), "");
                 if (string.IsNullOrWhiteSpace(name)) return;
                 string path = Store.CleanPath(sel.Length > 0 ? sel + "/" + name.Replace("/", "-") : name.Replace("/", "-"));
                 _store.EnsureFolder(path);
@@ -373,7 +373,7 @@ namespace ClclModerno
                 preview.Visible = hasVar;
                 if (!hasVar) return;
                 string sample = raw.Replace("{cursor}", "│").Replace("{|}", "│");
-                sample = Store.ExpandTemplate(sample, "(área de transferência)").Replace("\r", "").Replace("\n", " ⏎ ");
+                sample = Store.ExpandTemplate(sample, I18n.T("(área de transferência)")).Replace("\r", "").Replace("\n", " ⏎ ");
                 preview.Text = I18n.F("Prévia: {0}", sample.Length > 120 ? sample.Substring(0, 120) + "…" : sample);
             };
             _text.TextChanged += (s, e) => updatePreview();
@@ -469,6 +469,8 @@ namespace ClclModerno
                 return Items.Length == 0 ? 0 : ItemTop(Items.Length - 1, out group) - NavigationTop + Theme.S(44);
             }
         }
+        /// <summary>Altura que mostra todos os itens sem rolar (o espaço abaixo pode ser usado por outro controle).</summary>
+        public int PreferredItemsHeight { get { return NavigationTop + ContentHeight + Theme.S(4); } }
         int ViewHeight { get { return Math.Max(0, Height - NavigationTop); } }
         int ScrollLimit { get { return Math.Max(0, ContentHeight - ViewHeight); } }
 

@@ -430,7 +430,7 @@ namespace ClclModerno
                 foreach (var e in hits)
                 {
                     var em = e;
-                    var mi = new MenuRow(RowHeight, Fit((em.Label ?? em.Char).Replace("&", "&&"), TextWidth), EmojiIcon(em)) { Tag = em, ImageScaling = ToolStripItemImageScaling.None };
+                    var mi = new MenuRow(RowHeight, Fit(EmojiData.DisplayName(em).Replace("&", "&&"), TextWidth), EmojiIcon(em)) { Tag = em, ImageScaling = ToolStripItemImageScaling.None };
                             mi.Click += (o, a) =>
                     {
                         var st = _store.Settings;

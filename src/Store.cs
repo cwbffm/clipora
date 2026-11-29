@@ -142,13 +142,13 @@ namespace ClclModerno
         {
             get
             {
-                if (Sensitive && !Reveal) return new string('•', Math.Min(12, Math.Max(6, (Text ?? "").Length))) + "   (oculto)";
+                if (Sensitive && !Reveal) return new string('•', Math.Min(12, Math.Max(6, (Text ?? "").Length))) + "   " + I18n.T("(oculto)");
                 if (_previewCache != null) return _previewCache;
-                if (Kind == ClipKind.Image) return _previewCache = "Imagem " + ImageW + " × " + ImageH;
+                if (Kind == ClipKind.Image) return _previewCache = I18n.T("Imagem") + " " + ImageW + " × " + ImageH;
                 if (Kind == ClipKind.Files)
                 {
                     var parts = (Text ?? "").Split('\n');
-                    return _previewCache = parts.Length == 1 ? Path.GetFileName(parts[0]) : parts.Length + " arquivos: " + string.Join(", ", parts.Take(3).Select(Path.GetFileName));
+                    return _previewCache = parts.Length == 1 ? Path.GetFileName(parts[0]) : I18n.F("{0} arquivos:", parts.Length) + " " + string.Join(", ", parts.Take(3).Select(Path.GetFileName));
                 }
                 var src = Text ?? "";
                 int take = Math.Min(src.Length, 400);
@@ -330,7 +330,7 @@ namespace ClclModerno
             if (k == System.Windows.Forms.Keys.Oemcomma) ks = ",";
             if (k == System.Windows.Forms.Keys.OemSemicolon) ks = "Ç";
             if (k == System.Windows.Forms.Keys.PrintScreen) ks = "Print Screen";
-            if (key == 0) return "(nenhum)";
+            if (key == 0) return I18n.T("(nenhum)");
             parts.Add(ks);
             return string.Join(" + ", parts);
         }

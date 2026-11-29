@@ -739,7 +739,7 @@ namespace ClclModerno
                 ready = package;
                 installUpd.Text = I18n.T(ready == null ? "Tentar novamente" : "Reiniciar e instalar");
                 updateStatus.Text = ready == null
-                    ? I18n.F("Falha na etapa de {0}. Tente novamente ou baixe pelo GitHub.", failure)
+                    ? I18n.F("Falha na etapa de {0}. Tente novamente ou baixe pelo GitHub.", I18n.T(failure ?? ""))
                     : I18n.T("Instalador verificado. Salve outras alterações em Configurações antes de reiniciar.");
             };
             _rebindLang.Add(() => checkUpd.Text = I18n.T("Verificar atualizações"));

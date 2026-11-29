@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.58.0")]
-[assembly: AssemblyFileVersion("1.0.58.0")]
+[assembly: AssemblyVersion("1.0.59.0")]
+[assembly: AssemblyFileVersion("1.0.59.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -777,6 +777,13 @@ namespace ClclModerno
                 using (var crop = wall.Clone(new Rectangle(0, 0, Math.Min(1600, pe.Width), Math.Min(1000, pe.Height)), wall.PixelFormat)) pe.PreviewBackdrop(crop, 1);
                 Application.DoEvents();
                 Save(pe, Path.Combine(outDir, "janela_" + pw + ".png"));
+                if (pw == 1300)
+                    for (int tab = 2; tab <= 3; tab++)
+                    {
+                        var tabsField = (TabStrip)typeof(PopupForm).GetField("_tabs", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(pe);
+                        tabsField.Selected = tab; Application.DoEvents(); Application.DoEvents();
+                        Save(pe, Path.Combine(outDir, "janela_1300_aba" + tab + ".png"));
+                    }
                 if (pw == 900)
                 {
                     var swT = System.Diagnostics.Stopwatch.StartNew();

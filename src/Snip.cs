@@ -120,7 +120,7 @@ namespace ClclModerno
             var c = PixelAt(_cur);
             string hex = string.Format("#{0:X2}{1:X2}{2:X2}", c.R, c.G, c.B);
             try { Clipboard.SetText(hex); } catch { }
-            Hint("Cor copiada: " + hex);
+            Hint(I18n.F("Cor copiada: {0}", hex));
         }
 
         void Hint(string s) { _hint = s; _hintUntil = DateTime.Now.AddSeconds(1.2); Invalidate(); }
@@ -313,7 +313,7 @@ namespace ClclModerno
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             _width = Math.Max(1, Math.Min(40, _width + (e.Delta > 0 ? 1 : -1)));
-            Hint("Espessura: " + (int)_width);
+            Hint(I18n.F("Espessura: {0}", (int)_width));
         }
 
         protected override void OnMouseDoubleClick(MouseEventArgs e)
@@ -358,7 +358,7 @@ namespace ClclModerno
                 {
                     _tool = _tool == Tools[idx] ? (Tool?)null : Tools[idx];
                     _palette = false;
-                    Hint(_tool.HasValue ? ToolTips[idx] : "Mover / redimensionar");
+                    Hint(_tool.HasValue ? I18n.T(ToolTips[idx]) : I18n.T("Mover / redimensionar"));
                     return true;
                 }
             }
@@ -423,7 +423,7 @@ namespace ClclModerno
                 TopMost = true;
                 if (picked.HasValue) _color = picked.Value;
             }
-            else if (id.StartsWith("size:")) { _width = int.Parse(id.Substring(5)); Hint("Espessura: " + (int)_width + "px"); }
+            else if (id.StartsWith("size:")) { _width = int.Parse(id.Substring(5)); Hint(I18n.F("Espessura: {0}", (int)_width + "px")); }
             else if (id == "clear") { if (_shapes.Count > 0) { PushUndo(); _shapes.Clear(); _editing = null; Hint(I18n.T("Anotações limpas")); } }
             else if (id == "eyedrop") { CopyColor(); }
             else if (id == "undo") Undo();
@@ -460,7 +460,7 @@ namespace ClclModerno
             if (save)
             {
                 string dir = string.IsNullOrEmpty(_store.Settings.CaptureFolder) ? SnipService.DefaultFolder : _store.Settings.CaptureFolder;
-                using (var d = new SaveFileDialog { Filter = "PNG (sem perda)|*.png|JPEG (menor)|*.jpg", FileName = "Captura " + DateTime.Now.ToString("yyyy-MM-dd HHmmss"), InitialDirectory = Directory.Exists(dir) ? dir : "" })
+                using (var d = new SaveFileDialog { Filter = I18n.T("PNG (sem perda)|*.png|JPEG (menor)|*.jpg"), FileName = "Captura " + DateTime.Now.ToString("yyyy-MM-dd HHmmss"), InitialDirectory = Directory.Exists(dir) ? dir : "" })
                 {
                     TopMost = false;
                     if (d.ShowDialog(this) != DialogResult.OK) { TopMost = true; bmp.Dispose(); return; }

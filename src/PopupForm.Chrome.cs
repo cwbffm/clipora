@@ -106,7 +106,7 @@ namespace ClclModerno
                     int sz = Theme.S(24);
                     EmojiData.Draw(g, Emoji, new RectangleF(x, (Height - sz) / 2f, sz, sz));
                     x += sz + Theme.S(10);
-                    Theme.Text1(g, Emoji.Label, Theme.Ui, Theme.Text, new Rectangle(x, 0, right - x, Height));
+                    Theme.Text1(g, EmojiData.DisplayName(Emoji), Theme.Ui, Theme.Text, new Rectangle(x, 0, right - x, Height));
                 }
                 else if (_flash != null) Theme.Text1(g, "✓ " + _flash, Theme.Small, Theme.AccentText, new Rectangle(x, 0, right - x, Height));
                 else Theme.Text1(g, Hint, Theme.Small, Theme.Faint, new Rectangle(x, 0, right - x, Height));

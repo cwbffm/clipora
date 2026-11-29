@@ -33,7 +33,7 @@ namespace ClclModerno
             }
         }
 
-        static InvalidDataException Invalid() { return new InvalidDataException("Arquivo DAT do CLCL inválido, incompleto ou acima do limite de importação."); }
+        static InvalidDataException Invalid() { return new InvalidDataException(I18n.T("Arquivo DAT do CLCL inválido, incompleto ou acima do limite de importação.")); }
         int Peek { get { return _offset < _data.Length ? _data[_offset] : -1; } }
 
         string Field()

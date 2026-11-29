@@ -689,7 +689,7 @@ namespace ClclModerno
             if (e.Shift) m |= Native.MOD_SHIFT;
             if (Native.GetAsyncKeyStateSafe(0x5B) || Native.GetAsyncKeyStateSafe(0x5C)) m |= Native.MOD_WIN;
             bool standalone = k == Keys.PrintScreen || (k >= Keys.F13 && k <= Keys.F24) || k == Keys.Pause || k == Keys.Scroll;
-            if (m == 0 && !standalone) { Text = "Use Ctrl, Alt, Shift ou Win + tecla"; return; }
+            if (m == 0 && !standalone) { Text = I18n.T("Use Ctrl, Alt, Shift ou Win + tecla"); return; }
             SetValue(m, (int)k);
         }
         protected override void OnKeyUp(KeyEventArgs e)

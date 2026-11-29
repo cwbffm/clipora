@@ -59,6 +59,70 @@ namespace ClclModerno
         public static int TotalCount;                                    // bases + variações
 
         public static Dictionary<string, EmojiEntry> ByChar = new Dictionary<string, EmojiEntry>();
+        static Dictionary<string, string> _enNames;
+
+        /// <summary>Português (Brasil e Portugal) usa os nomes do catálogo; os outros idiomas usam o nome Unicode em inglês.</summary>
+        public static bool PortugueseNames { get { return I18n.ActiveLang == "pt-BR" || I18n.ActiveLang == "pt-PT"; } }
+
+        static Dictionary<string, string> EnNames
+        {
+            get
+            {
+                if (_enNames != null) return _enNames;
+                var map = new Dictionary<string, string>(StringComparer.Ordinal);
+                try
+                {
+                    using (var s = typeof(EmojiData).Assembly.GetManifestResourceStream("names_en.tsv"))
+                        if (s != null)
+                            using (var r = new StreamReader(s, Encoding.UTF8))
+                            {
+                                string line;
+                                while ((line = r.ReadLine()) != null)
+                                {
+                                    int tab = line.IndexOf('\t');
+                                    if (tab > 0) map[line.Substring(0, tab)] = line.Substring(tab + 1);
+                                }
+                            }
+                }
+                catch { }
+                return _enNames = map;
+            }
+        }
+
+        /// <summary>Nome Unicode em inglês (null quando não houver).</summary>
+        public static string EnglishName(string c)
+        {
+            string n;
+            return c != null && (EnNames.TryGetValue(c, out n) || EnNames.TryGetValue(c.Replace("\uFE0F", ""), out n)) ? n : null;
+        }
+
+        /// <summary>Nome do emoji ou símbolo no idioma da interface.</summary>
+        public static string DisplayName(EmojiEntry e)
+        {
+            if (e == null) return "";
+            if (PortugueseNames) return e.Label ?? e.Char;
+            string n;
+            if (EnNames.TryGetValue(e.Char, out n) || EnNames.TryGetValue(e.Char.Replace("\uFE0F", ""), out n)) return n;
+            if (IsRegionalFlag(e.Char))
+            {
+                try
+                {
+                    string code = new string(new[] { (char)('A' + (char.ConvertToUtf32(e.Char, 0) - 0x1F1E6)), (char)('A' + (char.ConvertToUtf32(e.Char, 2) - 0x1F1E6)) });
+                    return I18n.T("Bandeira") + ": " + new System.Globalization.RegionInfo(code).EnglishName;
+                }
+                catch { }
+            }
+            if (e.Parent != null && EnNames.TryGetValue(e.Parent.Char, out n)) return n;
+            if (e.IsText) return e.Label ?? e.Char;
+            return e.Label ?? e.Char;
+        }
+
+        /// <summary>Palavras-chave (só em português); nos outros idiomas não aparecem na prévia.</summary>
+        public static string DisplayTags(EmojiEntry e)
+        {
+            var b = e == null ? null : (e.Parent ?? e);
+            return b == null || !PortugueseNames ? "" : b.Tags;
+        }
 
         public static readonly int[] GroupOrder = { 0, 1, 3, 4, 5, 6, 7, 8, 9 };
         public static readonly Dictionary<int, string> GroupNames = new Dictionary<int, string>
@@ -267,7 +331,8 @@ namespace ClclModerno
                     {
                         var e = new EmojiEntry { Char = p[1], Group = int.Parse(p[2]), Label = p[3], Tags = p[4], Index = idx };
                         e.LabelNorm = Normalize(e.Label);
-                        e.Search = AppendEnKeywords(e.LabelNorm + " " + Normalize(e.Tags));
+                        string en;
+                        e.Search = AppendEnKeywords(e.LabelNorm + " " + Normalize(e.Tags) + (EnNames.TryGetValue(e.Char, out en) ? " " + Normalize(en) : ""));
                         All.Add(e); last = e;
                         if (!ByChar.ContainsKey(e.Char)) ByChar[e.Char] = e;
                     }
@@ -449,7 +514,7 @@ namespace ClclModerno
         readonly List<KeyValuePair<string, int>> _headers = new List<KeyValuePair<string, int>>();
         readonly List<int> _sectionTop = new List<int>();
         int _contentH, _scroll, _hover = -1, _sel = -1, _lastSection = -1;
-        public string EmptyText = "Nenhum emoji encontrado";
+        public string EmptyText = I18n.T("Nenhum emoji encontrado");
         public bool ShowHeaders = true;
         public bool PickerStyle;
         public int CellLogical = 40;
@@ -796,6 +861,12 @@ namespace ClclModerno
         public bool Vertical;
         public bool ShowNames;
         public bool PreferTwoColumns;
+        /// <summary>Máximo de colunas quando recolhida (a lateral da janela usa mais colunas).</summary>
+        public int MaxColumns = 2;
+        /// <summary>Altura de cada linha em grade (0 = padrão).</summary>
+        public int GridRowHeight;
+        /// <summary>Largura de cada ícone na grade.</summary>
+        public int CellWidth = 34;
         public event Action<int> ResizeRequested;
         public Dictionary<int, string> GroupHeadings = new Dictionary<int, string>();
         readonly HashSet<string> _closedGroups = new HashSet<string>();
@@ -822,8 +893,9 @@ namespace ClclModerno
             return Math.Max(named, Math.Min(requested, maximum));
         }
 
-        int VerticalRowHeight { get { return Theme.S(ShowNames ? 44 : Columns > 1 ? 28 : 34); } }
-        const int CompactCell = 34, MaxCompactColumns = 2;
+        int VerticalRowHeight { get { return Theme.S(ShowNames ? 44 : Columns > 1 ? (GridRowHeight > 0 ? GridRowHeight : 28) : 34); } }
+        int CompactCell { get { return CellWidth; } }
+        int MaxCompactColumns { get { return Math.Max(1, MaxColumns); } }
         /// <summary>Recolhida, a barra vira uma grade de ícones (no máximo 2 colunas) para caberem as categorias.</summary>
         int Columns { get { return Vertical && !ShowNames ? Math.Max(1, Math.Min(MaxCompactColumns, (Width - GripWidth) / Theme.S(CompactCell))) : 1; } }
 
@@ -976,7 +1048,7 @@ namespace ClclModerno
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            if (Vertical && !ShowNames) { if (Fill.HasBackdrop(this)) Fill.Bg(this, g, Theme.Surface); else g.Clear(Theme.Surface); }
+            if (Vertical && !ShowNames) { var bg = Parent != null && Parent.BackColor.A == 255 ? Parent.BackColor : Theme.Surface; if (Fill.HasBackdrop(this)) Fill.Bg(this, g, bg); else g.Clear(bg); }
             else
             {
                 Fill.Bg(this, g, Vertical ? Theme.Surface : Theme.Bg);

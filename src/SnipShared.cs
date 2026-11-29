@@ -50,14 +50,14 @@ namespace ClclModerno
         {
             if (!Native.IsWindows) { target.CopyFromScreen(area.X, area.Y, 0, 0, area.Size); return; }
             IntPtr screen = GetDC(IntPtr.Zero);
-            if (screen == IntPtr.Zero) throw new InvalidOperationException("O Windows não disponibilizou a área de captura.");
+            if (screen == IntPtr.Zero) throw new InvalidOperationException(I18n.T("O Windows não disponibilizou a área de captura."));
             try
             {
                 IntPtr dst = target.GetHdc();
                 try
                 {
                     if (!BitBlt(dst, 0, 0, area.Width, area.Height, screen, area.X, area.Y, 0x00CC0020 | 0x40000000))
-                        throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "O Windows não conseguiu copiar a tela.");
+                        throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), I18n.T("O Windows não conseguiu copiar a tela."));
                 }
                 finally { target.ReleaseHdc(dst); }
             }

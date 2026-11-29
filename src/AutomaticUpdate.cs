@@ -219,13 +219,13 @@ namespace ClclModerno
                 bool portable = File.Exists(Path.Combine(dir, "portable.flag")) || File.Exists(Path.Combine(dir, "Clipora.portable"));
                 int result = Install(setup, args[4], exe, version, portable);
                 if (File.Exists(exe) && result != 3010) Process.Start(exe);
-                if (result != 0) System.Windows.Forms.MessageBox.Show("A atualização do Clipora não foi concluída. Código: " + result, "Clipora");
+                if (result != 0) System.Windows.Forms.MessageBox.Show(I18n.F("A atualização do Clipora não foi concluída. Código: {0}", result), "Clipora");
                 return result;
             }
             catch
             {
                 try { if (File.Exists(args[3])) Process.Start(args[3]); } catch { }
-                System.Windows.Forms.MessageBox.Show("O Clipora não conseguiu concluir a instalação da atualização.", "Clipora");
+                System.Windows.Forms.MessageBox.Show(I18n.T("O Clipora não conseguiu concluir a instalação da atualização."), "Clipora");
                 return 7;
             }
             finally { Clean(AppDomain.CurrentDomain.BaseDirectory); }

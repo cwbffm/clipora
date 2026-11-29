@@ -536,13 +536,14 @@ namespace ClclModerno
             }
             else EmojiData.Draw(g, e, r);
             int y = (int)r.Bottom + Theme.S(16);
-            TextRenderer.DrawText(g, Capital(e.Label), Theme.UiBold, new Rectangle(a.X, y, a.Width, Theme.S(44)), Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, Capital(EmojiData.DisplayName(e)), Theme.UiBold, new Rectangle(a.X, y, a.Width, Theme.S(44)), Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
             y += Theme.S(46);
             TextRenderer.DrawText(g, e.CodePoints, Theme.Small, new Rectangle(a.X, y, a.Width, Theme.S(18)), Theme.Faint, TextFormatFlags.HorizontalCenter);
             y += Theme.S(24);
             var baseE = e.Parent ?? e;
-            if (!e.IsText && !string.IsNullOrEmpty(baseE.Tags))
-                TextRenderer.DrawText(g, baseE.Tags, Theme.Small, new Rectangle(a.X, y, a.Width, Theme.S(54)), Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+            string tags = EmojiData.DisplayTags(e);
+            if (!e.IsText && !string.IsNullOrEmpty(tags))
+                TextRenderer.DrawText(g, tags, Theme.Small, new Rectangle(a.X, y, a.Width, Theme.S(54)), Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
             if (!e.IsText && baseE.Skins != null)
                 TextRenderer.DrawText(g, I18n.F("Clique com o botão direito para ver as {0} variações", baseE.Skins.Count + 1), Theme.Small, new Rectangle(a.X, y + Theme.S(58), a.Width, Theme.S(36)), Theme.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
         }
