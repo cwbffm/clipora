@@ -1,11 +1,11 @@
-; Instalador Universal do Clipora 1.0.70 (Inno Setup 6)
+; Instalador Universal do Clipora 1.0.71 (Inno Setup 6)
 ; 10 idiomas (PT-BR, PT-PT, EN, ES, FR, DE, IT, ZH, JA, RU)
 ; Suporta: Modo Usuário (%LocalAppData%\Programs\Clipora) OU Administrador (%ProgramFiles%\Clipora)
 ;          Instalação padrão no Windows (Menu Iniciar, Busca/App Paths, Área de Trabalho, Desinstalador)
 ;          OU Geração de Versão Portátil (com portable.flag, sem registro no Windows)
 
 #define MyAppName "Clipora"
-#define MyAppVersion "1.0.70"
+#define MyAppVersion "1.0.71"
 #define MyAppPublisher "Clipora"
 #define MyAppExeName "Clipora.exe"
 
@@ -37,10 +37,10 @@ UsePreviousLanguage=no
 ArchitecturesAllowed=x64compatible x86compatible
 CloseApplications=no
 RestartApplications=no
-VersionInfoVersion=1.0.70.0
+VersionInfoVersion=1.0.71.0
 VersionInfoProductName={#MyAppName}
-VersionInfoProductVersion=1.0.70.0
-VersionInfoDescription=Clipora 1.0.70 Universal Installer (User, Admin or Portable)
+VersionInfoProductVersion=1.0.71.0
+VersionInfoDescription=Clipora 1.0.71 Universal Installer (User, Admin or Portable)
 
 [Languages]
 Name: "pt_BR"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
@@ -214,6 +214,7 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 var
   ModePage: TInputOptionWizardPage;
   PortableParam: Boolean;
+  UpdateParam: Boolean;
   DirFromCmdLine: Boolean;
   SavedNormalDir: String;
 
@@ -239,6 +240,8 @@ begin
   begin
     if CompareText(ParamStr(I), '/PORTABLE') = 0 then
       PortableParam := True
+    else if CompareText(ParamStr(I), '/CLIPORAUPDATE') = 0 then
+      UpdateParam := True
     else if CompareText(Copy(ParamStr(I), 1, 5), '/DIR=') = 0 then
       DirFromCmdLine := True;
   end;
@@ -330,12 +333,21 @@ begin
   end;
 end;
 
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if UpdateParam and CheckForMutexes('Clipora_SingleInstance') then
+    Result := 'Clipora is running. Close it before updating.';
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   FlagPath: String;
 begin
   if CurStep = ssInstall then
-    StopRunningClipora
+  begin
+    if not UpdateParam then StopRunningClipora;
+  end
   else if (CurStep = ssPostInstall) and IsPortableMode then
   begin
     FlagPath := ExpandConstant('{app}\portable.flag');

@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.71
+-------------
+• Baixa atualizações em segundo plano e instala quando o computador fica ocioso.
+• O Clipora só fecha após o atualizador confirmar que está pronto e reabre depois da instalação.
+
 Versão 1.0.70
 -------------
 • Símbolos ocupam uma linha quando há espaço e quebram em duas ao estreitar a área.

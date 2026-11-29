@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 
@@ -154,13 +155,21 @@ namespace ClclModerno
                 {
                     string helper = Path.Combine(_dir, "Update.exe");
                     File.Copy(exe, helper, true);
+                    string token = Guid.NewGuid().ToString("N");
+                    using (var ready = new EventWaitHandle(false, EventResetMode.AutoReset, "Clipora_Update_" + token))
                     using (var owner = Process.GetCurrentProcess())
                     using (var process = Process.Start(new ProcessStartInfo(helper,
                         "--apply-update " + owner.Id.ToString(CultureInfo.InvariantCulture) + " " +
                         owner.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture) + " " +
-                        Quote(exe) + " " + _hash + " " + _version)
+                        Quote(exe) + " " + _hash + " " + _version + " " + token)
                     { UseShellExecute = false, CreateNoWindow = true }))
-                        return _launched = process != null;
+                        {
+                        if (process == null) return false;
+                        var wait = Stopwatch.StartNew();
+                        while (wait.ElapsedMilliseconds < 5000 && !process.HasExited)
+                            if (ready.WaitOne(50)) return _launched = !process.HasExited;
+                        return false;
+                    }
                 }
                 catch { return false; }
             }
@@ -182,7 +191,7 @@ namespace ClclModerno
             var before = FileVersionInfo.GetVersionInfo(exe);
             if (version <= new Version(before.FileMajorPart, before.FileMinorPart, before.FileBuildPart)) return 3;
             string args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RESTARTEXITCODE=3010 /CURRENTUSER /NOFORCECLOSEAPPLICATIONS /DIR=" +
-                Quote(dir) + (portable ? " /PORTABLE" : "");
+                Quote(dir) + " /CLIPORAUPDATE" + (portable ? " /PORTABLE" : "");
             using (var process = Process.Start(new ProcessStartInfo(setup, args) { UseShellExecute = false, CreateNoWindow = true }))
             {
                 if (process == null) return 4;
@@ -198,23 +207,27 @@ namespace ClclModerno
             string baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
             string name = Path.GetFileName(baseDir);
             string parent = Path.GetDirectoryName(baseDir);
-            if (args.Length != 6 || !Regex.IsMatch(name, @"^Clipora-update-[a-f0-9]{32}$") ||
+            if (args.Length != 7 || !Regex.IsMatch(args[6], @"^[a-f0-9]{32}$") || !Regex.IsMatch(name, @"^Clipora-update-[a-f0-9]{32}$") ||
                 !string.Equals(parent, Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(Path.GetFileName(System.Reflection.Assembly.GetExecutingAssembly().Location),
                     "Update.exe", StringComparison.OrdinalIgnoreCase)) return 1;
             string setup = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Setup.exe");
+            bool ownerExited = false;
             try
             {
                 int pid; long started; Version version;
                 string exe = args[3];
                 if (!int.TryParse(args[1], out pid) || !long.TryParse(args[2], out started) ||
                     !Version.TryParse(args[5], out version) || !Supports(exe)) return 1;
-                try
+                if (!Verify(setup, args[4])) return 2;
+                using (var owner = Process.GetProcessById(pid))
+                using (var ready = EventWaitHandle.OpenExisting("Clipora_Update_" + args[6]))
                 {
-                    using (var owner = Process.GetProcessById(pid))
-                        if (owner.StartTime.ToUniversalTime().Ticks == started && !owner.WaitForExit(30000)) return 6;
+                    if (owner.StartTime.ToUniversalTime().Ticks != started) return 1;
+                    ready.Set();
+                    if (!owner.WaitForExit(30000)) return 6;
                 }
-                catch (ArgumentException) { }
+                ownerExited = true;
                 string dir = Path.GetDirectoryName(exe);
                 bool portable = File.Exists(Path.Combine(dir, "portable.flag")) || File.Exists(Path.Combine(dir, "Clipora.portable"));
                 int result = Install(setup, args[4], exe, version, portable);
@@ -224,6 +237,7 @@ namespace ClclModerno
             }
             catch
             {
+                if (!ownerExited) return 7;
                 try { if (File.Exists(args[3])) Process.Start(args[3]); } catch { }
                 System.Windows.Forms.MessageBox.Show(I18n.T("O Clipora não conseguiu concluir a instalação da atualização."), "Clipora");
                 return 7;

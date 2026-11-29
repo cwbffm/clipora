@@ -630,8 +630,8 @@ namespace ClclModerno
             addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado (DPAPI), proteção de senhas/tokens, backup completo (.clipora), 5 temas + RGB e 10 idiomas."));
             y = SectionTitle(pg, y, "Atualizações");
             _autoUpdate.Checked = s.AutoUpdate;
-            y = Row(pg, y, "Avisar sobre novas versões",
-                "Consulta publicações em segundo plano. A instalação começa quando você confirma em Sobre.", _autoUpdate, 0);
+            y = Row(pg, y, "Atualizar automaticamente",
+                "Baixa a atualização em segundo plano e reinicia o Clipora quando o computador está ocioso.", _autoUpdate, 0);
 
             var actions = SettingsCard(pg, y, Theme.S(60));
             var data = new DarkButton { Text = I18n.T("Abrir pasta de dados"), Glyph = Theme.GFolder };

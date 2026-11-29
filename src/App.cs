@@ -46,6 +46,7 @@ namespace ClclModerno
         DateTime _nextUpdateCheck;
 
         bool _downloadingUpdate;
+        AutomaticUpdate.Package _pendingAutomaticUpdate;
         bool _exiting;
 
         public App()
@@ -1188,22 +1189,69 @@ namespace ClclModerno
             catch (UnauthorizedAccessException) { }
         }
 
+        bool UpdateIdle
+        {
+            get { return !_popup.Visible && !_quick.IsOpen && !_settingsOpen && !_snip.IsBusy && Native.IdleMilliseconds >= 60000; }
+        }
+
         async void CheckAutomaticUpdate()
         {
+            if (_exiting) return;
             if (!_store.Settings.AutoUpdate)
             {
+                if (_pendingAutomaticUpdate != null)
+                {
+                    _pendingAutomaticUpdate.Dispose();
+                    _pendingAutomaticUpdate = null;
+                }
                 _nextUpdateCheck = DateTime.MinValue;
                 return;
             }
-
-            if (_downloadingUpdate || DateTime.UtcNow < _nextUpdateCheck) return;
-            _downloadingUpdate = true;
-            _nextUpdateCheck = DateTime.UtcNow.AddHours(6);
-            var update = await System.Threading.Tasks.Task.Run(() => Updater.CheckLatest());
-            _downloadingUpdate = false;
-            if (!_exiting && _store.Settings.AutoUpdate && update.HasUpdate)
-                _tray.ShowBalloonTip(5000, I18n.T("Clipora"),
-                    I18n.T("Nova versão disponível em Configurações → Sobre."), ToolTipIcon.Info);
+            if (_downloadingUpdate || _settingsOpen) return;
+            if (_pendingAutomaticUpdate == null)
+            {
+                if (DateTime.UtcNow < _nextUpdateCheck) return;
+                _nextUpdateCheck = DateTime.UtcNow.AddHours(6);
+                _downloadingUpdate = true;
+                try
+                {
+                    var update = await System.Threading.Tasks.Task.Run(() => Updater.CheckLatest());
+                    if (_exiting || !_store.Settings.AutoUpdate || !update.HasUpdate) return;
+                    if (!AutomaticUpdate.Supports(Application.ExecutablePath))
+                    {
+                        _tray.ShowBalloonTip(5000, "Clipora",
+                            I18n.T("Nova versão disponível em Configurações → Sobre."), ToolTipIcon.Info);
+                        return;
+                    }
+                    string failure = null;
+                    var package = await System.Threading.Tasks.Task.Run(() => AutomaticUpdate.Download(null, out failure));
+                    if (_exiting || !_store.Settings.AutoUpdate)
+                    {
+                        if (package != null) package.Dispose();
+                        return;
+                    }
+                    _pendingAutomaticUpdate = package;
+                    if (package == null)
+                    {
+                        _nextUpdateCheck = DateTime.UtcNow.AddMinutes(30);
+                        LogPreferenceFailure("AutomaticUpdateDownload", new IOException(failure));
+                    }
+                }
+                catch (Exception ex) { LogPreferenceFailure("AutomaticUpdateCheck", ex); }
+                finally { _downloadingUpdate = false; }
+            }
+            if (_pendingAutomaticUpdate == null || !UpdateIdle) return;
+            var ready = _pendingAutomaticUpdate;
+            _pendingAutomaticUpdate = null;
+            using (ready)
+            {
+                string error = InstallUpdate(ready, true);
+                if (error != null)
+                {
+                    _nextUpdateCheck = DateTime.UtcNow.AddMinutes(30);
+                    LogPreferenceFailure("AutomaticUpdate", new IOException(error));
+                }
+            }
         }
 
         string InstallUpdate(AutomaticUpdate.Package package, bool notifyUpdates)
@@ -1250,6 +1298,7 @@ namespace ClclModerno
             _exiting = true;
             _updateTimer.Stop();
             _updateTimer.Dispose();
+            if (_pendingAutomaticUpdate != null) _pendingAutomaticUpdate.Dispose();
             Native.UnwatchForeground(_fgHook); _fgHook = IntPtr.Zero;
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
             HotkeyBox.EditingChanged -= OnHotkeyEditingChanged;
