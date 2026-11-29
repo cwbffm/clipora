@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.54.0")]
-[assembly: AssemblyFileVersion("1.0.54.0")]
+[assembly: AssemblyVersion("1.0.55.0")]
+[assembly: AssemblyFileVersion("1.0.55.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -30,6 +30,14 @@ namespace ClclModerno
                 else { failed++; Console.WriteLine("[FAIL] " + name); }
             };
             Func<string, string, string> tx = (n, input) => Transforms.All.First(t => t.Key == n).Value(input);
+
+            var fullHd = new Rectangle(-1920, 0, 1920, 1040);
+            var largeWindow = new Rectangle(-500, 720, 2560, 1440);
+            check("Launcher cabe no Full HD com origem negativa", PopupForm.FitWithinWorkingArea(fullHd, largeWindow, new Size(600, 420)) == fullHd);
+            var smallArea = new Rectangle(100, 100, 480, 360);
+            check("Launcher respeita área menor que o mínimo", PopupForm.FitWithinWorkingArea(smallArea, largeWindow, new Size(600, 420)) == smallArea);
+            var userBounds = new Rectangle(2100, 110, 1170, 800);
+            check("Launcher preserva tamanho e posição válidos", PopupForm.FitWithinWorkingArea(new Rectangle(1920, 0, 2560, 1400), userBounds, new Size(600, 420)) == userBounds);
 
             // Transforms
             check("CleanUrl utm/fbclid", Transforms.CleanUrl("https://loja.com/p/123?utm_source=x&cor=azul&fbclid=abc#top") == "https://loja.com/p/123?cor=azul#top");

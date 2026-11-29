@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.55
+-------------
+• Mostra a miniatura à direita no histórico ao selecionar uma imagem. No menu rápido, prioriza a direita e usa outro lado se faltar espaço.
+• Dimensiona a janela principal conforme a área útil do monitor e mantém a janela dentro da tela.
+
 Versão 1.0.54
 -------------
 • Preserva a opção de avisar sobre novas versões ao reiniciar para atualizar.

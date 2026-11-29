@@ -393,7 +393,8 @@ namespace ClclModerno
             Native.ApplyFrame(Handle, Theme.IsDark, true);
         }
 
-        bool PreviewOn { get { return _store.Settings.ShowPreview; } }
+        bool _imagePreview;
+        bool PreviewOn { get { return _store.Settings.ShowPreview || _imagePreview; } }
         public bool CanResize { get { return !_store.Settings.PopupMaximized; } }
         bool Maximized { get { return _store.Settings.PopupMaximized; } }
         public bool IsMaximized { get { return Maximized; } }
@@ -506,12 +507,12 @@ namespace ClclModerno
             else
             {
                 st.PopupMaximized = false;
-                int w = st.PopupW > 0 ? Math.Min(st.PopupW, wa.Width - 16) : Theme.S(770);
-                int h = st.PopupH > 0 ? Math.Min(st.PopupH, wa.Height - 16) : Theme.S(640);
-                int x = st.PopupX != int.MinValue ? st.PopupX : wa.Left + (wa.Width - w) / 2;
-                int y = st.PopupX != int.MinValue ? st.PopupY : wa.Top + (wa.Height - h) / 2;
-                if (!wa.IntersectsWith(new Rectangle(x, y, w, h))) { x = wa.Left + (wa.Width - w) / 2; y = wa.Top + (wa.Height - h) / 2; }
-                Bounds = new Rectangle(x, y, w, h);
+                var size = LauncherSize(wa);
+                int x = st.PopupX != int.MinValue ? st.PopupX : wa.Left + (wa.Width - size.Width) / 2;
+                int y = st.PopupY != int.MinValue ? st.PopupY : wa.Top + (wa.Height - size.Height) / 2;
+                var restore = new Rectangle(new Point(x, y), size);
+                if (!wa.IntersectsWith(restore)) restore.Location = new Point(wa.Left + (wa.Width - size.Width) / 2, wa.Top + (wa.Height - size.Height) / 2);
+                FitToMonitor(wa, restore);
             }
             _applyingSize = false;
             _header.Maximized = st.PopupMaximized;
@@ -614,21 +615,43 @@ namespace ClclModerno
         int ListWidth { get { return ClientSize.Width - PreviewWidth; } }
         bool _applyingSize;
 
+        internal static Rectangle FitWithinWorkingArea(Rectangle area, Rectangle desired, Size minimum)
+        {
+            int width = Math.Min(area.Width, Math.Max(desired.Width, minimum.Width));
+            int height = Math.Min(area.Height, Math.Max(desired.Height, minimum.Height));
+            return new Rectangle(Math.Max(area.Left, Math.Min(desired.Left, area.Right - width)),
+                Math.Max(area.Top, Math.Min(desired.Top, area.Bottom - height)), width, height);
+        }
+
+        Size LauncherSize(Rectangle area)
+        {
+            var settings = _store.Settings;
+            int width = settings.PopupW > 0 ? settings.PopupW :
+                Math.Min(Theme.S(PreviewOn ? 1440 : 1040), (int)(area.Width * (PreviewOn ? 0.60 : 0.46)));
+            int height = settings.PopupH > 0 ? settings.PopupH :
+                Math.Min(Theme.S(920), (int)(area.Height * 0.72));
+            return new Size(Math.Max(MinW, width), Math.Max(MinH, height));
+        }
+
+        void FitToMonitor(Rectangle area, Rectangle desired)
+        {
+            bool wasApplying = _applyingSize;
+            _applyingSize = true;
+            MinimumSize = new Size(Math.Min(MinW, area.Width), Math.Min(MinH, area.Height));
+            Bounds = FitWithinWorkingArea(area, desired, MinimumSize);
+            _applyingSize = wasApplying;
+            PerformLayout();
+        }
+
         void ApplySize(Rectangle? workingArea = null)
         {
-            if (Maximized && Visible) { _preview.Visible = PreviewOn; PerformLayout(); return; }
-            _applyingSize = true;
-            var s = _store.Settings;
-            int w = s.PopupW > 0 ? s.PopupW : Theme.S(660) + (PreviewOn ? Theme.S(280) : 0);
-            int h = s.PopupH > 0 ? s.PopupH : Theme.S(640);
-            MinimumSize = new Size(MinW, MinH);
-            var wa = workingArea ?? Screen.FromPoint(Location).WorkingArea;
-            Size = new Size(Math.Max(MinW, Math.Min(w, wa.Width - 16)), Math.Max(MinH, Math.Min(h, wa.Height - 16)));
-            _preview.Visible = PreviewOn;
-            _applyingSize = false;
-            PerformLayout();
+            _preview.Visible = PreviewOn && _embedded == null;
+            if (Maximized && Visible) { PerformLayout(); return; }
+            var area = workingArea ?? Screen.FromControl(this).WorkingArea;
+            FitToMonitor(area, new Rectangle(Location, LauncherSize(area)));
             Invalidate(true);
         }
+
         int PreviewWidthFor(int w) { return Math.Max(Theme.S(240), Math.Min(Theme.S(560), (int)(w * 0.42))); }
 
         Point _moveStartLoc;
@@ -652,24 +675,38 @@ namespace ClclModerno
                 var rc = (Native.RECT)System.Runtime.InteropServices.Marshal.PtrToStructure(m.LParam, typeof(Native.RECT));
                 Theme.SetScale(dpi / 96f);
                 _applyingSize = true;
-                Bounds = Rectangle.FromLTRB(rc.Left, rc.Top, rc.Right, rc.Bottom);
-                _applyingSize = false;
+                var suggested = Rectangle.FromLTRB(rc.Left, rc.Top, rc.Right, rc.Bottom);
+                var target = Screen.FromRectangle(suggested).WorkingArea;
+                bool sizeUnchanged = Size == _moveStartSize;
                 Rescale();
+                FitToMonitor(target, Maximized ? target : suggested);
+                if (sizeUnchanged) _moveStartSize = Size;
+                _applyingSize = false;
                 m.Result = IntPtr.Zero;
                 return;
             }
             base.WndProc(ref m);
-            if (m.Msg == 0x0232) { RememberBounds(); CaptureBackdrop(); }                // WM_EXITSIZEMOVE
+            if (m.Msg == 0x0232)
+            {
+                var area = Screen.FromControl(this).WorkingArea;
+                bool resized = Size != _moveStartSize;
+                var desired = Bounds;
+                if (!resized && _store.Settings.PopupW == 0 && _store.Settings.PopupH == 0)
+                    desired.Size = LauncherSize(area);
+                FitToMonitor(area, Maximized ? area : desired);
+                RememberBounds(resized);
+                CaptureBackdrop();
+            }                // WM_EXITSIZEMOVE
             else if (m.Msg == 0x0003 && Visible && _backdrop != null && (_animTimer == null || !_animTimer.Enabled)
                      && (DateTime.Now - _lastBackdrop).TotalMilliseconds > 90) CaptureBackdrop(); // WM_MOVE (arrastando)
         }
 
         /// <summary>Guarda tamanho e posição escolhidos pelo usuário (arrastar/redimensionar).</summary>
-        void RememberBounds()
+        void RememberBounds(bool resized)
         {
             if (_applyingSize || !Visible || Maximized) return;
             var st = _store.Settings;
-            if (Size != _moveStartSize) { st.PopupW = Width; st.PopupH = Height; }
+            if (resized) { st.PopupW = Width; st.PopupH = Height; }
             if (Location != _moveStartLoc)
             {
                 st.PopupMoved = true;
@@ -876,7 +913,7 @@ namespace ClclModerno
                     y = anchor.Y + 12;
                     if (y + Height > wa.Bottom - 8) y = Math.Max(wa.Top + 8, anchor.Y - Height - 24);
                 }
-                Location = new Point(x, y);
+                FitToMonitor(wa, new Rectangle(new Point(x, y), Size));
             }
             if (_embedded == null)
             {
@@ -1123,7 +1160,18 @@ namespace ClclModerno
         {
             int t = _tabs.Selected;
             object item = t == TabHistory ? (_history.Multi.Count > 1 ? new MultiSel(MultiItems()) : _history.SelectedItem) : t == TabTemplates ? _templates.SelectedItem : (object)_grid.SelectedEmoji;
+            bool wasOn = PreviewOn;
+            var image = t == TabHistory ? item as ClipItem : null;
+            _imagePreview = image != null && image.Kind == ClipKind.Image && image.ImagePng != null;
             _preview.Item = item;
+            bool show = _embedded == null && PreviewOn;
+            _preview.Visible = show;
+            if (wasOn != PreviewOn && _embedded == null)
+            {
+                if (Maximized) PerformLayout();
+                else FitToMonitor(Screen.FromControl(this).WorkingArea, Bounds);
+                UpdateFooter();
+            }
             if (t >= TabEmoji) { _footer.Emoji = _grid.SelectedEmoji; _footer.Invalidate(); }
         }
 
@@ -1159,8 +1207,8 @@ namespace ClclModerno
         /// <summary>Clique num item: garante que o painel lateral esteja aberto.</summary>
         void EnsurePreview()
         {
-            if (!PreviewOn) TogglePreview();
             SyncPreview();
+            if (!PreviewOn) TogglePreview();
             _search.Box.Focus();
         }
 

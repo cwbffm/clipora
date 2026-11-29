@@ -675,11 +675,17 @@ namespace ClclModerno
                 int gap = Theme.S(8), pad = Theme.S(12), footer = Theme.S(26);
                 int leftRoom = near.Left - area.Left - gap;
                 int rightRoom = area.Right - near.Right - gap;
-                bool right = rightRoom >= Theme.S(280) + pad * 2 || rightRoom >= leftRoom;
-                int sideRoom = right ? rightRoom : leftRoom;
-                int maxWidth = Math.Min(Theme.S(280), sideRoom - pad * 2);
-                int maxHeight = Math.Min(Theme.S(280), area.Height - pad * 2 - footer);
-                if (maxWidth < Theme.S(96) || maxHeight < 1) return;
+                int minRoom = Theme.S(96) + pad * 2;
+                bool right = rightRoom >= minRoom;
+                bool lateral = right || leftRoom >= minRoom;
+                int below = area.Bottom - near.Bottom - gap;
+                int above = near.Top - area.Top - gap;
+                bool down = below >= above;
+                int roomWidth = lateral ? (right ? rightRoom : leftRoom) : area.Width;
+                int roomHeight = lateral ? area.Height : Math.Max(below, above);
+                int maxWidth = Math.Min(Theme.S(280), roomWidth - pad * 2);
+                int maxHeight = Math.Min(Theme.S(280), roomHeight - pad * 2 - footer);
+                if (maxWidth < 1 || maxHeight < 1) return;
 
                 int generation = _previewGeneration;
                 byte[] png = item.ImagePng;
@@ -696,8 +702,10 @@ namespace ClclModerno
 
                     _caption = item.ImageW + " × " + item.ImageH + (string.IsNullOrEmpty(item.Source) ? "" : " · " + item.Source);
                     var size = new Size(Math.Max(Math.Min(Theme.S(120), maxWidth), _img.Width) + pad * 2, _img.Height + pad * 2 + footer);
-                    Bounds = new Rectangle(right ? near.Right + gap : near.Left - gap - size.Width,
-                        Math.Max(area.Top, Math.Min(near.Top, area.Bottom - size.Height)), size.Width, size.Height);
+                    int x = lateral ? (right ? near.Right + gap : near.Left - gap - size.Width) : near.Right - size.Width;
+                    int y = lateral ? near.Top : (down ? near.Bottom + gap : near.Top - gap - size.Height);
+                    Bounds = PopupForm.FitWithinWorkingArea(area, new Rectangle(new Point(x, y), size), Size.Empty);
+                    Invalidate();
                     Show();
                 }
                 catch (ArgumentException) { }
