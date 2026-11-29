@@ -47,7 +47,6 @@ namespace ClclModerno
         readonly StringBuilder _charBuf = new StringBuilder(8);
         readonly Control _ui;
         Dictionary<string, Template> _abbr = new Dictionary<string, Template>(StringComparer.Ordinal);
-        int _maxLen;
         public Action<Template, int> Expand; // (modelo, quantos caracteres apagar)
         public Func<bool> Enabled = () => true;
 
@@ -84,7 +83,6 @@ namespace ClclModerno
             foreach (var t in templates)
                 if (!string.IsNullOrEmpty(t.Abbrev) && t.Abbrev.Length >= 2 && !d.ContainsKey(t.Abbrev)) d[t.Abbrev] = t;
             _abbr = d;
-            _maxLen = d.Count == 0 ? 0 : d.Keys.Max(k => k.Length);
         }
 
         public int Count { get { return _abbr.Count; } }

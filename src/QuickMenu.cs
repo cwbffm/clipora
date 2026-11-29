@@ -31,7 +31,6 @@ namespace ClclModerno
         Action _pending;
         bool _reopening;
         DarkMenu _pasteMenu;
-        int _openedAt;
         readonly List<Image> _owned = new List<Image>();
 
         public QuickMenu(Store store)
@@ -139,7 +138,6 @@ namespace ClclModerno
             _host.Location = new Point(wa.Left + wa.Width / 2, wa.Top + wa.Height / 2);
             if (!_host.Visible) _host.Show();
             Native.ForceForeground(_host.Handle);
-            _openedAt = Environment.TickCount;
             _menu.Show(_host, Point.Empty, ToolStripDropDownDirection.BelowRight);
             if (_menu.Visible)
             {
@@ -924,7 +922,6 @@ namespace ClclModerno
             _reopening = false;
             Native.ForceForeground(_host.Handle);
             _host.Location = at;
-            _openedAt = Environment.TickCount;
             _pasteMenu = m;
             m.Show(_host, Point.Empty);
         }

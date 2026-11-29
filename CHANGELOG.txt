@@ -1,6 +1,12 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.38
+-------------
+• Novo visual de vidro em todos os temas: fundo com manchas de cor suaves e cartões flutuantes para a lateral, a lista e a prévia.
+• No Alt+C, as linhas ficam lisas e só o item escolhido ganha destaque.
+• Ajustes internos: limpeza de código sem uso e teste automático que só roda no Windows.
+
 Versão 1.0.37
 -------------
 • Categorias de símbolos organizadas em grupos recolhíveis na barra lateral.

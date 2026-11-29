@@ -27,8 +27,6 @@ namespace ClclModerno
         readonly Label _searchCue = new Label { Tag = "searchCue" };
         readonly SearchBox _search = new SearchBox(true);
         readonly PopupHeader _header = new PopupHeader { Tag = "glass" };
-        Point _shownAt;
-        Size _shownSize;
         readonly TabStrip _tabs = new TabStrip();
         readonly EdgePanel _sidebar = new EdgePanel { Tag = "glass", UseBackdrop = true };
         readonly SideNav _nav = new SideNav { ShowBrand = false };
@@ -231,7 +229,49 @@ namespace ClclModerno
 
         // ---------------- Fundo acrílico ----------------
         Bitmap _blur, _backdrop;
-        public Bitmap Backdrop { get { return _backdrop; } }
+        public Bitmap Backdrop { get { return Theme.Glass ? Scene() : _backdrop; } }
+
+        // ---------- Visual "vidro": fundo com manchas de cor e cartões flutuantes ----------
+        Bitmap _scene, _sceneBase;
+        Size _sceneSize;
+        int _sceneKey;
+        Rectangle _cardSide, _cardList, _cardPreview, _cardEmbed;
+
+        int SceneKey()
+        {
+            unchecked
+            {
+                int k = Theme.Bg.ToArgb() * 31 + Theme.Accent.ToArgb();
+                k = k * 31 + _cardSide.GetHashCode(); k = k * 31 + _cardList.GetHashCode(); k = k * 31 + _cardPreview.GetHashCode();
+                k = k * 31 + (_embedded != null ? _cardEmbed.GetHashCode() : 0) + (Theme.IsDark ? 7 : 0);
+                return k * 31 + (PreviewOn ? 1 : 0);
+            }
+        }
+
+        /// <summary>Monta (só quando algo muda) a imagem de fundo da janela: base, manchas de cor e os cartões.</summary>
+        Bitmap Scene()
+        {
+            var size = ClientSize;
+            if (size.Width < 8 || size.Height < 8) return _backdrop;
+            int key = SceneKey();
+            if (_scene != null && _sceneSize == size && _sceneKey == key && ReferenceEquals(_sceneBase, _backdrop)) return _scene;
+            var b = new Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using (var g = Graphics.FromImage(b))
+            {
+                if (_backdrop != null && _backdrop.Width >= size.Width && _backdrop.Height >= size.Height) g.DrawImageUnscaled(_backdrop, 0, 0);
+                else g.Clear(Theme.GlassBase);
+                Theme.DrawMesh(g, new Rectangle(Point.Empty, size));
+                if (_embedded != null) Theme.DrawGlassCard(g, _cardEmbed, Theme.Bg, null); // Configurações: um cartão só
+                else
+                {
+                    Theme.DrawGlassCard(g, _cardSide, Theme.Blend(Theme.Bg, Theme.Surface, 0.55f), Color.FromArgb(Theme.IsDark ? 30 : 18, 0x28, 0xC8, 0xAA));
+                    Theme.DrawGlassCard(g, _cardList, Theme.Bg, null);
+                }
+            }
+            if (_scene != null) _scene.Dispose();
+            _scene = b; _sceneSize = size; _sceneKey = key; _sceneBase = _backdrop;
+            return _scene;
+        }
         int AcrylicLevel { get { return _store.Settings.Acrylic; } }
         DateTime _lastBackdrop;
 
@@ -587,7 +627,6 @@ namespace ClclModerno
             MinimumSize = new Size(MinW, MinH);
             var wa = workingArea ?? Screen.FromPoint(Location).WorkingArea;
             Size = new Size(Math.Max(MinW, Math.Min(w, wa.Width - 16)), Math.Max(MinH, Math.Min(h, wa.Height - 16)));
-            _shownSize = Size;
             _preview.Visible = PreviewOn;
             _applyingSize = false;
             PerformLayout();
@@ -634,7 +673,6 @@ namespace ClclModerno
                 st.PopupX = Left; st.PopupY = Top;
             }
             if (st.PopupPos == 3) { st.PopupX = Left; st.PopupY = Top; }
-            _shownSize = Size; _shownAt = Location;
             if (DataChanged != null) DataChanged();
         }
 
@@ -647,6 +685,8 @@ namespace ClclModerno
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
+            Tag = Theme.Glass ? "glass" : null;
+            if (Theme.Glass) { LayoutGlass(); return; }
             int gap = Theme.S(8), edge = 1, w = ClientSize.Width, lw = ListWidth;
             int navWidth = NavWidth;
             int listLeft = navWidth + gap;
@@ -693,6 +733,74 @@ namespace ClclModerno
             _split.Visible = PreviewOn && _embedded == null;
             _split.SetBounds(lw - Theme.S(4), bodyTop, _split.Width, _preview.Height);
             _split.BringToFront();
+        }
+
+        /// <summary>Disposição do visual "vidro": cada área vira um cartão com respiro entre eles.</summary>
+        void LayoutGlass()
+        {
+            int pad = Theme.S(10), gap = Theme.S(10), inset = Theme.S(6), edge = 1;
+            int w = ClientSize.Width, h = ClientSize.Height, lw = ListWidth, navWidth = NavWidth;
+            _header.SetBounds(edge, edge, w - edge * 2, Theme.S(34));
+            int top = _header.Bottom + Theme.S(2), bottom = h - pad;
+            int cardH = Math.Max(0, bottom - top);
+
+            if (_embedded != null)
+            {
+                // Configurações abertas: ocupam um cartão grande no lugar dos três
+                _cardEmbed = new Rectangle(pad, top, Math.Max(0, w - pad * 2), cardH);
+                _embedded.Bounds = Rectangle.Inflate(_cardEmbed, -inset, -inset);
+                _navSplit.Visible = false; _split.Visible = false;
+                Invalidate(false);
+                return;
+            }
+
+            _cardSide = new Rectangle(pad, top, Math.Max(Theme.S(40), navWidth - pad - gap / 2), cardH);
+            int listLeft = _cardSide.Right + gap;
+            int listRight = PreviewOn ? lw - gap / 2 : w - pad;
+            _cardList = new Rectangle(listLeft, top, Math.Max(Theme.S(60), listRight - listLeft), cardH);
+            _cardPreview = PreviewOn ? new Rectangle(lw + gap / 2, top, Math.Max(0, w - pad - (lw + gap / 2)), cardH) : Rectangle.Empty;
+
+            // barra lateral dentro do seu cartão
+            bool slimNav = navWidth <= SlimNavWidth + Theme.S(4);
+            var side = Rectangle.Inflate(_cardSide, -inset, -inset);
+            _sidebar.Bounds = side;
+            int buttonHeight = Theme.S(32), navPad = slimNav ? Theme.S(8) : Theme.S(10); // mesma margem dos itens da lateral
+            string wantCap = slimNav ? "" : I18n.T("Captura de tela");
+            string wantCfg = slimNav ? "" : I18n.T("Configurações");
+            if (_nav.CompactIcons != slimNav || _captureNav.Text != wantCap || _settingsNav.Text != wantCfg)
+            {
+                _nav.CompactIcons = slimNav;
+                _captureNav.Text = wantCap;
+                _settingsNav.Text = wantCfg;
+                _navTip.SetToolTip(_captureNav, slimNav ? I18n.T("Captura de tela") : "");
+                _navTip.SetToolTip(_settingsNav, slimNav ? I18n.T("Configurações") : "");
+                _nav.Invalidate();
+            }
+            int sb = side.Height - navPad;
+            _settingsNav.SetBounds(navPad, sb - buttonHeight, side.Width - navPad * 2, buttonHeight);
+            _captureNav.SetBounds(navPad, _settingsNav.Top - buttonHeight - Theme.S(6), _settingsNav.Width, buttonHeight);
+            _nav.CanToggle = CanExpandNav;
+            _nav.SetBounds(0, 0, side.Width, Math.Max(0, _captureNav.Top - Theme.S(8)));
+
+            _navSplit.Visible = !_navCollapsed;
+            _navSplit.SetBounds(_cardSide.Right + gap / 2 - _navSplit.Width / 2, top, _navSplit.Width, cardH);
+            _navSplit.BringToFront();
+
+            // lista: busca, filtros e itens dentro do cartão
+            var inner = Rectangle.Inflate(_cardList, -inset, -inset);
+            int searchH = Theme.S(SearchBox.PanelHeight);
+            _search.SetBounds(inner.X + Theme.S(7), inner.Y + Theme.S(4), Math.Max(Theme.S(80), inner.Width - Theme.S(10)), searchH);
+            int fh = _tabs.Selected == TabHistory ? 0 : Theme.S(42);
+            _footer.SetBounds(inner.X, inner.Bottom - fh, inner.Width, fh);
+            int ct = _search.Bottom + Theme.S(6);
+            var content = new Rectangle(inner.X, ct, inner.Width, Math.Max(0, _footer.Top - ct));
+            _histPanel.Bounds = content; _tplPanel.Bounds = content; _emojiPanel.Bounds = content;
+
+            if (PreviewOn) _preview.Bounds = new Rectangle(_cardPreview.X, _cardPreview.Y, _cardPreview.Width, _cardPreview.Height + Theme.S(4)); // + espaço da sombra
+            _split.Visible = PreviewOn;
+            _split.SetBounds(lw - _split.Width / 2, top, _split.Width, cardH);
+            _split.BringToFront();
+            Invalidate(false);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -773,7 +881,6 @@ namespace ClclModerno
                 ShowTab();
             }
             _header.Maximized = st.PopupMaximized;
-            _shownAt = Location;
             ResumeLayout(true);
             if (!IsHandleCreated) CreateHandle();
             if (_embedded == null) CaptureBackdrop(); // lê o fundo antes de aparecer
@@ -854,7 +961,7 @@ namespace ClclModerno
                 double ease = 1 - Math.Pow(1 - t, 3);
                 Opacity = ease;
                 Top = fromTop + (int)Math.Round((finalTop - fromTop) * ease);
-                if (t >= 1) { _animTimer.Stop(); Opacity = 1; Top = finalTop; _shownAt = Location; }
+                if (t >= 1) { _animTimer.Stop(); Opacity = 1; Top = finalTop; }
             };
             _animTimer.Start();
         }

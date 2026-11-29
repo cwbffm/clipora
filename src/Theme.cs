@@ -261,12 +261,18 @@ namespace ClclModerno
         public static Color OnAccent { get { var c = AccentDim; double l = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255; return l > 0.56 ? Color.FromArgb(0x0F, 0x12, 0x11) : Color.White; } }
 
         public static bool AmberDesktop { get { return IsDark && Preset == DefaultPreset; } }
+        /// <summary>Visual "vidro": painéis flutuantes sobre um fundo com manchas de cor (Grafite Âmbar escuro).</summary>
+        public static bool Glass { get { return GlassEnabled && !SystemInformation.HighContrast; } }
+
+        /// <summary>Cor de fundo atrás dos cartões (sem o fundo translúcido): um pouco mais escura que os cartões.</summary>
+        public static Color GlassBase { get { return IsDark ? Blend(Bg, Color.Black, 0.35f) : Blend(Bg, H(0x5A6070), 0.10f); } }
+        public static bool GlassEnabled = true;
         public static Color DesktopCard { get { return AmberDesktop ? H(0x191B23) : Surface; } }
         public static Color DesktopBorder { get { return AmberDesktop ? H(0x303340) : Border; } }
 
         public static void DrawDesktopTint(Graphics g, Rectangle bounds, float angle)
         {
-            if (!AmberDesktop || bounds.Width < 2 || bounds.Height < 2) return;
+            if (!AmberDesktop || Glass || bounds.Width < 2 || bounds.Height < 2) return;
             var graphite = H(0x1B1D26);
             using (var tint = new LinearGradientBrush(bounds, graphite, graphite, angle))
             {
@@ -278,6 +284,65 @@ namespace ClclModerno
                 };
                 g.FillRectangle(tint, bounds);
             }
+        }
+
+        /// <summary>Manchas de cor desfocadas atrás do vidro (âmbar em cima à esquerda, violeta à direita, verde-água embaixo).</summary>
+        public static void DrawMesh(Graphics g, Rectangle r)
+        {
+            if (r.Width < 4 || r.Height < 4) return;
+            DrawMesh(g, r, 1f);
+        }
+
+        public static void DrawMesh(Graphics g, Rectangle r, float strength)
+        {
+            if (r.Width < 4 || r.Height < 4) return;
+            if (!IsDark) strength *= 0.55f; // nos temas claros as manchas são mais suaves
+            Func<int, int> a = v => Math.Max(0, Math.Min(255, (int)(v * strength)));
+            Blob(g, new RectangleF(r.X - r.Width * 0.35f, r.Y - r.Height * 0.55f, r.Width * 0.95f, r.Height * 1.25f), Color.FromArgb(a(120), Accent));
+            Blob(g, new RectangleF(r.X + r.Width * 0.55f, r.Y - r.Height * 0.6f, r.Width * 0.75f, r.Height * 1.1f), Color.FromArgb(a(80), 0x8C, 0x6E, 0xFF));
+            Blob(g, new RectangleF(r.X + r.Width * 0.05f, r.Y + r.Height * 0.55f, r.Width * 0.9f, r.Height * 0.9f), Color.FromArgb(a(72), 0x28, 0xC8, 0xAA));
+        }
+
+        static void Blob(Graphics g, RectangleF e, Color c)
+        {
+            using (var path = new GraphicsPath())
+            {
+                path.AddEllipse(e);
+                using (var pg = new PathGradientBrush(path))
+                {
+                    pg.CenterColor = c;
+                    pg.SurroundColors = new[] { Color.FromArgb(0, c) };
+                    pg.FocusScales = new PointF(0.05f, 0.05f);
+                    g.FillPath(pg, path);
+                }
+            }
+        }
+
+        /// <summary>Um cartão de vidro: cantos arredondados, borda sutil e o reflexo de 1 px no topo.</summary>
+        public static void DrawGlassCard(Graphics g, Rectangle r, Color fill, Color? bottomTint)
+        {
+            if (r.Width < 4 || r.Height < 4) return;
+            float rad = Sf(14);
+            var old = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var path = Round(r, rad))
+            {
+                using (var shadow = new SolidBrush(Color.FromArgb(IsDark ? 70 : 22, 0, 0, 0)))
+                using (var sp = Round(new Rectangle(r.X, r.Y + S(3), r.Width, r.Height), rad))
+                    g.FillPath(shadow, sp);
+                using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+                if (bottomTint.HasValue)
+                    using (var lg = new LinearGradientBrush(new Rectangle(r.X, r.Y - 1, r.Width, r.Height + 2), Color.FromArgb(0, bottomTint.Value), bottomTint.Value, 90f))
+                    {
+                        var top = Color.FromArgb(IsDark ? 34 : 22, Accent);
+                        lg.InterpolationColors = new ColorBlend { Colors = new[] { top, Color.FromArgb(0, top), Color.FromArgb(0, bottomTint.Value), bottomTint.Value }, Positions = new[] { 0f, 0.42f, 0.6f, 1f } };
+                        g.FillPath(lg, path);
+                    }
+                using (var pen = new Pen(IsDark ? Color.FromArgb(24, 255, 255, 255) : Color.FromArgb(30, 20, 30, 60), 1f)) g.DrawPath(pen, path);
+            }
+            using (var hl = new Pen(IsDark ? Color.FromArgb(40, 255, 255, 255) : Color.FromArgb(230, 255, 255, 255), 1f))
+                g.DrawLine(hl, r.X + rad, r.Y + 1, r.Right - rad, r.Y + 1);
+            g.SmoothingMode = old;
         }
 
         public static Color Blend(Color a, Color b, float t)

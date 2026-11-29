@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.37.0")]
-[assembly: AssemblyFileVersion("1.0.37.0")]
+[assembly: AssemblyVersion("1.0.38.0")]
+[assembly: AssemblyFileVersion("1.0.38.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -153,7 +153,7 @@ namespace ClclModerno
                 var recovered = new Store(recoveryDir); recovered.Load();
                 st6.PrepareHistorySave()();
                 check("Migração preserva cópia v1 criptografada recuperável",
-                    BitConverter.ToInt32(backupBytes, 0) == 0x454C434D &&
+                    (!Native.IsWindows || BitConverter.ToInt32(backupBytes, 0) == 0x454C434D) && // sem DPAPI fora do Windows
                     recovered.History.Count == 2 && recovered.History[0].Text == "texto antigo" &&
                     recovered.History[1].ImagePng.SequenceEqual(png) &&
                     File.ReadAllBytes(migrationBackup).SequenceEqual(backupBytes));

@@ -191,6 +191,7 @@ namespace ClclModerno
 
         Rectangle CardRect()
         {
+            if (Theme.Glass) return new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - Theme.S(4) - 1));
             int padR = Theme.S(10), padL = Theme.S(6);
             return new Rectangle(padL, 0, Math.Max(1, Width - padL - padR), Math.Max(1, Height - Theme.S(8)));
         }
@@ -246,7 +247,8 @@ namespace ClclModerno
             Fill.Bg(this, g, Theme.Bg);
             Theme.Smooth(g);
             var card = CardRect();
-            Theme.FillAndDrawRound(g, Theme.Surface, Theme.Border, card, Theme.Sf(11), 1f);
+            if (Theme.Glass) Theme.DrawGlassCard(g, card, Theme.Bg, null); // igual aos outros cartões
+            else Theme.FillAndDrawRound(g, Theme.Surface, Theme.Border, card, Theme.Sf(11), 1f);
             int pad = Theme.S(16);
             int divGap = _buttons.Count > 0 ? Theme.S(10) : 0;
             var area = new Rectangle(card.Left + pad, card.Top + pad, Math.Max(1, card.Width - pad * 2),

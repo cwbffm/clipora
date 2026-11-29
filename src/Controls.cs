@@ -791,7 +791,7 @@ namespace ClclModerno
                     TextRenderer.DrawText(g, pill, Theme.BadgeFont, pr, Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 }
             }
-            g.DrawLine(Theme.PenOf(Theme.Border), 0, Height - 1, Width, Height - 1);
+            if (!Theme.Glass) g.DrawLine(Theme.PenOf(Theme.Border), 0, Height - 1, Width, Height - 1);
             var nr = MinRect;
             if (_hover == 3) Theme.FillRound(g, Theme.Hover, nr, Theme.Sf(6));
             using (var pen = new Pen(_hover == 3 ? Theme.Text : Theme.SubText, Theme.Sf(1.3f)))

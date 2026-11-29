@@ -110,7 +110,7 @@ namespace ClclModerno
             g.PixelOffsetMode = PixelOffsetMode.Half;
             g.DrawImage(bd, new Rectangle(0, 0, c.Width, c.Height), new Rectangle(off.X, off.Y, c.Width, c.Height), GraphicsUnit.Pixel);
             g.InterpolationMode = oldI; g.PixelOffsetMode = oldP;
-            if (isSurface) using (var b = new SolidBrush(Color.FromArgb(Theme.IsDark ? 110 : 150, Theme.Surface))) g.FillRectangle(b, 0, 0, c.Width, c.Height);
+            if (isSurface && !Theme.Glass) using (var b = new SolidBrush(Color.FromArgb(Theme.IsDark ? 110 : 150, Theme.Surface))) g.FillRectangle(b, 0, 0, c.Width, c.Height);
         }
     }
 

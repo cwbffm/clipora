@@ -1,5 +1,5 @@
-﻿Clipora 1.0.3
-=============
+﻿Clipora
+=======
 
 Gerenciador de área de transferência + captura de tela para Windows 10 e 11
 (.NET Framework 4.8, 100% local, offline e sem dependências externas).
@@ -7,51 +7,32 @@ Gerenciador de área de transferência + captura de tela para Windows 10 e 11
 Fork moderno que combina o fluxo ágil de área de transferência do CLCL (Nakka)
 com a captura de tela e anotações instantâneas no estilo Lightshot.
 
-NOVIDADES DA VERSÃO 1.1
------------------------
-- Edição rápida de itens do Histórico (F2, Ctrl+E ou botão direito > Editar
-  texto… no Histórico e no Alt+C), com contador de caracteres/linhas e botão
-  "Salvar e colar" (Ctrl+Enter).
-- Botão "Verificar atualizações" (100% sob demanda, sem telemetria) em
-  Configurações > Sobre.
+NOVIDADES DANOVIDADES
+---------
+As mudanças de cada versão estão em CHANGELOG.txt e em Configurações >
+Notas da versão.
 
-- 4 temas padronizados aplicados em todo o aplicativo:
-  Verde Menta (adaptativo), Cinza Fosco (adaptativo), Preto (escuro fixo)
-  e Branco (claro fixo), além de seletor de cor RGB moderno personalizado.
-- 10 idiomas + modo Automático (Windows): Português (Brasil), Português
-  (Portugal), English, Español, Français, Deutsch, Italiano, 中文 (简体),
-  日本語 e Русский — configurável ao vivo em Configurações > Geral > Idioma.
-- Menu rápido (Alt+C) com escolha de atalho (com detecção de conflitos),
-  10 ou 20 itens visíveis na tela inicial e submenu lateral "Mais histórico ›".
-- Janela completa responsiva com barra lateral ajustável que recolhe para
-  ícones modernos (sincronizada entre Histórico e Configurações), filtros
-  proporcionais à barra de busca, filete colorido por categoria e navegação
-  dentro de pastas copiadas (com Ctrl+C).
-- Captura de tela (Lightshot) com grade lateral compacta de 2 colunas
-  (10 ferramentas, cor RGB, desfazer/refazer), barra de ações em cápsula
-  (Copiar, Salvar, OCR, Fixar) e atalhos 1 a 0.
-- OCR 100% offline (nativo do Windows 10/11): extraia texto de capturas de
-  tela (botão OCR ou tecla O) e de imagens do Histórico / Alt+C (botão direito
-  > Extrair texto (OCR)).
-- Backup completo em arquivo único (.clipora): exporte e restaure todas as
-  configurações, temas, cor RGB, idioma, atalhos, favoritos, pastas e modelos
-  em Configurações > Geral > Backup completo.
-- Painel de Emojis e Símbolos com Trilho Direito Inteligente (tons de pele
-  diretos em 1 clique, favoritos ★, 13 categorias de símbolos) e busca em
-  português e inglês.
+- 5 temas prontos (Verde Menta, Cinza Fosco, Preto, Branco e Grafite Âmbar),
+  cor de destaque RGB e visual de vidro com cartões flutuantes.
+- 10 idiomas + modo Automático (Windows).
+- Menu rápido (Alt+C) com busca em todo o histórico, modelos, emojis e
+  símbolos; janela completa com prévia e barra lateral ajustável.
+- Captura de tela com anotações e OCR 100% offline.
+- Histórico criptografado (DPAPI), backup completo (.clipora), modo portátil
+  e atualização automática pelo GitHub com verificação SHA-256.
 
-PRIMEIRO USO
+
 ------------
 
-1. Extraia o pacote em uma pasta fixa.
-2. Se você já usa o Clipora, encerre a versão antiga pelo ícone perto
-   do relógio e escolha Sair.
-3. Abra Clipora.exe. O ícone aparece na bandeja do Windows.
+1. Baixe e execute Clipora-<versão>-Setup.exe. O assistente oferece
+   instalação no Windows ou modo portátil.
+2. Se você já usa o Clipora, o instalador encerra a versão antiga.
+3. Abra o Clipora. O ícone aparece na bandeja do Windows.
 4. Copie um item e pressione Alt+C para abrir o menu compacto no cursor.
    Use Alt+Shift+C para abrir a janela completa.
 
-O executável é distribuído sem assinatura digital. O Windows pode mostrar
-um aviso ao abrir. O pacote também inclui o código-fonte para compilação local.
+O instalador é distribuído sem assinatura digital. O Windows pode mostrar
+um aviso ao abrir.
 
 HISTÓRICO, MODELOS E CAPTURA
 ----------------------------
@@ -102,7 +83,7 @@ ATUALIZAÇÃO, PRIVACIDADE E RECUPERAÇÃO
 COMPILAR NO WINDOWS
 -------------------
 
-Na pasta do pacote, execute .\build.ps1 no PowerShell (usa o compilador C# 5
+Na pasta do código-fonte, execute .\build.ps1 no PowerShell (usa o compilador C# 5
 do .NET Framework 4.8 sem baixar dependências).
 Para executar os testes internos: .\Clipora.exe --selftest
 

@@ -366,7 +366,7 @@ namespace ClclModerno
                 var owner = e.Item.Owner as DarkMenu;
                 bool active = e.Item.Enabled && (hovered || (e.Item.Selected && (owner == null || !owner.HasHoveredRow)));
                 bool isClipCard = item != null && !item.ClipColor.IsEmpty;
-                if (!active && !isClipCard) return;
+                if (!active && (!isClipCard || Theme.Glass)) return; // no vidro, linhas lisas: só a escolhida ganha destaque
 
                 var bounds = new Rectangle(Point.Empty, e.Item.Bounds.Size);
                 int inset = Math.Max(1, Theme.S(3));
@@ -382,7 +382,7 @@ namespace ClclModerno
 
                 if (active)
                 {
-                    Color fill = danger ? Color.FromArgb(Theme.IsDark ? 48 : 26, Theme.Danger) : Theme.Selected;
+                    Color fill = danger ? Color.FromArgb(Theme.IsDark ? 48 : 26, Theme.Danger) : Theme.Glass ? Color.FromArgb(46, Theme.Accent) : Theme.Selected;
                     Color border = danger ? Color.FromArgb(145, Theme.Danger) : Color.FromArgb(hovered ? 165 : 135, Theme.Accent);
                     Theme.FillAndDrawRound(e.Graphics, fill, border, row, radius);
                 }
@@ -393,7 +393,7 @@ namespace ClclModerno
                     Theme.FillAndDrawRound(e.Graphics, fill, border, row, radius);
                 }
 
-                if (isClipCard)
+                if (isClipCard && !Theme.Glass)
                 {
                     float stripH = Math.Max(Theme.S(10), row.Height - Theme.S(8));
                     float stripY = row.Y + (row.Height - stripH) / 2f;
@@ -440,11 +440,12 @@ namespace ClclModerno
                     var capRect = new Rectangle(bounds.X, (bounds.Height - capH) / 2, keyWidth, capH);
                     var stCap = e.Graphics.Save();
                     Theme.Smooth(e.Graphics);
-                    Theme.FillRound(e.Graphics, activeRow ? Color.FromArgb(Theme.IsDark ? 55 : 34, Theme.Accent) : Theme.Surface2, capRect, Theme.Sf(5));
-                    Theme.DrawRound(e.Graphics, activeRow ? Color.FromArgb(145, Theme.Accent) : Theme.Border, capRect, Theme.Sf(5));
+                    bool solidCap = activeRow && Theme.Glass;
+                    Theme.FillRound(e.Graphics, solidCap ? Theme.Accent : activeRow ? Color.FromArgb(Theme.IsDark ? 55 : 34, Theme.Accent) : Theme.Glass ? Color.FromArgb(18, 255, 255, 255) : Theme.Surface2, capRect, Theme.Sf(5));
+                    if (!Theme.Glass) Theme.DrawRound(e.Graphics, activeRow ? Color.FromArgb(145, Theme.Accent) : Theme.Border, capRect, Theme.Sf(5));
                     e.Graphics.Restore(stCap);
                     var flags = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
-                    TextRenderer.DrawText(e.Graphics, row.ClipKey, Theme.BadgeFont, capRect, activeRow ? Theme.AccentText : Theme.SubText, flags | TextFormatFlags.HorizontalCenter);
+                    TextRenderer.DrawText(e.Graphics, row.ClipKey, Theme.BadgeFont, capRect, solidCap ? Theme.OnAccent : activeRow ? Theme.AccentText : Theme.SubText, flags | TextFormatFlags.HorizontalCenter);
                     bounds.X += keyWidth + gap;
                     int rightReserve = Theme.S(row.HasDropDownItems ? 26 : 12) + (row.ClipPinned ? Theme.S(18) : 0);
                     bounds.Width = Math.Max(0, e.Item.Width - bounds.X - rightReserve);
