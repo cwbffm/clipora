@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 using System.Windows.Forms;
+using System.Threading.Tasks;
 
 namespace ClclModerno
 {
@@ -36,6 +37,33 @@ namespace ClclModerno
         Store _store;
         Image _full;
         ClipItem _fullFor;
+        bool _loadingPreview;
+
+        async void LoadImagePreview()
+        {
+            if (_loadingPreview || IsDisposed || !IsHandleCreated) return;
+            var clip = _item as ClipItem;
+            if (!ImagePreview.CanShow(clip) || ReferenceEquals(clip, _fullFor)) return;
+            _fullFor = clip;
+            _loadingPreview = true;
+            try
+            {
+                var image = await Task.Run(() => ImagePreview.Create(clip, 1200, 1200));
+                if (IsDisposed || !ReferenceEquals(_item, clip))
+                {
+                    if (image != null) image.Dispose();
+                    _fullFor = null;
+                    return;
+                }
+                _full = image;
+                Invalidate();
+            }
+            finally
+            {
+                _loadingPreview = false;
+                if (!ReferenceEquals(_item, clip)) LoadImagePreview();
+            }
+        }
 
         public PreviewPane(Store store)
         {
@@ -84,6 +112,13 @@ namespace ClclModerno
             {
                 bool same = ReferenceEquals(_item, value);
                 _item = value;
+                if (!same)
+                {
+                    if (_full != null) { _full.Dispose(); _full = null; }
+                    _fullFor = null;
+                    _imageRect = Rectangle.Empty;
+                    LoadImagePreview();
+                }
                 var entry = value as EmojiEntry;
                 var variants = entry == null ? null : (entry.Parent ?? entry).Skins;
                 bool showTones = entry != null && !entry.IsText && variants != null && variants.Count > 0;
@@ -326,29 +361,34 @@ namespace ClclModerno
             _imageRect = Rectangle.Empty;
             string when = PopupForm.TimeAgo(it.Time) + " (" + it.Time.ToString("dd/MM/yyyy HH:mm") + ")";
             string meta = "Copiado " + when + (string.IsNullOrEmpty(it.Source) ? "" : "\nde " + it.Source);
-            if (it.Kind == ClipKind.Image)
+            if (ImagePreview.CanShow(it))
             {
-                int y = Heading(g, "Imagem", it.ImageW + " × " + it.ImageH + " pixels", a);
-                if (_fullFor != it) { if (_full != null) _full.Dispose(); _full = it.FullImage(); _fullFor = it; }
-                if (_full != null)
+                LoadImagePreview();
+                bool bitmap = it.Kind == ClipKind.Image;
+                if (bitmap || _loadingPreview || _full != null)
                 {
-                    int boxH = a.Bottom - Theme.S(58) - y;
-                    if (boxH >= Theme.S(36))
+                    int y = bitmap ? Heading(g, "Imagem", it.ImageW + " × " + it.ImageH + " pixels", a) :
+                        Heading(g, Path.GetFileName(it.Text), it.Type.Label, a);
+                    if (_full != null)
                     {
-                        var box = new Rectangle(a.X, y, a.Width, boxH);
-                        Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, box, Theme.Sf(9), 1f);
-                        int innerW = Math.Max(1, box.Width - Theme.S(16)), innerH = Math.Max(1, box.Height - Theme.S(16));
-                        float k = Math.Min((float)innerW / _full.Width, (float)innerH / _full.Height);
-                        k = Math.Min(k, 1f);
-                        int w = Math.Max(1, (int)(_full.Width * k)), h = Math.Max(1, (int)(_full.Height * k));
-                        _imageRect = new Rectangle(box.X + (box.Width - w) / 2, box.Y + (box.Height - h) / 2, w, h);
-                        g.DrawImage(_full, _imageRect);
-                        if (box.Bottom + Theme.S(18) <= a.Bottom - Theme.S(36))
-                            Theme.Text1(g, "Duplo clique para ampliar", Theme.Small, Theme.Faint, new Rectangle(box.X, box.Bottom + Theme.S(4), box.Width, Theme.S(16)), TextFormatFlags.HorizontalCenter);
+                        int boxH = a.Bottom - Theme.S(58) - y;
+                        if (boxH >= Theme.S(36))
+                        {
+                            var box = new Rectangle(a.X, y, a.Width, boxH);
+                            Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, box, Theme.Sf(9), 1f);
+                            int innerW = Math.Max(1, box.Width - Theme.S(16)), innerH = Math.Max(1, box.Height - Theme.S(16));
+                            float k = Math.Min((float)innerW / _full.Width, (float)innerH / _full.Height);
+                            k = Math.Min(k, 1f);
+                            int w = Math.Max(1, (int)(_full.Width * k)), h = Math.Max(1, (int)(_full.Height * k));
+                            _imageRect = new Rectangle(box.X + (box.Width - w) / 2, box.Y + (box.Height - h) / 2, w, h);
+                            g.DrawImage(_full, _imageRect);
+                            if (bitmap && box.Bottom + Theme.S(18) <= a.Bottom - Theme.S(36))
+                                Theme.Text1(g, "Duplo clique para ampliar", Theme.Small, Theme.Faint, new Rectangle(box.X, box.Bottom + Theme.S(4), box.Width, Theme.S(16)), TextFormatFlags.HorizontalCenter);
+                        }
                     }
+                    Meta(g, meta, a);
+                    return;
                 }
-                Meta(g, meta, a);
-                return;
             }
             if (it.Kind == ClipKind.Files)
             {

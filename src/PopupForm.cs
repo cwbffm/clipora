@@ -1162,7 +1162,7 @@ namespace ClclModerno
             object item = t == TabHistory ? (_history.Multi.Count > 1 ? new MultiSel(MultiItems()) : _history.SelectedItem) : t == TabTemplates ? _templates.SelectedItem : (object)_grid.SelectedEmoji;
             bool wasOn = PreviewOn;
             var image = t == TabHistory ? item as ClipItem : null;
-            _imagePreview = image != null && image.Kind == ClipKind.Image && image.ImagePng != null;
+            _imagePreview = ImagePreview.CanShow(image);
             _preview.Item = item;
             bool show = _embedded == null && PreviewOn;
             _preview.Visible = show;

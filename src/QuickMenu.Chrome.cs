@@ -628,7 +628,7 @@ namespace ClclModerno
                 };
                 _pendingPreview = () =>
                 {
-                    if (item.Kind == ClipKind.Image)
+                    if (ImagePreview.CanShow(item))
                     {
                         ShowImage(item, hoveredBounds);
                         return;
@@ -663,7 +663,7 @@ namespace ClclModerno
 
             async void ShowImage(ClipItem item, Func<Rectangle> hoveredBounds)
             {
-                if (IsDisposed || item.ImagePng == null) return;
+                if (IsDisposed) return;
                 if (_decodingImage)
                 {
                     _nextImagePreview = () => ShowImage(item, hoveredBounds);
@@ -688,11 +688,11 @@ namespace ClclModerno
                 if (maxWidth < 1 || maxHeight < 1) return;
 
                 int generation = _previewGeneration;
-                byte[] png = item.ImagePng;
                 _decodingImage = true;
                 try
                 {
-                    var thumbnail = await Task.Run(() => CreatePreviewThumbnail(png, maxWidth, maxHeight));
+                    var thumbnail = await Task.Run(() => ImagePreview.Create(item, maxWidth, maxHeight));
+                    if (thumbnail == null) return;
                     if (IsDisposed || generation != _previewGeneration || hoveredBounds() != near)
                     {
                         thumbnail.Dispose();
@@ -700,7 +700,8 @@ namespace ClclModerno
                     }
                     _img = thumbnail;
 
-                    _caption = item.ImageW + " × " + item.ImageH + (string.IsNullOrEmpty(item.Source) ? "" : " · " + item.Source);
+                    _caption = item.Kind == ClipKind.Files ? Path.GetFileName(item.Text) :
+                        item.ImageW + " × " + item.ImageH + (string.IsNullOrEmpty(item.Source) ? "" : " · " + item.Source);
                     var size = new Size(Math.Max(Math.Min(Theme.S(120), maxWidth), _img.Width) + pad * 2, _img.Height + pad * 2 + footer);
                     int x = lateral ? (right ? near.Right + gap : near.Left - gap - size.Width) : near.Right - size.Width;
                     int y = lateral ? near.Top : (down ? near.Bottom + gap : near.Top - gap - size.Height);
@@ -716,32 +717,6 @@ namespace ClclModerno
                     var next = _nextImagePreview;
                     _nextImagePreview = null;
                     if (next != null && !IsDisposed) next();
-                }
-            }
-
-            static Bitmap CreatePreviewThumbnail(byte[] png, int maxWidth, int maxHeight)
-            {
-                using (var stream = new MemoryStream(png, false))
-                using (var source = Image.FromStream(stream))
-                {
-                    float scale = Math.Min(1f, Math.Min((float)maxWidth / source.Width, (float)maxHeight / source.Height));
-                    int width = Math.Max(1, (int)(source.Width * scale));
-                    int height = Math.Max(1, (int)(source.Height * scale));
-                    var thumbnail = new Bitmap(width, height);
-                    try
-                    {
-                        using (var graphics = Graphics.FromImage(thumbnail))
-                        {
-                            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                            graphics.DrawImage(source, new Rectangle(0, 0, width, height));
-                        }
-                    }
-                    catch
-                    {
-                        thumbnail.Dispose();
-                        throw;
-                    }
-                    return thumbnail;
                 }
             }
 

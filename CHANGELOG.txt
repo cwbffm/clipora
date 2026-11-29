@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.56
+-------------
+• Mostra miniaturas de arquivos de imagem copiados pelo Explorador, inclusive JPG, no histórico e no Alt+C.
+• Amplia a lista de formatos reconhecidos e usa os provedores de miniatura do Windows quando o formato precisa de um codec adicional.
+
 Versão 1.0.55
 -------------
 • Mostra a miniatura à direita no histórico ao selecionar uma imagem. No menu rápido, prioriza a direita e usa outro lado se faltar espaço.

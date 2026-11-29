@@ -575,7 +575,7 @@ namespace ClclModerno
                 : null;
             mi.Image = mi.Image ?? Glyph(t.Glyph, t.Color, true);
             mi.ImageScaling = ToolStripItemImageScaling.SizeToFit;
-            if (it.Kind == ClipKind.Text || it.Kind == ClipKind.Image)
+            if (it.Kind == ClipKind.Text || ImagePreview.CanShow(it))
             {
                 mi.AutoToolTip = false;
                 mi.MouseEnter += (sender, e) => _tip.Queue(it, mi, () => OwnerBounds(mi));
@@ -657,7 +657,13 @@ namespace ClclModerno
             var file = Cmd(label, type.Glyph, "", () => { if (PickClip != null) PickClip(clip); });
             file.Image = ClipTypes.FileIcon(path) ?? Glyph(type.Glyph, type.Color, true);
             file.ImageScaling = ToolStripItemImageScaling.SizeToFit;
-            file.ToolTipText = path;
+            if (ImagePreview.CanShow(clip))
+            {
+                file.AutoToolTip = false;
+                file.MouseEnter += (sender, e) => _tip.Queue(clip, file, () => OwnerBounds(file));
+                file.MouseLeave += (sender, e) => _tip.Hide();
+            }
+            else file.ToolTipText = path;
             return file;
         }
 

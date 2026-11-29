@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.55.0")]
-[assembly: AssemblyFileVersion("1.0.55.0")]
+[assembly: AssemblyVersion("1.0.56.0")]
+[assembly: AssemblyFileVersion("1.0.56.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -84,6 +84,26 @@ namespace ClclModerno
             var tempDir = Path.Combine(Path.GetTempPath(), "clipora_selftest_" + Guid.NewGuid().ToString("N"));
             try
             {
+                Directory.CreateDirectory(tempDir);
+                using (var pixels = new Bitmap(80, 40))
+                {
+                    using (var g = Graphics.FromImage(pixels)) g.Clear(Color.OrangeRed);
+                    foreach (var imageFormat in new[] { ImageFormat.Jpeg, ImageFormat.Png, ImageFormat.Bmp, ImageFormat.Gif, ImageFormat.Tiff })
+                    {
+                        string path = Path.Combine(tempDir, "preview." + (imageFormat == ImageFormat.Jpeg ? "jpg" : imageFormat.ToString().ToLowerInvariant()));
+                        pixels.Save(path, imageFormat);
+                        var file = new ClipItem { Kind = ClipKind.Files, Text = path };
+                        using (var thumb = ImagePreview.Create(file, 32, 32))
+                            check("Miniatura de arquivo " + imageFormat, thumb != null && thumb.Width == 32 && thumb.Height == 16 && thumb.GetPixel(16, 8).R > 180 && file.Kind == ClipKind.Files);
+                    }
+                    var image = new ClipItem { Kind = ClipKind.Image, ImagePng = Store.ToPng(pixels) };
+                    using (var thumb = ImagePreview.Create(image, 32, 32))
+                        check("Miniatura de imagem copiada da área de transferência", thumb != null && thumb.Size == new Size(32, 16));
+                    var missing = new ClipItem { Kind = ClipKind.Files, Text = Path.Combine(tempDir, "missing.jpg") };
+                    using (var thumb = ImagePreview.Create(missing, 32, 32))
+                        check("Miniatura de arquivo ausente retorna sem erro", thumb == null);
+                }
+
                 var st = new Store(tempDir);
                 st.EnsureFolder("A/B"); st.EnsureFolder("C");
                 st.Templates.Add(new Template { Name = "t", Text = "x", Folder = "A/B", Abbrev = ";ass", HotMods = 3, HotKey = 0x31 });
