@@ -1068,30 +1068,91 @@ namespace ClclModerno
     /// <summary>Visualizador offline das Notas da versão (Changelog) no tema ativo do Clipora.</summary>
     internal class ChangelogDialog : DarkForm
     {
+        internal sealed class Entry
+        {
+            public string Version, Body;
+            public override string ToString() { return "v" + Version; }
+        }
+
+        internal static List<Entry> Entries()
+        {
+            return System.Text.RegularExpressions.Regex.Matches(LoadChangelogText(),
+                @"(?ms)^Versão ([\d.]+)[ \t]*\r?\n-+[ \t]*\r?\n(.*?)(?=^Versão [\d.]+|\z)")
+                .Cast<System.Text.RegularExpressions.Match>()
+                .Select(match => new Entry { Version = match.Groups[1].Value, Body = match.Groups[2].Value.Trim() }).ToList();
+        }
+
         public ChangelogDialog()
         {
-            Text = I18n.T("Notas da versão") + " — Clipora " + Updater.CurrentVersionText;
-            ClientSize = new Size(Theme.S(600), Theme.S(440));
-            MinimumSize = new Size(Theme.S(440), Theme.S(300));
+            Text = I18n.T("Histórico de versões");
+            ClientSize = new Size(Theme.S(720), Theme.S(480));
+            MinimumSize = new Size(Theme.S(350), Theme.S(360));
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = true;
 
-            var box = MakeText(true);
-            box.ReadOnly = true;
-            box.ScrollBars = ScrollBars.Vertical;
-            box.Text = LoadChangelogText();
-            box.SetBounds(Theme.S(18), Theme.S(16), ClientSize.Width - Theme.S(36), ClientSize.Height - Theme.S(82));
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            Controls.Add(box);
-
+            var entries = Entries();
+            var search = new SearchBox { Placeholder = I18n.T("Buscar por versão…") };
+            search.Box.AccessibleName = search.Placeholder;
+            var versions = new ListBox
+            {
+                IntegralHeight = false, BorderStyle = BorderStyle.None, Font = Theme.Ui,
+                BackColor = Theme.Surface, ForeColor = Theme.Text, AccessibleName = I18n.T("Versões")
+            };
+            var reader = MakeText(true);
+            reader.ReadOnly = true;
+            reader.ScrollBars = ScrollBars.Vertical;
+            reader.AccessibleName = I18n.T("Notas da versão");
             var close = new DarkButton { Text = I18n.T("Fechar"), Primary = true };
-            close.SetBounds(ClientSize.Width - Theme.S(18) - Theme.S(110), ClientSize.Height - Theme.S(52), Theme.S(110), Theme.S(36));
-            close.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            close.Click += (s, e) => Close();
-            Controls.Add(close);
+            close.Click += (sender, e) => Close();
+            KeyPreview = true;
+            KeyDown += (sender, e) => { if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; Close(); } };
+            Controls.AddRange(new Control[] { search, versions, reader, close });
 
-            KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.Enter) Close(); };
-            Shown += (s, e) => { box.SelectionStart = 0; box.SelectionLength = 0; close.Focus(); };
+            versions.SelectedIndexChanged += (sender, e) =>
+            {
+                var entry = versions.SelectedItem as Entry;
+                reader.Text = entry == null ? I18n.T("Nenhuma versão encontrada.") :
+                    entry + Environment.NewLine + Environment.NewLine + entry.Body;
+                reader.Select(0, 0);
+                reader.ScrollToCaret();
+            };
+            Action filter = () =>
+            {
+                var current = versions.SelectedItem as Entry;
+                string query = search.Box.Text.Trim().TrimStart('v', 'V');
+                versions.BeginUpdate();
+                try
+                {
+                    versions.Items.Clear();
+                    var matches = entries.Where(entry => entry.Version.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
+                    versions.Items.AddRange(matches);
+                    int selection = Array.IndexOf(matches, current);
+                    if (selection < 0) selection = Array.FindIndex(matches, entry => entry.Version == Updater.CurrentVersionText);
+                    if (matches.Length > 0) versions.SelectedIndex = Math.Max(0, selection);
+                    else reader.Text = I18n.T("Nenhuma versão encontrada.");
+                }
+                finally { versions.EndUpdate(); }
+            };
+            search.Box.TextChanged += (sender, e) => filter();
+            Action place = () =>
+            {
+                int pad = Theme.S(16), gap = Theme.S(10), width = Math.Max(1, ClientSize.Width - pad * 2);
+                close.SetBounds(ClientSize.Width - pad - Theme.S(106), ClientSize.Height - pad - Theme.S(34), Theme.S(106), Theme.S(34));
+                int bottom = close.Top - gap;
+                bool stacked = ClientSize.Width < Theme.S(560);
+                int listWidth = stacked ? width : Theme.S(176);
+                search.SetBounds(pad, pad, listWidth, Theme.S(SearchBox.PanelHeight));
+                int listTop = search.Bottom + gap;
+                int listHeight = stacked ? Math.Min(Theme.S(92), Math.Max(Theme.S(44), (bottom - listTop) / 3)) : bottom - listTop;
+                versions.SetBounds(pad, listTop, listWidth, Math.Max(1, listHeight));
+                int readerX = stacked ? pad : versions.Right + gap;
+                int readerY = stacked ? versions.Bottom + gap : pad;
+                reader.SetBounds(readerX, readerY, Math.Max(1, ClientSize.Width - pad - readerX), Math.Max(1, bottom - readerY));
+            };
+            ClientSizeChanged += (sender, e) => place();
+            place();
+            filter();
+            Shown += (sender, e) => search.Box.Focus();
         }
 
         internal static string LoadChangelogText()

@@ -84,9 +84,9 @@ namespace ClclModerno
             string activeHk = s.HotkeyText;
             Action syncAboutClip = null;
             _nav.VersionBadge = Updater.CurrentVersionText;
-            _nav.Items = new[] { I18n.T("Geral"), I18n.T("Aparência"), I18n.T("Menu rápido"), I18n.T("Histórico e privacidade"), I18n.T("Modelos e pastas"), I18n.T("Captura de tela"), I18n.T("Notas da versão"), I18n.T("Sobre") };
-            _nav.Glyphs = new[] { "settings", "appearance", "menu", "privacy", "folder", "camera", "notes", "info" };
-            _nav.Groups = new[] { I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("SISTEMA"), I18n.T("SISTEMA") };
+            _nav.Items = new[] { I18n.T("Geral"), I18n.T("Aparência"), I18n.T("Menu rápido"), I18n.T("Histórico e privacidade"), I18n.T("Modelos e pastas"), I18n.T("Captura de tela"), I18n.T("Sobre") };
+            _nav.Glyphs = new[] { "settings", "appearance", "menu", "privacy", "folder", "camera", "info" };
+            _nav.Groups = new[] { I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("SISTEMA") };
             _nav.SetBounds(0, 0, Theme.S(226), ClientSize.Height);
             _nav.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             Controls.Add(_nav);
@@ -137,8 +137,8 @@ namespace ClclModerno
                 {
                     I18n.SetLang(I18n.Codes[i]);
                     Text = I18n.T("Configurações — Clipora");
-                    _nav.Items = new[] { I18n.T("Geral"), I18n.T("Aparência"), I18n.T("Menu rápido"), I18n.T("Histórico e privacidade"), I18n.T("Modelos e pastas"), I18n.T("Captura de tela"), I18n.T("Notas da versão"), I18n.T("Sobre") };
-                    _nav.Groups = new[] { I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("SISTEMA"), I18n.T("SISTEMA") };
+                    _nav.Items = new[] { I18n.T("Geral"), I18n.T("Aparência"), I18n.T("Menu rápido"), I18n.T("Histórico e privacidade"), I18n.T("Modelos e pastas"), I18n.T("Captura de tela"), I18n.T("Sobre") };
+                    _nav.Groups = new[] { I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("SISTEMA") };
                     foreach (var act in _rebindLang) act();
                     _nav.Invalidate();
                     Invalidate(true);
@@ -546,43 +546,34 @@ namespace ClclModerno
             _mFont.Minimum = 0; _mFont.Maximum = 64; _mFont.Value = s.MenuFontPx; StyleNum(_mFont);
             y = Row(pg, y, "Tamanho do texto (px)", "0 = automático, adaptado à escala do monitor.", _mFont, Theme.S(110));
 
-            // ---------- Notas da versão ----------
-            pg = _pages[6]; y = PageTitle(pg, "Notas da versão");
-            HeroBanner heroNotes;
-            y = Hero(pg, y, "Clipora " + Updater.CurrentVersionText,
-                "Histórico de novidades e melhorias de cada versão.", "v" + Updater.CurrentVersionText, out heroNotes);
-            Panel notesPage = pg;
-            int notesTop = y;
-            var versions = new ThemeChoice { AccessibleName = I18n.T("Versão") };
-            versions.SetBounds(Theme.S(28), notesTop, Theme.S(170), Theme.S(34));
-            var entries = System.Text.RegularExpressions.Regex.Matches(ChangelogDialog.LoadChangelogText(),
-                @"(?ms)^Versão ([\d.]+)[ \t]*\r?\n-+[ \t]*\r?\n(.*?)(?=^Versão [\d.]+|\z)");
-            versions.Options = entries.Cast<System.Text.RegularExpressions.Match>().Select(entry => "v" + entry.Groups[1].Value).ToArray();
-            if (versions.Options.Length > 0) versions.SelectedIndex = 0;
-            var note = new AboutCard("", "", "");
-            notesPage.Controls.AddRange(new Control[] { versions, note });
-            Action placeNote = () =>
-            {
-                int index = versions.SelectedIndex;
-                string body = index >= 0 ? entries[index].Groups[2].Value.Trim() : ChangelogDialog.LoadChangelogText();
-                int width = Math.Max(Theme.S(96), notesPage.ClientSize.Width - Theme.S(76));
-                int textHeight = TextRenderer.MeasureText(body, Theme.Ui, new Size(Math.Max(1, width - Theme.S(80)), int.MaxValue),
-                    TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
-                note.Set(index >= 0 ? versions.Options[index] : I18n.T("Notas da versão"), body);
-                note.SetBounds(Theme.S(28), versions.Bottom + Theme.S(10), width, Math.Max(Theme.S(70), textHeight + Theme.S(48)));
-            };
-            versions.SelectedIndexChanged += (sender, e) => placeNote();
-            notesPage.SizeChanged += (sender, e) => placeNote();
-            placeNote();
-
             // ---------- Sobre ----------
-            pg = _pages[7]; y = PageTitle(pg, "Sobre");
+            pg = _pages[6]; y = PageTitle(pg, "Sobre");
             EmojiData.Load();
             int aw = pg.Width - Theme.S(56) - Theme.S(20);
             HeroBanner heroAbout;
             y = Hero(pg, y, I18n.F("Clipora {0} — Fork moderno do CLCL + Lightshot", Updater.CurrentVersionText),
-                "100% local e offline · área de transferência ágil + captura de tela com anotações.", "v" + Updater.CurrentVersionText, out heroAbout);
+                "100% local e offline · área de transferência ágil + captura de tela com anotações.", "", out heroAbout);
             _rebindLang.Add(() => heroAbout.Set(I18n.F("Clipora {0} — Fork moderno do CLCL + Lightshot", Updater.CurrentVersionText), heroAbout.DescText, heroAbout.BadgeText));
+
+            var currentNotes = ChangelogDialog.Entries().FirstOrDefault(entry => entry.Version == Updater.CurrentVersionText);
+            if (currentNotes != null)
+            {
+                var notesCard = SettingsCard(pg, y, Theme.S(158));
+                var notesTitle = CardLabel(notesCard, "Novidades desta versão", 10);
+                var summary = MakeText(true);
+                summary.ReadOnly = true;
+                summary.ScrollBars = ScrollBars.Vertical;
+                summary.Text = currentNotes.Body;
+                summary.AccessibleName = notesTitle.Text;
+                summary.SetBounds(Theme.S(12), Theme.S(36), Math.Max(1, notesCard.Width - Theme.S(24)), Theme.S(72));
+                summary.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                var history = new DarkButton { Text = I18n.T("Ver histórico de versões"), Glyph = Theme.GClock };
+                history.SetBounds(Theme.S(12), Theme.S(114), Theme.S(220), Theme.S(34));
+                history.Click += (sender, e) => { using (var dialog = new ChangelogDialog()) dialog.ShowDialog(DlgOwner ?? this); };
+                _rebindLang.Add(() => history.Text = I18n.T("Ver histórico de versões"));
+                notesCard.Controls.AddRange(new Control[] { summary, history });
+                y = notesCard.Bottom + Theme.S(12);
+            }
 
             var abIntro = MakeLabel(
                 I18n.T("Aplicativo leve e 100% offline para Windows que reúne, em um único lugar, o fluxo ágil de área de transferência do CLCL (Nakka) e a captura de tela com anotações instantâneas no estilo Lightshot."),

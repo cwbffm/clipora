@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.43.0")]
-[assembly: AssemblyFileVersion("1.0.43.0")]
+[assembly: AssemblyVersion("1.0.44.0")]
+[assembly: AssemblyFileVersion("1.0.44.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -189,6 +189,11 @@ namespace ClclModerno
             }
 
             // Emojis & 5 Temas adaptativos
+            var releaseNotes = ChangelogDialog.Entries();
+            check("Notas offline incluem a versão instalada e as anteriores",
+                releaseNotes.Count > 1 && releaseNotes[0].Version == Updater.CurrentVersionText &&
+                releaseNotes.Any(entry => entry.Version == "1.0.38") && releaseNotes.All(entry => entry.Body.Length > 0));
+
             EmojiData.Load();
             check("EmojiData carregado", EmojiData.All.Count > 1000 && EmojiData.Search("coração", 0).Count > 0);
             check("5 temas padronizados", Theme.PresetNames.Length == 5);
