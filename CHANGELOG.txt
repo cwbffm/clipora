@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.24
+-------------
+• A miniatura do Alt+C é gerada em segundo plano e descartada quando o usuário sai da linha antes de concluir.
+• O cartão escolhe o lado do monitor usando a largura real da miniatura e das margens.
+
 Versão 1.0.23
 -------------
 • Cartão de prévia do Alt+C com cantos arredondados e cores do tema ativo.

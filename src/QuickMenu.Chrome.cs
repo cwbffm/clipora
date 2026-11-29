@@ -6,6 +6,7 @@ using System.Linq;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using System.Threading.Tasks;
 
 namespace ClclModerno
 {
@@ -553,6 +554,7 @@ namespace ClclModerno
             string _caption, _text;
             readonly Timer _hoverDelay = new Timer { Interval = 550 };
             Action _pendingPreview;
+            int _previewGeneration;
             const TextFormatFlags BodyFlags = TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis |
                 TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
 
@@ -617,46 +619,35 @@ namespace ClclModerno
                 if (!Visible) Show();
             }
 
-            void ShowImage(ClipItem item, Rectangle near)
+            async void ShowImage(ClipItem item, Rectangle near)
             {
                 if (item.ImagePng == null) return;
                 var area = Screen.FromRectangle(near).WorkingArea;
                 int gap = Theme.S(8), pad = Theme.S(12), footer = Theme.S(26);
                 int leftRoom = near.Left - area.Left - gap;
                 int rightRoom = area.Right - near.Right - gap;
-                bool right = rightRoom >= Theme.S(296) || rightRoom >= leftRoom;
+                bool right = rightRoom >= Theme.S(280) + pad * 2 || rightRoom >= leftRoom;
                 int sideRoom = right ? rightRoom : leftRoom;
                 int maxWidth = Math.Min(Theme.S(280), sideRoom - pad * 2);
                 int maxHeight = Math.Min(Theme.S(280), area.Height - pad * 2 - footer);
                 if (maxWidth < Theme.S(96) || maxHeight < 1) return;
 
+                int generation = _previewGeneration;
+                byte[] png = item.ImagePng;
+                Bitmap thumbnail;
                 try
                 {
-                    using (var stream = new MemoryStream(item.ImagePng, false))
-                    using (var source = Image.FromStream(stream))
-                    {
-                        float scale = Math.Min(1f, Math.Min((float)maxWidth / source.Width, (float)maxHeight / source.Height));
-                        int width = Math.Max(1, (int)(source.Width * scale));
-                        int height = Math.Max(1, (int)(source.Height * scale));
-                        var thumbnail = new Bitmap(width, height);
-                        try
-                        {
-                            using (var graphics = Graphics.FromImage(thumbnail))
-                            {
-                                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                                graphics.DrawImage(source, new Rectangle(0, 0, width, height));
-                            }
-                        }
-                        catch
-                        {
-                            thumbnail.Dispose();
-                            throw;
-                        }
-                        _img = thumbnail;
-                    }
+                    thumbnail = await Task.Run(() => CreatePreviewThumbnail(png, maxWidth, maxHeight));
                 }
                 catch (ArgumentException) { return; }
-                catch (System.Runtime.InteropServices.ExternalException) { return; }
+                catch (ExternalException) { return; }
+
+                if (generation != _previewGeneration || IsDisposed || !near.Contains(Cursor.Position))
+                {
+                    thumbnail.Dispose();
+                    return;
+                }
+                _img = thumbnail;
 
                 _caption = item.ImageW + " × " + item.ImageH + (string.IsNullOrEmpty(item.Source) ? "" : " · " + item.Source);
                 var size = new Size(Math.Max(Math.Min(Theme.S(120), maxWidth), _img.Width) + pad * 2, _img.Height + pad * 2 + footer);
@@ -665,9 +656,36 @@ namespace ClclModerno
                 Show();
             }
 
+            static Bitmap CreatePreviewThumbnail(byte[] png, int maxWidth, int maxHeight)
+            {
+                using (var stream = new MemoryStream(png, false))
+                using (var source = Image.FromStream(stream))
+                {
+                    float scale = Math.Min(1f, Math.Min((float)maxWidth / source.Width, (float)maxHeight / source.Height));
+                    int width = Math.Max(1, (int)(source.Width * scale));
+                    int height = Math.Max(1, (int)(source.Height * scale));
+                    var thumbnail = new Bitmap(width, height);
+                    try
+                    {
+                        using (var graphics = Graphics.FromImage(thumbnail))
+                        {
+                            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                            graphics.DrawImage(source, new Rectangle(0, 0, width, height));
+                        }
+                    }
+                    catch
+                    {
+                        thumbnail.Dispose();
+                        throw;
+                    }
+                    return thumbnail;
+                }
+            }
+
             public new void Hide()
             {
                 _hoverDelay.Stop();
+                _previewGeneration++;
                 _pendingPreview = null;
                 _text = null;
                 if (Visible) base.Hide();
