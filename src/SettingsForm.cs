@@ -218,7 +218,7 @@ namespace ClclModerno
             };
             expBk.Click += (o, e) => doExportBackup();
             impBk.Click += (o, e) => doImportBackup();
-            pg.Controls.Add(expBk); pg.Controls.Add(impBk); y += Theme.S(46);
+            y = ActionRow(pg, y, expBk, impBk);
 
             // ---------- Aparência ----------
             pg = _pages[1]; y = PageTitle(pg, "Aparência");
@@ -335,8 +335,8 @@ namespace ClclModerno
             var clear = new DarkButton { Text = I18n.T("Limpar histórico"), Danger = true };
             clear.SetBounds(Theme.S(28), y, Theme.S(160), Theme.S(34));
             clear.Click += (o, e) => { if (DarkDialog.Confirm(DlgOwner, I18n.T("Apagar todo o histórico, exceto os itens fixados?"))) { ClearRequested = true; clear.Text = I18n.T("Será limpo ✓"); } };
-            pg.Controls.Add(clear);
-            privacyNotice.SizeChanged += (sender, e) => clear.Top = privacyNotice.Bottom + Theme.S(16);
+            ActionRow(pg, y, clear);
+            privacyNotice.SizeChanged += (sender, e) => clear.Parent.Top = privacyNotice.Bottom + Theme.S(16);
 
             // ---------- Modelos ----------
             pg = _pages[4]; y = PageTitle(pg, "Modelos e pastas");
@@ -347,8 +347,8 @@ namespace ClclModerno
             info.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(110)); pg.Controls.Add(info); y += Theme.S(118);
             var stats = MakeLabel(I18n.F("{0} modelos em {1} pastas", store.Templates.Count, store.Folders.Count), Theme.UiBold);
             stats.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(24)); pg.Controls.Add(stats); y += Theme.S(36);
-            var exp = new DarkButton { Text = I18n.T("Exportar modelos…") };
-            var imp = new DarkButton { Text = I18n.T("Importar modelos…") };
+            var exp = new DarkButton { Text = I18n.T("Exportar modelos…"), Glyph = "\uE74E" };
+            var imp = new DarkButton { Text = I18n.T("Importar modelos…"), Glyph = "\uE8B5" };
             exp.SetBounds(Theme.S(28), y, Theme.S(170), Theme.S(34));
             imp.SetBounds(Theme.S(208), y, Theme.S(170), Theme.S(34));
             exp.Click += (o, e) =>
@@ -375,7 +375,7 @@ namespace ClclModerno
                         catch (Exception ex) { DarkDialog.Confirm(DlgOwner, I18n.F("Arquivo inválido: {0}", ex.Message), true); }
                     }
             };
-            pg.Controls.Add(exp); pg.Controls.Add(imp); y += Theme.S(52);
+            y = ActionRow(pg, y, exp, imp);
             var vars = MakeLabel(I18n.T("Variáveis nos modelos:\n{data} 23/11/2026   {hora} 14:30   {datahora}   {diasemana} segunda-feira\n{area} o texto que está copiado no momento"), Theme.Small, "faint");
             vars.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(60)); pg.Controls.Add(vars);
             y += Theme.S(74);
@@ -389,7 +389,7 @@ namespace ClclModerno
             var syncL = MakeLabel(_syncFolder.Length > 0 ? _syncFolder : I18n.T("(desligado)"), Theme.Small, "faint");
             syncL.SetBounds(Theme.S(28), y + Theme.S(44), Theme.S(490), Theme.S(20)); pg.Controls.Add(syncL);
             y += Theme.S(68);
-            var pickSync = new DarkButton { Text = I18n.T("Escolher pasta…") };
+            var pickSync = new DarkButton { Text = I18n.T("Escolher pasta…"), Glyph = Theme.GFolder };
             var offSync = new DarkButton { Text = I18n.T("Desligar") };
             var backup = new DarkButton { Text = I18n.T("Exportar backup…") };
             _rebindLang.Add(() => { pickSync.Text = I18n.T("Escolher pasta…"); offSync.Text = I18n.T("Desligar"); backup.Text = I18n.T("Exportar backup…"); });
@@ -403,7 +403,7 @@ namespace ClclModerno
             };
             offSync.Click += (o, e) => { _syncFolder = ""; syncL.Text = I18n.T("(desligado)"); SyncChanged = true; };
             backup.Click += (o, e) => doExportBackup();
-            pg.Controls.Add(pickSync); pg.Controls.Add(offSync); pg.Controls.Add(backup);
+            ActionRow(pg, y, pickSync, offSync, backup);
 
             // ---------- Captura de tela ----------
             pg = _pages[5]; y = PageTitle(pg, "Captura de tela");
@@ -415,7 +415,7 @@ namespace ClclModerno
             var usePrt = new DarkButton { Text = I18n.T("Usar Print Screen"), Font = Theme.Small };
             usePrt.SetBounds(Theme.S(28), y, Theme.S(150), Theme.S(32));
             usePrt.Click += (o, e) => _snipKey.SetValue(0, 0x2C);
-            pg.Controls.Add(usePrt);
+
             var restorePrt = new DarkButton { Text = I18n.T("Restaurar no Windows"), AccessibleName = I18n.T("Restaurar Print Screen do Windows"), Font = Theme.Small };
             restorePrt.SetBounds(usePrt.Right + Theme.S(10), y, Theme.S(140), Theme.S(32));
             restorePrt.Click += (o, e) =>
@@ -431,8 +431,7 @@ namespace ClclModerno
                 }
                 catch (Exception ex) { DarkDialog.Confirm(DlgOwner, I18n.F("Não foi possível restaurar: {0}", ex.Message), true); }
             };
-            pg.Controls.Add(restorePrt);
-            y += Theme.S(48);
+            y = ActionRow(pg, y, usePrt, restorePrt);
             _snipSave.Checked = s.SnipAutoSave;
             y = Row(pg, y, "Salvar automaticamente", "Além de copiar, guarda cada captura como PNG na pasta abaixo.", _snipSave, 0);
             _snipFolder = string.IsNullOrEmpty(s.CaptureFolder) ? SnipService.DefaultFolder : s.CaptureFolder;
@@ -440,7 +439,7 @@ namespace ClclModerno
             CardLabel(captureFolder, "Pasta de salvamento", 10);
             var sfl = MakeLabel(_snipFolder, Theme.Small, "desktopCardSub");
             sfl.AutoEllipsis = true;
-            var sfb = new DarkButton { Text = I18n.T("Escolher pasta…") };
+            var sfb = new DarkButton { Text = I18n.T("Escolher pasta…"), Glyph = Theme.GFolder };
             sfb.Click += (o, e) =>
             {
                 using (var d = new FolderBrowserDialog { SelectedPath = _snipFolder, Description = I18n.T("Captura de tela") })
@@ -463,7 +462,7 @@ namespace ClclModerno
             SettingsNotice(pg, y, how);
 
             // ---------- Menu rápido ----------
-            pg = _pages[2]; y = PageTitle(pg, "Menu rápido (Alt+C)");
+            pg = _pages[2]; y = PageTitle(pg, "Menu rápido");
             HeroBanner heroQuick;
             y = Hero(pg, y, I18n.F("{0} visíveis · até {1} itens", QuickMenu.VisibleOf(s), QuickMenu.ItemsOf(s)),
                 "Itens extras entram automaticamente no submenu lateral “Mais histórico ›”.", s.HotkeyText, out heroQuick);
@@ -497,7 +496,6 @@ namespace ClclModerno
                     _mHotPreset.Selected = matchHotPreset(mods, key);
                     string hkTxt = Settings.HotkeyToText(mods, key);
                     activeHk = hkTxt;
-                    if (_nav.Items.Length > 2) { _nav.Items[2] = I18n.F("Menu rápido ({0})", hkTxt); _nav.Invalidate(); }
                     if (syncAboutClip != null) syncAboutClip();
                     heroQuick.Set(heroQuick.TitleText, heroQuick.DescText, hkTxt);
                     heroGeral.Set(heroGeral.TitleText, I18n.F("Atalho principal: {0} · Janela completa: {1}", hkTxt, Settings.HotkeyToText(_fullKey.Mods, _fullKey.Key)), hkTxt);
@@ -548,6 +546,7 @@ namespace ClclModerno
 
             // ---------- Sobre ----------
             pg = _pages[6]; y = PageTitle(pg, "Sobre");
+            var aboutPage = pg;
             EmojiData.Load();
             int aw = pg.Width - Theme.S(56) - Theme.S(20);
             HeroBanner heroAbout;
@@ -566,7 +565,7 @@ namespace ClclModerno
                 notesCard.SetBounds(Theme.S(28), y, aw, notesCard.HeightFor(aw));
                 notesCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
                 pg.Controls.Add(notesCard);
-                AutoGrow(notesCard, notesCard.HeightFor);
+
                 var history = new DarkButton { Text = I18n.T("Ver histórico de versões"), Glyph = Theme.GClock };
                 history.SetBounds(Theme.S(28), notesCard.Bottom + Theme.S(10), Theme.S(230), Theme.S(36));
                 history.Click += (sender, e) => { using (var dialog = new ChangelogDialog()) dialog.ShowDialog(DlgOwner ?? this); };
@@ -583,7 +582,7 @@ namespace ClclModerno
                 card.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
                 _rebindLang.Add(() => card.Set(I18n.T(titleKey), descFn()));
                 pg.Controls.Add(card);
-                AutoGrow(card, card.HeightFor);
+
                 y = card.Bottom + Theme.S(10);
                 return card;
             };
@@ -594,15 +593,13 @@ namespace ClclModerno
             addAboutCard("\uE722", "Captura de tela e OCR offline", () => I18n.T("Seleção livre ou de janela, 10 ferramentas de anotação, conta-gotas, fixar na tela e extração de texto (OCR) 100% offline."));
             addAboutCard("\uE899", "Emojis e símbolos", () => I18n.F("{0} itens com busca em português/inglês, tons de pele em 1 clique, favoritos ★ e 30 categorias de símbolos.", EmojiData.TotalCount.ToString("N0")));
             addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado (DPAPI), proteção de senhas/tokens, backup completo (.clipora), 5 temas + RGB e 10 idiomas."));
-            y += Theme.S(6);
-
             y = SectionTitle(pg, y, "Atualizações");
             _autoUpdate.Checked = s.AutoUpdate;
             y = Row(pg, y, "Avisar sobre novas versões",
                 "Consulta publicações em segundo plano. A instalação começa quando você confirma em Sobre.", _autoUpdate, 0);
 
             var actions = SettingsCard(pg, y, Theme.S(60));
-            var data = new DarkButton { Text = I18n.T("Abrir pasta de dados") };
+            var data = new DarkButton { Text = I18n.T("Abrir pasta de dados"), Glyph = Theme.GFolder };
             data.Click += (o, e) => { try { Process.Start(store.Dir); } catch { } };
             _rebindLang.Add(() => data.Text = I18n.T("Abrir pasta de dados"));
             var checkUpd = new DarkButton { Text = I18n.T("Verificar atualizações"), Glyph = "\uE72C", Primary = true };
@@ -715,6 +712,34 @@ namespace ClclModerno
                     : I18n.T("Instalador verificado. Salve outras alterações em Configurações antes de reiniciar.");
             };
             _rebindLang.Add(() => checkUpd.Text = I18n.T("Verificar atualizações"));
+            // Mantém a ordem visual fixa. Alturas variáveis só deslocam os itens seguintes.
+            var aboutItems = aboutPage.Controls.Cast<Control>().OrderBy(control => control.Top).ToArray();
+            bool layingOutAbout = false;
+            Action layoutAbout = () =>
+            {
+                if (layingOutAbout) return;
+                layingOutAbout = true;
+                try
+                {
+                    int top = Theme.S(20);
+                    foreach (var item in aboutItems)
+                    {
+                        var notes = item as NotesCard;
+                        var feature = item as AboutCard;
+                        if (notes != null) item.Height = notes.HeightFor(item.Width);
+                        if (feature != null) item.Height = feature.HeightFor(item.Width);
+                        item.Top = top;
+                        top = item.Bottom + Theme.S(10);
+                    }
+                }
+                finally { layingOutAbout = false; }
+                _pageHosts[6].SyncContent();
+            };
+            aboutPage.SizeChanged += (sender, e) => layoutAbout();
+            aboutPage.VisibleChanged += (sender, e) => layoutAbout();
+            actions.SizeChanged += (sender, e) => layoutAbout();
+            layoutAbout();
+
             // ---------- Botões ----------
             _bar = new Panel { Bounds = new Rectangle(cx, ClientSize.Height - Theme.S(66), cw, Theme.S(66)), Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
             _bar.Paint += (o, e) => e.Graphics.DrawLine(Theme.PenOf(Theme.Border), 0, 0, _bar.Width, 0);
@@ -841,7 +866,7 @@ namespace ClclModerno
             h.SetBounds(Theme.S(28), y, w, Theme.S(62));
             h.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             p.Controls.Add(h);
-            return h.Bottom + Theme.S(18);
+            return h.Bottom + Theme.S(12);
         }
 
         int SectionTitle(Panel page, int y, string title)
@@ -851,31 +876,7 @@ namespace ClclModerno
             label.SetBounds(Theme.S(28), y + Theme.S(4), page.ClientSize.Width - Theme.S(76), Theme.S(20));
             label.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             page.Controls.Add(label);
-            return label.Bottom + Theme.S(6);
-        }
-
-        /// <summary>
-        /// Mantém um cartão com a altura do seu texto quando a largura muda (janela redimensionada, barra de rolagem):
-        /// o cartão cresce ou encolhe e tudo que está abaixo dele na página anda junto.
-        /// </summary>
-        static void AutoGrow(Control card, Func<int, int> heightFor)
-        {
-            bool busy = false;
-            Action fit = () =>
-            {
-                if (busy || card.Parent == null || card.Width < 10) return;
-                int want = heightFor(card.Width);
-                int delta = want - card.Height;
-                if (delta == 0) return;
-                busy = true;
-                int oldBottom = card.Bottom;
-                foreach (Control other in card.Parent.Controls)
-                    if (other != card && other.Top >= oldBottom - 1) other.Top += delta;
-                card.Height = want;
-                busy = false;
-            };
-            card.SizeChanged += (sender, e) => fit();
-            card.ParentChanged += (sender, e) => fit();
+            return label.Bottom + Theme.S(8);
         }
 
         /// <summary>Altura que o texto de descrição ocupa na largura dada (para os cartões terem o tamanho do conteúdo).</summary>
@@ -897,7 +898,7 @@ namespace ClclModerno
             int descH = DescHeight(I18n.T(desc), textW);
             int height = control is NumericUpDown ? Theme.S(34) : control.Height;
             // cartão do tamanho do conteúdo: título + descrição com o mesmo respiro em cima e embaixo
-            int cardH = Math.Max(height + pad * 2, Theme.S(12) + Theme.S(22) + Theme.S(2) + descH + Theme.S(12));
+            int cardH = Math.Max(Theme.S(64), Math.Max(height + pad * 2, Theme.S(12) + Theme.S(22) + Theme.S(2) + descH + Theme.S(12)));
             var card = SettingsCard(page, y, cardH);
             var labels = AddSettingLabels(card, title, desc, control);
             var field = FrameSettingField(card, control);
@@ -1017,6 +1018,28 @@ namespace ClclModerno
             frame.Leave += (sender, e) => frame.Invalidate();
             card.Controls.Add(frame);
             return frame;
+        }
+
+        int ActionRow(Panel page, int y, params DarkButton[] buttons)
+        {
+            var card = SettingsCard(page, y, Theme.S(58));
+            var widths = buttons.Select(button => Math.Max(Theme.S(100), button.Width)).ToArray();
+            card.Controls.AddRange(buttons);
+            Action place = () =>
+            {
+                int pad = Theme.S(10), gap = Theme.S(8);
+                int available = Math.Max(1, card.Width - pad * 2 - gap * (buttons.Length - 1));
+                int desired = widths.Sum(), x = pad;
+                for (int i = 0; i < buttons.Length; i++)
+                {
+                    int width = Math.Max(1, Math.Min(widths[i], available * widths[i] / desired));
+                    buttons[i].SetBounds(x, pad, width, Theme.S(36));
+                    x += width + gap;
+                }
+            };
+            card.SizeChanged += (sender, e) => place();
+            place();
+            return card.Bottom + Theme.S(10);
         }
 
         Panel SettingsCard(Panel parent, int y, int height)

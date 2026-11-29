@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.49
+-------------
+• Padroniza os cartões, ações e espaçamentos das Configurações. Sobre mantém a ordem e o alinhamento dos cartões quando a janela muda de tamanho.
+• O nome da aba e o título aparecem como Menu rápido.
+
 Versão 1.0.48
 -------------
 • Simplifica a aba Sobre e aproxima os controles de atualização, que só reservam espaço para mensagens e ações quando necessário.
