@@ -643,6 +643,23 @@ namespace ClclModerno
         }
 
         /// <summary>Linha luminosa sutil no topo (estética Linear / Raycast no tema escuro).</summary>
+        internal static void DrawSubmenuChevron(Graphics graphics, float x, float y, int direction, bool active)
+        {
+            var state = graphics.Save();
+            Smooth(graphics);
+            if (active)
+                FillRound(graphics, Color.FromArgb(IsDark ? 42 : 28, Accent),
+                    new RectangleF(x - Sf(8), y - Sf(8), Sf(16), Sf(16)), Sf(5));
+            float dx = Sf(2.4f), dy = Sf(3.7f);
+            using (var pen = new Pen(active ? AccentText : SubText, Sf(1.6f))
+                { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                graphics.DrawLines(pen, new[] {
+                    new PointF(x - direction * dx, y - dy), new PointF(x + direction * dx, y),
+                    new PointF(x - direction * dx, y + dy)
+                });
+            graphics.Restore(state);
+        }
+
         internal static void DrawNavigationSelection(Graphics graphics, RectangleF bounds, bool selected, bool hovered)
         {
             if (selected)

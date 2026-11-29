@@ -1,6 +1,12 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.53
+-------------
+• Reorganiza Modelos e pastas e atualiza a contagem após importar.
+• Setas das pastas seguem o tema e indicam o lado de abertura do submenu.
+• Instalações novas abrem centralizadas por padrão.
+
 Versão 1.0.52
 -------------
 • Menu da bandeja e submenus acompanham a paleta e o material da janela selecionados no Clipora.

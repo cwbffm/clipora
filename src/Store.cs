@@ -263,7 +263,7 @@ namespace ClclModerno
         public bool ShowPreview = true;
         public string IgnoreApps = "KeePass;KeePassXC;1Password;Bitwarden";
         public int MaxAgeDays = 0;     // 0 = nunca apagar
-        public int PopupPos = 0;       // 0 mouse, 1 cursor de texto, 2 centro da tela, 3 onde deixei
+        public int PopupPos = 2;       // 0 mouse, 1 cursor de texto, 2 centro da tela, 3 onde deixei
         public string LastFolder = "";
         public bool CleanLinks = true;
         public int PlainMods = Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_SHIFT;

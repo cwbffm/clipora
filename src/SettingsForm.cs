@@ -362,10 +362,10 @@ namespace ClclModerno
             HeroBanner heroTpl;
             y = Hero(pg, y, I18n.F("{0} modelos em {1} pastas", store.Templates.Count, store.Folders.Count),
                 "Organize textos fixos em pastas com variáveis ({data}, {hora}, {area}) e abreviações.", s.Abbreviations ? "Abreviações" : "Modelos", out heroTpl);
-            var info = MakeLabel(I18n.T("Organize seus modelos em pastas e subpastas, como no CLCL. Na aba Modelos: “+ Pasta” cria uma pasta, Enter abre, Backspace volta, e o botão direito move modelos entre pastas.\n\nNo Histórico, Ctrl+S (ou botão direito › Salvar em Modelos) guarda o item em uma pasta."), Theme.Ui, "sub");
-            info.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(110)); pg.Controls.Add(info); y += Theme.S(118);
-            var stats = MakeLabel(I18n.F("{0} modelos em {1} pastas", store.Templates.Count, store.Folders.Count), Theme.UiBold);
-            stats.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(24)); pg.Controls.Add(stats); y += Theme.S(36);
+            Action refreshTemplateCount = () => heroTpl.Set(
+                I18n.F("{0} modelos em {1} pastas", store.Templates.Count, store.Folders.Count), heroTpl.DescText, heroTpl.BadgeText);
+            _rebindLang.Add(refreshTemplateCount);
+            y = SectionTitle(pg, y, "Importar e exportar");
             var exp = new DarkButton { Text = I18n.T("Exportar modelos…"), Glyph = "\uE74E" };
             var imp = new DarkButton { Text = I18n.T("Importar modelos…"), Glyph = "\uE8B5" };
             exp.SetBounds(Theme.S(28), y, Theme.S(170), Theme.S(34));
@@ -390,26 +390,25 @@ namespace ClclModerno
                             int skipped = 0;
                             int n = clcl ? store.ImportClclTemplates(d.FileName, out skipped) : store.ImportTemplates(d.FileName);
                             TemplatesImported = true;
-                            stats.Text = I18n.F("{0} modelos em {1} pastas", store.Templates.Count, store.Folders.Count);
+                            refreshTemplateCount();
                             DarkDialog.Confirm(DlgOwner, clcl ? I18n.F("{0} modelo(s) de texto importado(s). {1} item(ns) ignorado(s) por formato ou duplicidade.", n, skipped) : I18n.F("{0} modelo(s) importado(s).", n), true);
                         }
                         catch (Exception ex) { DarkDialog.Confirm(DlgOwner, I18n.F("Arquivo inválido: {0}", ex.Message), true); }
                     }
             };
             y = ActionRow(pg, y, exp, imp);
-            var vars = MakeLabel(I18n.T("Variáveis nos modelos:\n{data} 23/11/2026   {hora} 14:30   {datahora}   {diasemana} segunda-feira\n{area} o texto que está copiado no momento"), Theme.Small, "faint");
-            vars.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(60)); pg.Controls.Add(vars);
-            y += Theme.S(74);
+            var vars = MakeLabel(I18n.T("Use {data}, {hora} e {diasemana} para inserir a data ou a hora. Use {area} para inserir o texto copiado. No Histórico, Ctrl+S salva o item em Modelos."), Theme.Small, "desktopCardSub");
+            var variablesCard = SettingsNotice(pg, y, vars);
+            y = variablesCard.Bottom + Theme.S(12);
             _abbr.Checked = s.Abbreviations;
             y = Row(pg, y, "Abreviações", "Digite a abreviação de um modelo (ex.: ;ass) em qualquer programa e ela vira o texto. Defina no editor do modelo.", _abbr, 0);
             _syncFolder = s.SyncFolder ?? "";
-            var syncT = MakeLabel(I18n.T("Sincronizar modelos com uma pasta"), Theme.UiBold);
-            syncT.SetBounds(Theme.S(28), y, Theme.S(480), Theme.S(22)); pg.Controls.Add(syncT);
-            var syncD = MakeLabel(I18n.T("Use uma pasta do OneDrive/Google Drive para ter os mesmos modelos em outro PC."), Theme.Small, "sub");
-            syncD.SetBounds(Theme.S(28), y + Theme.S(22), Theme.S(490), Theme.S(20)); pg.Controls.Add(syncD);
-            var syncL = MakeLabel(_syncFolder.Length > 0 ? _syncFolder : I18n.T("(desligado)"), Theme.Small, "faint");
-            syncL.SetBounds(Theme.S(28), y + Theme.S(44), Theme.S(490), Theme.S(20)); pg.Controls.Add(syncL);
-            y += Theme.S(68);
+            y = SectionTitle(pg, y, "Sincronização");
+            var syncL = MakeLabel(_syncFolder.Length > 0 ? _syncFolder : I18n.T("(desligado)"), Theme.Small, "desktopCardSub");
+            syncL.AutoEllipsis = true;
+            syncL.Height = Theme.S(26);
+            syncL.Width = Theme.S(650);
+            y = Block(pg, y, "Pasta de sincronização", "Escolha uma pasta compartilhada para usar os mesmos modelos em outro computador.", syncL);
             var pickSync = new DarkButton { Text = I18n.T("Escolher pasta…"), Glyph = Theme.GFolder };
             var offSync = new DarkButton { Text = I18n.T("Desligar") };
             var backup = new DarkButton { Text = I18n.T("Exportar backup…") };
@@ -425,6 +424,16 @@ namespace ClclModerno
             offSync.Click += (o, e) => { _syncFolder = ""; syncL.Text = I18n.T("(desligado)"); SyncChanged = true; };
             backup.Click += (o, e) => doExportBackup();
             ActionRow(pg, y, pickSync, offSync, backup);
+            var belowVariables = pg.Controls.Cast<Control>().Where(control => control.Top >= variablesCard.Bottom).ToArray();
+            int variablesHeight = variablesCard.Height;
+            variablesCard.SizeChanged += (sender, e) =>
+            {
+                int delta = variablesCard.Height - variablesHeight;
+                variablesHeight = variablesCard.Height;
+                if (delta == 0) return;
+                foreach (var control in belowVariables) control.Top += delta;
+                _pageHosts[4].SyncContent();
+            };
 
             // ---------- Captura de tela ----------
             pg = _pages[5]; y = PageTitle(pg, "Captura de tela");

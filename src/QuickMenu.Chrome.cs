@@ -542,20 +542,8 @@ namespace ClclModerno
                     direction = submenu.DropDown.Right <= submenu.Owner.Left + Theme.S(8) ? -1 : 1;
                 float x = e.Item is MenuRow ? e.Item.Width - Theme.S(20) : r.Left + r.Width / 2f;
                 float y = e.Item is MenuRow ? e.Item.Height / 2f : r.Top + r.Height / 2f;
-                float dx = Theme.Sf(2.5f), dy = Theme.Sf(4);
-                var state = e.Graphics.Save();
-                Theme.Smooth(e.Graphics);
                 var entry = e.Item as MenuRow;
-                bool active = e.Item.Selected || (entry != null && entry.PointerOver);
-                using (var pen = new Pen(active ? Theme.AccentText : Theme.SubText, Theme.Sf(1.8f)))
-                {
-                    pen.StartCap = pen.EndCap = LineCap.Round;
-                    pen.LineJoin = LineJoin.Round;
-                    e.Graphics.DrawLines(pen, new[] {
-                        new PointF(x - direction * dx, y - dy), new PointF(x + direction * dx, y), new PointF(x - direction * dx, y + dy)
-                    });
-                }
-                e.Graphics.Restore(state);
+                Theme.DrawSubmenuChevron(e.Graphics, x, y, direction, e.Item.Selected || (entry != null && entry.PointerOver));
             }
 
             protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)

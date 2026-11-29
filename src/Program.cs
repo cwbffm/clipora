@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.52.0")]
-[assembly: AssemblyFileVersion("1.0.52.0")]
+[assembly: AssemblyVersion("1.0.53.0")]
+[assembly: AssemblyFileVersion("1.0.53.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -120,7 +120,7 @@ namespace ClclModerno
                 check("DAT truncado não altera modelos", badClcl && importedClcl.Templates.Count == 1);
                 var defaults = new Settings();
                 check("Instalação nova usa Menta, material desligado e lista compacta",
-                    defaults.ThemePreset == 0 && defaults.Acrylic == 0 && defaults.Compact);
+                    defaults.ThemePreset == 0 && defaults.Acrylic == 0 && defaults.Compact && defaults.PopupPos == 2);
 
 
                 // Histórico v2: imagens em arquivos separados, gravadas uma vez só

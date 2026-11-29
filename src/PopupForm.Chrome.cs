@@ -178,16 +178,17 @@ namespace ClclModerno
         {
             var r = e.ArrowRectangle;
             float x = r.Left + r.Width / 2f, y = r.Top + r.Height / 2f;
-            float dx = Theme.Sf(2.3f), dy = Theme.Sf(3.8f);
-            var st = e.Graphics.Save();
-            Theme.Smooth(e.Graphics);
-            using (var pen = new Pen(e.Item.Selected ? Theme.AccentText : Theme.SubText, Theme.Sf(1.6f)))
+            if (e.Direction != ArrowDirection.Left && e.Direction != ArrowDirection.Right)
             {
-                pen.StartCap = pen.EndCap = System.Drawing.Drawing2D.LineCap.Round;
-                pen.LineJoin = System.Drawing.Drawing2D.LineJoin.Round;
-                e.Graphics.DrawLines(pen, new[] { new PointF(x - dx, y - dy), new PointF(x + dx, y), new PointF(x - dx, y + dy) });
+                e.ArrowColor = Theme.SubText;
+                base.OnRenderArrow(e);
+                return;
             }
-            e.Graphics.Restore(st);
+            var submenu = e.Item as ToolStripDropDownItem;
+            int direction = e.Direction == ArrowDirection.Left ? -1 : 1;
+            if (submenu != null && submenu.HasDropDownItems && submenu.DropDown.Visible && submenu.Owner != null)
+                direction = submenu.DropDown.Right <= submenu.Owner.Left + Theme.S(8) ? -1 : 1;
+            Theme.DrawSubmenuChevron(e.Graphics, x, y, direction, e.Item.Selected);
         }
 
         protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
