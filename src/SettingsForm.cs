@@ -381,15 +381,17 @@ namespace ClclModerno
             };
             imp.Click += (o, e) =>
             {
-                using (var d = new OpenFileDialog { Filter = "Clipora XML|*.xml|*.*|*.*" })
+                using (var d = new OpenFileDialog { Filter = "Modelos compatíveis|*.xml;*.dat|Clipora XML|*.xml|CLCL DAT|*.dat" })
                     if (d.ShowDialog(DlgOwner) == DialogResult.OK)
                     {
                         try
                         {
-                            int n = store.ImportTemplates(d.FileName);
+                            bool clcl = string.Equals(System.IO.Path.GetExtension(d.FileName), ".dat", StringComparison.OrdinalIgnoreCase);
+                            int skipped = 0;
+                            int n = clcl ? store.ImportClclTemplates(d.FileName, out skipped) : store.ImportTemplates(d.FileName);
                             TemplatesImported = true;
                             stats.Text = I18n.F("{0} modelos em {1} pastas", store.Templates.Count, store.Folders.Count);
-                            DarkDialog.Confirm(DlgOwner, I18n.F("{0} modelo(s) importado(s).", n), true);
+                            DarkDialog.Confirm(DlgOwner, clcl ? I18n.F("{0} modelo(s) de texto importado(s). {1} item(ns) ignorado(s) por formato ou duplicidade.", n, skipped) : I18n.F("{0} modelo(s) importado(s).", n), true);
                         }
                         catch (Exception ex) { DarkDialog.Confirm(DlgOwner, I18n.F("Arquivo inválido: {0}", ex.Message), true); }
                     }

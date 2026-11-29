@@ -22,7 +22,7 @@ namespace ClclModerno
         public static readonly string[] AccentNames = { "Do tema (padrão)", "Cor do Windows", "Verde Menta", "Laranja", "Azul", "Roxo", "Rosa", "Personalizada (RGB)" };
 
         // ---------- Temas padronizados ----------
-        public const int DefaultPreset = 4;
+        public const int DefaultPreset = 0;
         public static int Preset = DefaultPreset;
         public static readonly string[] PresetNames =
         {
@@ -261,7 +261,7 @@ namespace ClclModerno
         /// <summary>Cor do texto sobre a cor de destaque (escuro em destaques claros/vibrantes como Verde Menta, amarelo e cinza claro).</summary>
         public static Color OnAccent { get { var c = AccentDim; double l = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255; return l > 0.56 ? Color.FromArgb(0x0F, 0x12, 0x11) : Color.White; } }
 
-        public static bool AmberDesktop { get { return IsDark && Preset == DefaultPreset; } }
+        public static bool AmberDesktop { get { return IsDark && Preset == 4; } }
         /// <summary>Visual "vidro": painéis flutuantes sobre um fundo com manchas de cor (Grafite Âmbar escuro).</summary>
         public static bool Glass { get { return GlassEnabled && !SystemInformation.HighContrast; } }
 

@@ -283,7 +283,7 @@ namespace ClclModerno
         public bool WinPrtScnSaved = false; public int WinPrtScnPrev = -1;     // fechar a janela ao clicar fora / ao escolher um item
         public bool AlwaysOnTop = false;
         public bool AutoUpdate;
-        public int Acrylic = 1;        // 0 desligado, 1 vidro suave, 2 acrílico, 3 vidro líquido
+        public int Acrylic = 0;        // 0 desligado, 1 vidro suave, 2 acrílico, 3 vidro líquido
         public int ThemePreset = Theme.DefaultPreset;
         public int TextSize = 1;       // 0 pequeno, 1 normal, 2 grande
         public bool Compact = true;
@@ -508,7 +508,7 @@ namespace ClclModerno
                 }
             }
             if (!menuScaleSaved && s.MenuFontPx == 12) s.MenuFontPx = 0;
-            if (!layoutSaved) { s.ThemePreset = 0; s.AccentChoice = 0; s.Acrylic = 1; s.ShowPreview = true; s.PreviewW = 0; }
+            if (!layoutSaved) { s.ThemePreset = 0; s.AccentChoice = 0; s.Acrylic = 0; s.ShowPreview = true; s.PreviewW = 0; }
             if (!redesignSaved) { s.ThemePreset = 0; s.AccentChoice = 0; s.Compact = true; s.ShowPreview = true; }
             if (!menuVisibleSaved) s.MenuVisibleItems = s.MenuItems >= 20 ? 20 : 10;
             if (!themes4Saved)
@@ -1121,6 +1121,23 @@ namespace ClclModerno
         public void ExportTemplates(string file)
         {
             BuildTemplatesXml(Folders, Templates).Save(file);
+        }
+
+        public int ImportClclTemplates(string file, out int skipped)
+        {
+            var data = ClclDat.Read(file);
+            skipped = data.Unsupported;
+            int added = 0;
+            foreach (string folder in data.Folders) EnsureFolder(folder);
+            foreach (var template in data.Templates)
+            {
+                if (Templates.Any(existing => existing.Name == template.Name && existing.Folder == template.Folder &&
+                    existing.Text == template.Text)) { skipped++; continue; }
+                EnsureFolder(template.Folder);
+                Templates.Add(template);
+                added++;
+            }
+            return added;
         }
 
         public int ImportTemplates(string file)

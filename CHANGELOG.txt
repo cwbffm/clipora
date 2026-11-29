@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.51
+-------------
+• Importa modelos de texto e pastas dos arquivos DAT do CLCL.
+• Instalações novas usam Verde Menta, material desligado e histórico em lista compacta.
+
 Versão 1.0.50
 -------------
 • Aparência separa temas fixos e personalizáveis. Verde Menta, Cinza Fosco e Grafite Âmbar preservam suas paletas; Preto e Branco aceitam cores de destaque e RGB.

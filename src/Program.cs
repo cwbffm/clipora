@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.50.0")]
-[assembly: AssemblyFileVersion("1.0.50.0")]
+[assembly: AssemblyVersion("1.0.51.0")]
+[assembly: AssemblyFileVersion("1.0.51.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -101,6 +101,27 @@ namespace ClclModerno
                 bool xmlBlocked = false;
                 try { st2.ImportTemplates(badXml); } catch (System.Xml.XmlException) { xmlBlocked = true; }
                 check("ImportTemplates bloqueia DTD/XXE", xmlBlocked);
+                var importedClcl = new Store(tempDir);
+                string dat = Path.Combine(tempDir, "regist.dat");
+                byte[] clclText = System.Text.Encoding.Unicode.GetBytes("Olá, Clipora!\0");
+                byte[] clclHeader = System.Text.Encoding.UTF8.GetBytes("\u0004Pasta\0\u0001Saudação\0\0\0\0\0\0\u0002" +
+                    clclText.Length + "\0UNICODE TEXT\0\0\0\0\u0003");
+                var clclFile = clclHeader.Concat(clclText).Concat(new byte[] { 5 }).ToArray();
+                File.WriteAllBytes(dat, clclFile);
+                int skippedClcl;
+                int imported = importedClcl.ImportClclTemplates(dat, out skippedClcl);
+                check("Importa modelo DAT Unicode com pasta", imported == 1 && skippedClcl == 0 &&
+                    importedClcl.Templates.Single().Text == "Olá, Clipora!" && importedClcl.Folders.Contains("Pasta"));
+                check("Reimportação DAT ignora duplicados",
+                    importedClcl.ImportClclTemplates(dat, out skippedClcl) == 0 && skippedClcl == 1);
+                File.WriteAllBytes(dat, clclFile.Take(clclFile.Length - 3).ToArray());
+                bool badClcl = false;
+                try { importedClcl.ImportClclTemplates(dat, out skippedClcl); } catch (InvalidDataException) { badClcl = true; }
+                check("DAT truncado não altera modelos", badClcl && importedClcl.Templates.Count == 1);
+                var defaults = new Settings();
+                check("Instalação nova usa Menta, material desligado e lista compacta",
+                    defaults.ThemePreset == 0 && defaults.Acrylic == 0 && defaults.Compact);
+
 
                 // Histórico v2: imagens em arquivos separados, gravadas uma vez só
                 var png = new byte[3000]; new Random(7).NextBytes(png);
@@ -234,7 +255,7 @@ namespace ClclModerno
             check("Preto sempre escuro", Theme.IsDark && Theme.Bg == Color.FromArgb(0x08, 0x08, 0x0A));
             Theme.Preset = 3; Theme.Mode = ThemeMode.Dark; Theme.Apply();
             check("Branco sempre claro", !Theme.IsDark && Theme.Surface.ToArgb() == Color.White.ToArgb());
-            Theme.Preset = Theme.DefaultPreset; Theme.Mode = ThemeMode.Dark; Theme.Apply();
+            Theme.Preset = 4; Theme.Mode = ThemeMode.Dark; Theme.Apply();
             check("Grafite Âmbar tem destaque âmbar no modo escuro", Theme.IsDark && Theme.Accent == Color.FromArgb(0xF5, 0xBA, 0x55));
             Theme.Mode = ThemeMode.Light; Theme.Apply();
             check("Grafite Âmbar mantém a paleta", Theme.IsDark && Theme.Accent == Color.FromArgb(0xF5, 0xBA, 0x55));
