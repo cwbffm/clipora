@@ -622,7 +622,6 @@ namespace ClclModerno
             if (Location != _moveStartLoc)
             {
                 st.PopupX = Left; st.PopupY = Top;
-                if (Size == _moveStartSize) st.PopupPos = 3; // arrastou: passa a abrir onde deixou
             }
             if (st.PopupPos == 3) { st.PopupX = Left; st.PopupY = Top; }
             _shownSize = Size; _shownAt = Location;

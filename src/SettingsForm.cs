@@ -27,7 +27,7 @@ namespace ClclModerno
         readonly string _origLang;
         Color _customAccent;
         readonly PresetPicker _presets = new PresetPicker();
-        readonly ToggleSwitch _acrylic = new ToggleSwitch();
+        readonly Segmented _acrylic = new Segmented();
         readonly Segmented _density = new Segmented();
         readonly ToggleSwitch _autoUpdate = new ToggleSwitch();
         public Func<AutomaticUpdate.Package, string> InstallUpdate;
@@ -160,7 +160,7 @@ namespace ClclModerno
             _prevKey.SetValue(s.PrevMods, s.PrevKey);
             y = Row(pg, y, "Colar o item anterior", "Em qualquer programa: cola o penúltimo item copiado. Aperte de novo para voltar mais um.", _prevKey, Theme.S(170));
             _winC.Checked = s.WinCHotkey;
-            y = Row(pg, y, "Atalho extra Win + C", "Também abre o Clipora com Win+C (desligado por padrão para evitar conflito no Windows 11).", _winC, 0);
+            y = Row(pg, y, "Atalho extra Win + C", "Quando ligado, Win+C abre o Clipora. Ao desligar, o atalho volta ao Windows.", _winC, 0);
             y = SectionTitle(pg, y, "Comportamento da janela");
             _pos.Options = I18n.TA(new[] { "Mouse", "Cursor de texto", "Centro", "Onde deixei" });
             _pos.Selected = s.PopupPos;
@@ -242,7 +242,7 @@ namespace ClclModerno
             _presets.Changed += i => { Theme.Preset = i; Theme.Apply(); _accent.Colors[0] = Theme.PresetPreviewAccent(i); _accent.Invalidate(); syncThemeModeUi(i); };
             syncThemeModeUi(s.ThemePreset);
             y = SectionTitle(pg, y, "Tema");
-            var themeCard = SettingsCard(pg, y, Theme.S(218));
+            var themeCard = SettingsCard(pg, y, _presets.Height + Theme.S(50));
             _presets.SetBounds(Theme.S(10), Theme.S(10), themeCard.Width - Theme.S(20), _presets.Height);
             _presets.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             _theme.SetBounds(Theme.S(10), _presets.Bottom, themeCard.Width - Theme.S(20), Theme.S(30));
@@ -292,22 +292,21 @@ namespace ClclModerno
 
             _density.Options = I18n.TA(new[] { "Cartões", "Lista compacta" });
             _density.Selected = s.Compact ? 1 : 0;
-            _acrylic.Checked = s.Acrylic > 0;
+            _acrylic.Options = I18n.TA(new[] { "Desligado", "Vidro suave", "Acrílico" });
+            _acrylic.Selected = s.Acrylic;
             _anims.Checked = s.Animations;
             _preview.Checked = s.ShowPreview;
 
-            y = SectionTitle(pg, y, "Vidro e movimento");
-            var materials = SettingsCard(pg, y, Theme.S(100));
-            CardSwitch(materials, "Efeito de vidro", _acrylic, 16);
-            CardSwitch(materials, "Animações", _anims, 60);
-
-            y = SectionTitle(pg, materials.Bottom + Theme.S(10), "Layout");
-            var layout = SettingsCard(pg, y, Theme.S(126));
-            CardSwitch(layout, "Painel de prévia", _preview, 14);
-            CardLabel(layout, "Estilo do histórico", 50);
-            _density.SetBounds(Theme.S(12), Theme.S(78), Math.Max(1, Math.Min(Theme.S(500), layout.Width - Theme.S(24))), Theme.S(34));
-            layout.Controls.Add(_density);
-            layout.SizeChanged += (sender, e) => _density.Width = Math.Max(1, Math.Min(Theme.S(500), layout.Width - Theme.S(24)));
+            y = SectionTitle(pg, y, "Interface");
+            var layout = SettingsCard(pg, y, Theme.S(206));
+            CardLabel(layout, "Material da janela", 12);
+            _acrylic.SetBounds(Theme.S(12), Theme.S(36), Math.Max(1, Math.Min(Theme.S(500), layout.Width - Theme.S(24))), Theme.S(32));
+            CardSwitch(layout, "Animações", _anims, 77);
+            CardSwitch(layout, "Painel de prévia", _preview, 113);
+            CardLabel(layout, "Estilo do histórico", 145);
+            _density.SetBounds(Theme.S(12), Theme.S(166), _acrylic.Width, Theme.S(30));
+            layout.Controls.AddRange(new Control[] { _acrylic, _density });
+            layout.SizeChanged += (sender, e) => _acrylic.Width = _density.Width = Math.Max(1, Math.Min(Theme.S(500), layout.Width - Theme.S(24)));
 
             _tone.Colors = EmojiData.ToneColors;
             _tone.Names = I18n.TA(EmojiData.ToneNames);
@@ -323,7 +322,7 @@ namespace ClclModerno
             _age.Minimum = 0; _age.Maximum = 3650; _age.Value = Math.Max(0, Math.Min(3650, s.MaxAgeDays));
             StyleNum(_age);
             y = Row(pg, y, "Apagar itens depois de (dias)", "0 = nunca. Itens fixados nunca são apagados.", _age, Theme.S(90));
-            y = SectionTitle(pg, y, "Cópias repetidas voltam ao topo automaticamente");
+            y = SectionTitle(pg, y, "Privacidade");
             _cleanLinks.Checked = s.CleanLinks;
             y = Row(pg, y, "Limpar links de rastreamento", "Ao copiar um link, remove utm_, fbclid, gclid e similares (também do que você cola).", _cleanLinks, 0);
             _secrets.Checked = s.ProtectSecrets;
@@ -559,34 +558,35 @@ namespace ClclModerno
             HeroBanner heroNotes;
             y = Hero(pg, y, "Clipora " + Updater.CurrentVersionText,
                 "Histórico de novidades e melhorias de cada versão.", "v" + Updater.CurrentVersionText, out heroNotes);
-            int notesTop = y;
             Panel notesPage = pg;
-            var cards = new List<KeyValuePair<AboutCard, string>>();
+            int notesTop = y;
+            var versions = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
+                BackColor = Theme.Surface, ForeColor = Theme.Text, Font = Theme.Ui,
+                AccessibleName = I18n.T("Versão"), MaxDropDownItems = 12
+            };
+            versions.SetBounds(Theme.S(28), notesTop, Theme.S(170), Theme.S(30));
             var entries = System.Text.RegularExpressions.Regex.Matches(ChangelogDialog.LoadChangelogText(),
                 @"(?ms)^Versão ([\d.]+)[ \t]*\r?\n-+[ \t]*\r?\n(.*?)(?=^Versão [\d.]+|\z)");
             foreach (System.Text.RegularExpressions.Match entry in entries)
+                versions.Items.Add("v" + entry.Groups[1].Value);
+            if (versions.Items.Count > 0) versions.SelectedIndex = 0;
+            var note = new AboutCard("", "", "");
+            notesPage.Controls.AddRange(new Control[] { versions, note });
+            Action placeNote = () =>
             {
-                string body = entry.Groups[2].Value.Trim();
-                var card = new AboutCard("", "v" + entry.Groups[1].Value, body);
-                notesPage.Controls.Add(card);
-                cards.Add(new KeyValuePair<AboutCard, string>(card, body));
-            }
-            Action placeNotes = () =>
-            {
-                int top = notesTop;
+                int index = versions.SelectedIndex;
+                string body = index >= 0 ? entries[index].Groups[2].Value.Trim() : ChangelogDialog.LoadChangelogText();
                 int width = Math.Max(Theme.S(96), notesPage.ClientSize.Width - Theme.S(76));
-                foreach (var entry in cards)
-                {
-                    int textWidth = Math.Max(1, width - Theme.S(80));
-                    int textHeight = TextRenderer.MeasureText(entry.Value, Theme.Ui, new Size(textWidth, int.MaxValue),
-                        TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
-                    int height = Math.Max(Theme.S(70), textHeight + Theme.S(48));
-                    entry.Key.SetBounds(Theme.S(28), top, width, height);
-                    top = entry.Key.Bottom + Theme.S(10);
-                }
+                int textHeight = TextRenderer.MeasureText(body, Theme.Ui, new Size(Math.Max(1, width - Theme.S(80)), int.MaxValue),
+                    TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
+                note.Set(index >= 0 ? versions.Items[index].ToString() : I18n.T("Notas da versão"), body);
+                note.SetBounds(Theme.S(28), versions.Bottom + Theme.S(10), width, Math.Max(Theme.S(70), textHeight + Theme.S(48)));
             };
-            notesPage.SizeChanged += (sender, e) => placeNotes();
-            placeNotes();
+            versions.SelectedIndexChanged += (sender, e) => placeNote();
+            notesPage.SizeChanged += (sender, e) => placeNote();
+            placeNote();
 
             // ---------- Sobre ----------
             pg = _pages[7]; y = PageTitle(pg, "Sobre");
@@ -1030,7 +1030,7 @@ namespace ClclModerno
             s.Language = _lang.SelectedIndex >= 0 && _lang.SelectedIndex < I18n.Codes.Length ? I18n.Codes[_lang.SelectedIndex] : "auto";
             s.ThemePreset = _presets.Selected;
             s.Compact = _density.Selected == 1;
-            s.Acrylic = _acrylic.Checked ? 1 : 0;
+            s.Acrylic = _acrylic.Selected;
             if (_autoUpdate.Enabled) s.AutoUpdate = _autoUpdate.Checked;
             s.Animations = _anims.Checked;
             s.AccentChoice = _accent.Selected;

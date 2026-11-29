@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -249,17 +249,18 @@ namespace ClclModerno
     /// Assume a tecla Print Screen no lugar do Windows: intercepta a tecla em baixo nível
     /// (funciona com o programa minimizado/na bandeja) e impede que o Windows a use.
     /// </summary>
-    internal class PrintScreenHook : IDisposable
+    internal class KeyboardShortcutOverride : IDisposable
     {
         readonly HookNative.HookProc _proc;
         IntPtr _hook;
         readonly Control _ui;
         bool _swallowUp;
-        public int Mods;            // modificadores exigidos (0 = Print Screen sozinho)
+        readonly uint _key;
+        public int Mods;
         public bool Paused;         // enquanto o usuário escolhe um atalho
         public Action Pressed;
 
-        public PrintScreenHook(Control ui) { _ui = ui; _proc = Proc; }
+        public KeyboardShortcutOverride(Control ui, uint key) { _ui = ui; _key = key; _proc = Proc; }
         public bool Active { get { return _hook != IntPtr.Zero; } }
 
         public bool Start()
@@ -269,7 +270,7 @@ namespace ClclModerno
             return _hook != IntPtr.Zero;
         }
 
-        public void Stop() { if (_hook != IntPtr.Zero) { HookNative.UnhookWindowsHookEx(_hook); _hook = IntPtr.Zero; } }
+        public void Stop() { _swallowUp = false; if (_hook != IntPtr.Zero) { HookNative.UnhookWindowsHookEx(_hook); _hook = IntPtr.Zero; } }
         public void Dispose() { Stop(); }
 
         int CurrentMods()
@@ -289,14 +290,15 @@ namespace ClclModerno
                 if (code >= 0 && !Paused)
                 {
                     var k = (HookNative.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(l, typeof(HookNative.KBDLLHOOKSTRUCT));
-                    if (k.vkCode == 0x2C && (k.flags & 0x10) == 0) // Print Screen, não injetado
+                    if (k.vkCode == _key && (k.flags & 0x10) == 0)
                     {
                         int msg = w.ToInt32();
                         bool down = msg == 0x100 || msg == 0x104, up = msg == 0x101 || msg == 0x105;
+                        if (down && _swallowUp) return (IntPtr)1;
                         if (down && CurrentMods() == Mods)
                         {
                             _swallowUp = true;
-                            _ui.BeginInvoke((Action)(() => { if (Pressed != null) Pressed(); }));
+                            _ui.BeginInvoke((Action)(() => { if (Active && !Paused && Pressed != null) Pressed(); }));
                             return (IntPtr)1; // o Windows não recebe a tecla
                         }
                         if (up && _swallowUp) { _swallowUp = false; return (IntPtr)1; }

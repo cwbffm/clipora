@@ -1,6 +1,12 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.28
+-------------
+• O Alt+C respeita a posição escolhida em Geral e arrastar a janela completa preserva essa preferência.
+• O atalho extra Win+C assume a combinação enquanto estiver habilitado no Clipora e a devolve ao Windows ao desligar.
+• As notas da versão mostram uma versão por vez. Aparência reúne os controles de interface e oferece vidro suave e acrílico.
+
 Versão 1.0.27
 -------------
 • O seletor de Emojis e símbolos abre ao lado do Alt+C, alinhado à linha de origem. Se faltar espaço à direita, ele abre à esquerda quando couber.

@@ -27,7 +27,7 @@ namespace ClclModerno
                     for (int x = 0; x < 96; x++)
                     {
                         int v = rnd.Next(256);
-                        _noise.SetPixel(x, y, Color.FromArgb(rnd.Next(0, 9), v, v, v));
+                        _noise.SetPixel(x, y, Color.FromArgb(rnd.Next(0, 5), v, v, v));
                     }
                 return _noise;
             }
@@ -71,11 +71,11 @@ namespace ClclModerno
             {
                 g.DrawImageUnscaled(blurred, 0, 0);
                 // aumenta um pouco a saturação/escurece levemente o que está atrás
-                int alpha = Theme.IsDark ? (level >= 2 ? 192 : 222) : (level >= 2 ? 182 : 214);
+                int alpha = Theme.IsDark ? (level >= 2 ? 186 : 218) : (level >= 2 ? 180 : 210);
                 using (var tint = new SolidBrush(Color.FromArgb(alpha, Theme.Bg))) g.FillRectangle(tint, 0, 0, b.Width, b.Height);
                 using (var tb = new TextureBrush(Noise, WrapMode.Tile)) g.FillRectangle(tb, 0, 0, b.Width, b.Height);
                 if (Theme.IsDark)
-                    using (var lg = new LinearGradientBrush(new Rectangle(0, 0, b.Width, Math.Max(2, b.Height / 3)), Color.FromArgb(14, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
+                    using (var lg = new LinearGradientBrush(new Rectangle(0, 0, b.Width, Math.Max(2, b.Height / 3)), Color.FromArgb(level >= 2 ? 12 : 7, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
                         g.FillRectangle(lg, 0, 0, b.Width, Math.Max(2, b.Height / 3));
             }
             return b;

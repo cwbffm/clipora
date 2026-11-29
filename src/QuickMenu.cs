@@ -120,17 +120,17 @@ namespace ClclModerno
             if (menu.Visible) menu.Close(ToolStripDropDownCloseReason.CloseCalled);
         }
 
-        public void Show(Point at)
+        public void Show(Point at, bool centered = false)
         {
-            ShowAt(at, true);
+            ShowAt(at, centered);
         }
 
-        bool _anchorAtTop;
+        bool _centered;
 
-        void ShowAt(Point at, bool anchorAtTop)
+        void ShowAt(Point at, bool centered)
         {
             _at = at;
-            _anchorAtTop = anchorAtTop;
+            _centered = centered;
             if (_host == null) _host = new MenuHost();
             if (_tip == null) _tip = new PreviewTip();
             Build();
@@ -143,11 +143,17 @@ namespace ClclModerno
             _menu.Show(_host, Point.Empty, ToolStripDropDownDirection.BelowRight);
             if (_menu.Visible)
             {
-                _menu.Location = new Point(
-                    wa.Left + Math.Max(0, (wa.Width - _menu.Width) / 2),
-                    wa.Top + Math.Max(0, (wa.Height - _menu.Height) / 2));
+                PositionMenu(wa);
                 _search.Focus();
             }
+        }
+
+        void PositionMenu(Rectangle area)
+        {
+            Point location = _centered
+                ? new Point(area.Left + (area.Width - _menu.Width) / 2, area.Top + (area.Height - _menu.Height) / 2)
+                : _at;
+            _menu.Location = FitPosition(location, _menu.Size, area);
         }
 
         static Point FitPosition(Point point, Size size, Rectangle area)
@@ -179,7 +185,7 @@ namespace ClclModerno
             {
                 _store.Settings.MenuPosition = position;
                 _at = position;
-                _anchorAtTop = true;
+                _centered = false;
                 if (SettingsChanged != null) SettingsChanged();
             };
             var footer = CreateFooter(_store.Settings);
@@ -197,7 +203,7 @@ namespace ClclModerno
                 _host.BeginInvoke((Action)(() =>
                 {
                     _reopening = true;
-                    try { Close(); ShowAt(anchor, _anchorAtTop); _search.Text = query; }
+                    try { Close(); ShowAt(anchor, _centered); _search.Text = query; }
                     finally { _reopening = false; }
                 }));
             };
@@ -310,9 +316,7 @@ namespace ClclModerno
                 UpdateClearButton();
                 FitBody();
                 var wa = Screen.FromPoint(_at).WorkingArea;
-                _menu.Location = new Point(
-                    wa.Left + Math.Max(0, (wa.Width - _menu.Width) / 2),
-                    wa.Top + Math.Max(0, (wa.Height - _menu.Height) / 2));
+                PositionMenu(wa);
             }));
         }
 

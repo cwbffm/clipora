@@ -13,9 +13,9 @@ namespace ClclModerno
     internal class App : ApplicationContext
     {
         public static Icon AppIcon;
-        const int HOTKEY_ID = 0xC1C1, PLAIN_ID = 0xC1C3, PREV_ID = 0xC1C4, SNIP_ID = 0xC1C5, FULL_ID = 0xC1C6, WIN_C_ID = 0xC1C7;
+        const int HOTKEY_ID = 0xC1C1, PLAIN_ID = 0xC1C3, PREV_ID = 0xC1C4, SNIP_ID = 0xC1C5, FULL_ID = 0xC1C6;
         SnipService _snip;
-        PrintScreenHook _prtHook;
+        KeyboardShortcutOverride _prtHook, _winCHook;
         QuickMenu _quick;
         ClickOutsideHook _clickHook;
         bool _snipOk = true;
@@ -105,7 +105,8 @@ namespace ClclModerno
                 }
             };
             _popup.VisibleChanged += (s2, e2) => { if (_popup.Visible) _clickHook.Start(); else _clickHook.Stop(); };
-            _prtHook = new PrintScreenHook(_popup) { Pressed = CaptureFromHotkey };
+            _winCHook = new KeyboardShortcutOverride(_popup, 0x43) { Mods = Native.MOD_WIN, Pressed = () => { Native.MaskMenuKey(); OpenPopup(true); } };
+            _prtHook = new KeyboardShortcutOverride(_popup, 0x2C) { Pressed = CaptureFromHotkey };
             _popup.CaptureRequested += () => Delay(200, () => _snip.Begin());
             RegisterHotkey();
 
@@ -374,12 +375,12 @@ namespace ClclModerno
         /// <summary>Enquanto o usuário escolhe um atalho, os atalhos globais ficam desligados (senão o Print Screen dispararia a captura).</summary>
         void UnregisterAllHotkeys()
         {
-            foreach (var id in new[] { HOTKEY_ID, PLAIN_ID, PREV_ID, SNIP_ID, FULL_ID, WIN_C_ID }) Native.UnregisterHotKey(_msg.Handle, id);
+            foreach (var id in new[] { HOTKEY_ID, PLAIN_ID, PREV_ID, SNIP_ID, FULL_ID }) Native.UnregisterHotKey(_msg.Handle, id);
         }
 
         void RegisterHotkey()
         {
-            Native.UnregisterHotKey(_msg.Handle, WIN_C_ID);
+
             Native.UnregisterHotKey(_msg.Handle, HOTKEY_ID);
             var s = _store.Settings;
             _hotkeyOk = Native.RegisterHotKey(_msg.Handle, HOTKEY_ID, s.HotkeyMods | Native.MOD_NOREPEAT, s.HotkeyKey);
@@ -406,7 +407,11 @@ namespace ClclModerno
                 WindowsPrintScreen(true);
                 _snipOk = s.SnipKey == 0 || Native.RegisterHotKey(_msg.Handle, SNIP_ID, s.SnipMods | Native.MOD_NOREPEAT, s.SnipKey);
             }
-            if (s.WinCHotkey) Native.RegisterHotKey(_msg.Handle, WIN_C_ID, Native.MOD_WIN | Native.MOD_NOREPEAT, 0x43);
+            if (s.WinCHotkey)
+            {
+                if (!_winCHook.Start() && _tray != null) Warn(I18n.T("Não foi possível assumir Win+C. O atalho do Windows continua ativo."));
+            }
+            else _winCHook.Stop();
         }
 
         void TogglePause() { SetPaused(!_store.Settings.Paused, 0); }
@@ -517,13 +522,13 @@ namespace ClclModerno
                 var caret = Native.CaretPosition(_prevWindow);
                 if (caret.HasValue) at = caret.Value;
             }
-            else if (s.PopupPos == 2)
+            else if (s.PopupPos == 3 && s.MenuPosition.HasValue)
             {
-                var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
-                at = new Point(wa.Left + wa.Width / 2 - Theme.S(180), wa.Top + wa.Height / 3);
+                var saved = s.MenuPosition.Value;
+                if (Screen.AllScreens.Any(screen => screen.WorkingArea.Contains(saved))) at = saved;
             }
             if (!_settingsOpen) _popup.HidePopup();
-            try { _quick.Show(at); }
+            try { _quick.Show(at, s.PopupPos == 2); }
             catch (Exception ex) { Warn(I18n.F("Não consegui abrir o menu: {0}", ex.Message)); OpenPopup(true, true); }
         }
 
@@ -980,6 +985,7 @@ namespace ClclModerno
         void OnHotkeyEditingChanged(bool editing)
         {
             _prtHook.Paused = editing;
+            _winCHook.Paused = editing;
             if (editing) UnregisterAllHotkeys();
             else RegisterHotkey();
         }
@@ -1134,6 +1140,7 @@ namespace ClclModerno
             HotkeyBox.EditingChanged -= OnHotkeyEditingChanged;
             Native.RemoveClipboardFormatListener(_msg.Handle);
             UnregisterAllHotkeys();
+            _winCHook.Stop();
             _prtHook.Stop();
             _clickHook.Stop();
             WindowsPrintScreen(true); // ao sair, devolve o Print Screen para o Windows
@@ -1156,7 +1163,7 @@ namespace ClclModerno
             protected override void WndProc(ref Message m)
             {
                 if (m.Msg == Native.WM_CLIPBOARDUPDATE) { try { _app.OnClipboardUpdate(); } catch { } }
-                else if (m.Msg == Native.WM_HOTKEY && (m.WParam.ToInt32() == HOTKEY_ID || m.WParam.ToInt32() == WIN_C_ID)) _app.OpenPopup(true);
+                else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == HOTKEY_ID) _app.OpenPopup(true);
                 else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == FULL_ID) _app.OpenFullFromHotkey();
                 else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == PLAIN_ID) _app.PastePlain();
                 else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == PREV_ID) _app.PastePrevious();
