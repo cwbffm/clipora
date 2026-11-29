@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.72.0")]
-[assembly: AssemblyFileVersion("1.0.72.0")]
+[assembly: AssemblyVersion("1.0.73.0")]
+[assembly: AssemblyFileVersion("1.0.73.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -388,6 +388,27 @@ namespace ClclModerno
             }
             check("Nomes de emoji variam conforme o idioma", localizedEmojiNames.Count >= 8);
             I18n.SetLang("pt-BR");
+            var flagCatalog = EmojiData.Browse(new Settings()).ToList();
+            var places = flagCatalog.Single(e => e.Title == I18n.T("Países e territórios")).Items;
+            var otherFlags = flagCatalog.Single(e => e.Title == I18n.T("Outras bandeiras")).Items;
+            var ukCountries = new[]
+            {
+                "\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F",
+                "\U0001F3F4\U000E0067\U000E0062\U000E0073\U000E0063\U000E0074\U000E007F",
+                "\U0001F3F4\U000E0067\U000E0062\U000E0077\U000E006C\U000E0073\U000E007F"
+            };
+            check("Inglaterra, Escócia e Gales ficam junto às bandeiras geográficas",
+                ukCountries.All(flag => places.Any(e => e.Char == flag)) &&
+                otherFlags.All(e => !ukCountries.Contains(e.Char)));
+            check("Bandeiras preservadas e separadas por tipo",
+                places.Count + otherFlags.Count == EmojiData.All.Count(e => e.Group == 9) &&
+                otherFlags.Any(e => e.Char == "🇺🇳") && otherFlags.Any(e => e.Char == "🏴"));
+            var corrections = new[] { new[] { "✡", "Crenças e profissões", "Estrelas" },
+                new[] { "❄", "Clima e medidas", "Estrelas" }, new[] { "☞", "Setas", "Marcas e escritório" },
+                new[] { "⚙", "Técnicos", "Crenças e profissões" } };
+            check("Símbolos revisados nas categorias correspondentes", corrections.All(test =>
+                SymbolData.Sections.Single(section => section.Title == test[1]).Items.Any(e => e.Char == test[0]) &&
+                !SymbolData.Sections.Single(section => section.Title == test[2]).Items.Any(e => e.Char == test[0])));
             check("Catálogo de símbolos com Kaomoji", SymbolData.Sections.Count == 30 && SymbolData.Find("\U000130E0") != null);
             check("Categorias de símbolos diretas, com Kaomoji ao final",
                 SymbolData.Sections.Select(section => section.Title).Distinct().Count() == SymbolData.Sections.Count &&

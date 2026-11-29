@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.73
+-------------
+• Inglaterra, Escócia e País de Gales aparecem em Países e territórios.
+• As bandeiras geográficas seguem a ordem alfabética do idioma. Símbolos foram movidos para as categorias correspondentes.
+
 Versão 1.0.72
 -------------
 • Refina a seção Configurações: ícones alinhados, grupo com fundo suave e destaque na opção ativa.

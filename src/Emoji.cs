@@ -411,13 +411,27 @@ namespace ClclModerno
                     continue;
                 }
 
-                yield return new EmojiSection { Title = I18n.T("Países e territórios"), Items = items.Where(e => IsRegionalFlag(e.Char)).ToList() };
-                yield return new EmojiSection { Title = I18n.T("Outras bandeiras"), Items = items.Where(e => !IsRegionalFlag(e.Char)).ToList() };
+                var comparer = StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo(I18n.ActiveLang), true);
+                yield return new EmojiSection { Title = I18n.T("Países e territórios"),
+                    Items = items.Where(e => IsCountryOrTerritoryFlag(e.Char)).OrderBy(DisplayName, comparer).ToList() };
+                yield return new EmojiSection { Title = I18n.T("Outras bandeiras"),
+                    Items = items.Where(e => !IsCountryOrTerritoryFlag(e.Char)).ToList() };
             }
         }
 
-        static bool IsRegionalFlag(string value)
+        static bool IsCountryOrTerritoryFlag(string value)
         {
+            // UTS #51: England, Scotland and Wales use tag sequences instead of regional-indicator pairs.
+            switch (value)
+            {
+                case "\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F":
+                case "\U0001F3F4\U000E0067\U000E0062\U000E0073\U000E0063\U000E0074\U000E007F":
+                case "\U0001F3F4\U000E0067\U000E0062\U000E0077\U000E006C\U000E0073\U000E007F":
+                    return true;
+                case "🇪🇺": // European Union
+                case "🇺🇳": // United Nations
+                    return false;
+            }
             return value.Length == 4 && value[0] == '\uD83C' && value[2] == '\uD83C' &&
                 value[1] >= '\uDDE6' && value[1] <= '\uDDFF' && value[3] >= '\uDDE6' && value[3] <= '\uDDFF';
         }

@@ -80,8 +80,8 @@ namespace ClclModerno
             var groups = new[]
             {
                 new { Title = "Decoração e formas", Items = new[] { 1, 2, 20, 21, 22, 23, 24, 25 } },
-                new { Title = "Escrita e idiomas", Items = new[] { 3, 6, 16, 26, 28 } },
-                new { Title = "Números e técnicos", Items = new[] { 5, 9, 10, 13, 17, 18, 19, 27 } },
+                new { Title = "Escrita e idiomas", Items = new[] { 6, 16, 26, 27, 28 } },
+                new { Title = "Números e técnicos", Items = new[] { 3, 5, 9, 10, 13, 17, 18, 19 } },
                 new { Title = "Pessoas e cultura", Items = new[] { 0, 4, 7, 8, 11, 12, 14, 15, 29 } }
             };
             foreach (var group in groups)
