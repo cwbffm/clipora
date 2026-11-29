@@ -19,6 +19,7 @@ namespace ClclModerno
                 // Esc cancela as Configurações (a não ser que esteja escolhendo um atalho)
                 if ((keyData & Keys.KeyCode) == Keys.Escape && !(ActiveControl is HotkeyBox) && !(_embedded.ContainsFocus && FindFocused(_embedded) is HotkeyBox))
                 { _settings.Finish(false); return true; }
+                if (keyData == (Keys.Alt | Keys.Left) && _settings != null) { _settings.GoBack(); return true; } // Alt+← volta, como no Windows
                 return base.ProcessCmdKey(ref msg, keyData);
             }
             int t = _tabs.Selected;

@@ -1,6 +1,13 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.65
+-------------
+• Emojis e Símbolos sem a divisória entre a grade e a prévia: a barra que separava os dois cartões saiu (no Histórico e em Modelos ela continua).
+• Configurações abrem sem travar: a troca de tela redesenha a janela uma vez só, e as Configurações pré-montadas são preparadas quando a janela está fechada ou parada, em vez de no meio do uso.
+• Botão Voltar virou uma seta ← no canto superior esquerdo, como no app Configurações do Windows (também com Alt+←). O rodapé fica só com Cancelar e Salvar.
+• O texto do atalho principal no cartão de Geral agora acompanha a troca de idioma.
+
 Versão 1.0.64
 -------------
 • Corrige textos que ainda apareciam em português em outros idiomas, incluindo categorias de símbolos, diálogos e mensagens de captura e atualização.

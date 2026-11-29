@@ -181,6 +181,7 @@ namespace ClclModerno
             _preview.SeparatorChanged += () => { if (DataChanged != null) DataChanged(); };
             _preview.ImageOpen += it => RunModal(() => { using (var v = new ImageViewer(it)) v.ShowDialog(this); return 0; });
             _header.CloseClicked += HidePopup;
+            _header.BackClicked += () => { if (_settings != null) _settings.GoBack(); };
             _header.MinimizeClicked += HidePopup;
             _split.Dragged += dx => { if (_splitStartW == 0) _splitStartW = PreviewWidth; int maxP = MaxPreviewWidth; _store.Settings.PreviewW = Math.Max(MinPreviewWidth, Math.Min(maxP, _splitStartW - dx)); PerformLayout(); Update(); };
             _split.DragEnded += () => { _splitStartW = 0; if (DataChanged != null) DataChanged(); };
@@ -421,8 +422,11 @@ namespace ClclModerno
             if (_embedded != null) return;
             _settings = f;
             _header.Caption = I18n.T("Configurações — Clipora");
+            _header.ShowBack = true;
             _header.Invalidate();
             f.DlgOwner = this;
+            Native.FreezePaint(this, true); // troca tudo sem pintar os passos intermediários
+            try {
             SuspendLayout();
             if (_animTimer != null) { _animTimer.Stop(); }
             if (Opacity < 1) Opacity = 1;
@@ -455,25 +459,32 @@ namespace ClclModerno
             PerformLayout();
             Invalidate(true);
             host.SelectNextControl(host, true, true, true, true);
+            }
+            finally { Native.FreezePaint(this, false); }
         }
 
         void CloseEmbedded()
         {
             if (_embedded == null) return;
             var host = _embedded; var f = _settings;
+            Native.FreezePaint(this, true);
+            try {
             SuspendLayout();
             Controls.Remove(host);
             _embedded = null; _settings = null;
             _header.Caption = "Clipora";
+            _header.ShowBack = false;
             _header.Invalidate();
             foreach (Control c in new Control[] { _search, _sidebar, _footer }) c.Visible = true;
-            _preview.Visible = PreviewOn; _split.Visible = PreviewOn;
+            _preview.Visible = PreviewOn; _split.Visible = SplitWanted;
             if (_boundsBeforeEmbed.HasValue && !Maximized) { _applyingSize = true; Bounds = _boundsBeforeEmbed.Value; _applyingSize = false; }
             _boundsBeforeEmbed = null;
             ResumeLayout(true);
             ShowTab();
             PerformLayout();
             Invalidate(true);
+            }
+            finally { Native.FreezePaint(this, false); }
             if (Visible) { Activate(); _search.Box.Focus(); }
             if (SettingsClosed != null) SettingsClosed(f);
             BeginInvoke((Action)(() => { host.Dispose(); f.Dispose(); }));
@@ -633,6 +644,8 @@ namespace ClclModerno
                 return Theme.Glass ? inner + Theme.S(6) * 2 + Theme.S(10) + Theme.S(10) / 2 : inner + 1;
             }
         }
+        /// <summary>Divisória entre a lista e a prévia: só no Histórico e em Modelos (Emojis e Símbolos ficam sem ela).</summary>
+        bool SplitWanted { get { return PreviewOn && _embedded == null && _tabs.Selected < TabEmoji; } }
         int ListWidth { get { return ClientSize.Width - PreviewWidth; } }
         bool _applyingSize;
 
@@ -804,7 +817,7 @@ namespace ClclModerno
             _histPanel.Bounds = content; _tplPanel.Bounds = content; _emojiPanel.Bounds = content;
             _preview.SetBounds(lw, bodyTop, Math.Max(0, w - lw - edge), Math.Max(0, _footer.Top - bodyTop));
             if (_embedded != null) _embedded.SetBounds(edge, _header.Bottom, w - edge * 2, ClientSize.Height - _header.Bottom - edge);
-            _split.Visible = PreviewOn && _embedded == null;
+            _split.Visible = SplitWanted;
             _split.SetBounds(lw - Theme.S(4), bodyTop, _split.Width, _preview.Height);
             _split.BringToFront();
         }
@@ -888,7 +901,7 @@ namespace ClclModerno
             _histPanel.Bounds = content; _tplPanel.Bounds = content; _emojiPanel.Bounds = content;
 
             if (PreviewOn) _preview.Bounds = new Rectangle(_cardPreview.X, _cardPreview.Y, _cardPreview.Width, _cardPreview.Height + Theme.S(4)); // + espaço da sombra
-            _split.Visible = PreviewOn;
+            _split.Visible = SplitWanted;
             _split.SetBounds(lw - _split.Width / 2, top, _split.Width, cardH);
             _split.BringToFront();
             Invalidate(false);

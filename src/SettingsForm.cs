@@ -556,6 +556,7 @@ namespace ClclModerno
             _plainKey.ValueChanged += (o, e) => syncAllHotkeys(_hotkey.Mods, _hotkey.Key);
             _prevKey.ValueChanged += (o, e) => syncAllHotkeys(_hotkey.Mods, _hotkey.Key);
             _snipKey.ValueChanged += (o, e) => syncAllHotkeys(_hotkey.Mods, _hotkey.Key);
+            _rebindLang.Add(() => syncAllHotkeys(_hotkey.Mods, _hotkey.Key)); // textos montados com o atalho seguem o idioma novo
             y = Block(pg, y, "Estilo de atalho para abrir", "O padrão é Alt + C. Escolha um atalho rápido ou defina o seu sem conflitar com outros comandos.", _mHotPreset);
             y = Row(pg, y, "Tecla personalizada", "Clique no campo e pressione a combinação desejada (ex.: Alt + C, Ctrl + Q…).", _mHotkey, Theme.S(170));
             hotStatus.SetBounds(Theme.S(32), y - Theme.S(4), pg.Width - Theme.S(80), Theme.S(22));
@@ -790,16 +791,6 @@ namespace ClclModerno
             cancel.Click += (o, e) => Complete(false);
             ok.Anchor = cancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             _bar.Controls.Add(ok); _bar.Controls.Add(cancel);
-            // voltar ao histórico sem procurar o Cancelar: guarda o que foi alterado e fecha as Configurações
-            var back = new DarkButton { Text = I18n.T("Voltar"), Glyph = "\uE72B" };
-            Action sizeBack = () => back.SetBounds(Theme.S(24), Theme.S(14), Math.Max(Theme.S(110), TextRenderer.MeasureText(back.Text, Theme.Ui).Width + Theme.S(54)), Theme.S(36));
-            sizeBack();
-            back.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-            back.Click += (o, e) => Complete(true);
-            var backTip = new ToolTip();
-            backTip.SetToolTip(back, I18n.T("Voltar ao histórico (salva as alterações)"));
-            _rebindLang.Add(() => { back.Text = I18n.T("Voltar"); sizeBack(); backTip.SetToolTip(back, I18n.T("Voltar ao histórico (salva as alterações)")); });
-            _bar.Controls.Add(back);
             Controls.Add(_bar);
 
             _navSplit.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
@@ -878,6 +869,9 @@ namespace ClclModerno
             if (tpl != null) return I18n.T("Modelo") + " “" + tpl.Name + "”";
             return null;
         }
+
+        /// <summary>Seta ← do cabeçalho: volta ao histórico guardando o que foi alterado (como no app Configurações do Windows).</summary>
+        internal void GoBack() { Complete(true); }
 
         void Complete(bool save)
         {

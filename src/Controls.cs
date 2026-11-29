@@ -722,7 +722,11 @@ namespace ClclModerno
     internal class PopupHeader : PaintedControl
     {
         public string Caption = "Clipora";
-        public event Action CloseClicked, MaximizeClicked, MinimizeClicked, DragStarting;
+        public event Action CloseClicked, MaximizeClicked, MinimizeClicked, DragStarting, BackClicked;
+        bool _showBack;
+        /// <summary>Mostra a seta ← no lugar do logotipo (Configurações abertas: volta ao histórico).</summary>
+        public bool ShowBack { get { return _showBack; } set { if (_showBack == value) return; _showBack = value; _hover = -1; Invalidate(); } }
+        Rectangle BackRect { get { return new Rectangle(Theme.S(4), Theme.S(4), Theme.S(32), Height - Theme.S(8)); } }
         public bool Maximized;
         int _hover = -1; // 0 = maximizar, 1 = fechar, 2 = barra, 3 = minimizar
         readonly ToolTip _tip = new ToolTip();
@@ -739,7 +743,7 @@ namespace ClclModerno
             base.Dispose(disposing);
         }
 
-        int Hit(Point p) { return CloseRect.Contains(p) ? 1 : MaxRect.Contains(p) ? 0 : MinRect.Contains(p) ? 3 : 2; }
+        int Hit(Point p) { return CloseRect.Contains(p) ? 1 : MaxRect.Contains(p) ? 0 : MinRect.Contains(p) ? 3 : _showBack && BackRect.Contains(p) ? 4 : 2; }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
@@ -747,7 +751,7 @@ namespace ClclModerno
             if (h != _hover)
             {
                 _hover = h; Cursor = h == 2 ? Cursors.SizeAll : Cursors.Hand; Invalidate();
-                _tip.SetToolTip(this, I18n.T(h == 0 ? (Maximized ? "Restaurar (F11)" : "Maximizar (F11)") : h == 1 ? "Fechar" : h == 3 ? "Minimizar para a bandeja (Esc)" : "Arraste para mover · duplo clique maximiza"));
+                _tip.SetToolTip(this, I18n.T(h == 0 ? (Maximized ? "Restaurar (F11)" : "Maximizar (F11)") : h == 1 ? "Fechar" : h == 3 ? "Minimizar para a bandeja (Esc)" : h == 4 ? "Voltar ao histórico (salva as alterações)" : "Arraste para mover · duplo clique maximiza"));
             }
         }
         protected override void OnMouseLeave(EventArgs e) { _hover = -1; Invalidate(); }
@@ -758,6 +762,7 @@ namespace ClclModerno
             if (h == 1) { if (CloseClicked != null) CloseClicked(); return; }
             if (h == 0) { if (MaximizeClicked != null) MaximizeClicked(); return; }
             if (h == 3) { if (MinimizeClicked != null) MinimizeClicked(); return; }
+            if (h == 4) { if (BackClicked != null) BackClicked(); return; }
             if (DragStarting != null) DragStarting();
             var f = FindForm();
             if (f != null) Native.DragMove(f.Handle);
@@ -775,7 +780,19 @@ namespace ClclModerno
             Theme.DrawDesktopTint(g, ClientRectangle, 0f);
             int lsz = Theme.S(18);
             if (_logo == null || _logoSz != lsz) { if (_logo != null) _logo.Dispose(); _logo = Theme.AppBitmap(lsz); _logoSz = lsz; }
-            g.DrawImage(_logo, Theme.S(12), (Height - lsz) / 2, lsz, lsz);
+            if (_showBack)
+            {
+                // seta ← desenhada (não depende da fonte de ícones)
+                var br = BackRect;
+                if (_hover == 4) Theme.FillRound(g, Theme.Hover, br, Theme.Sf(6));
+                using (var pen = new Pen(_hover == 4 ? Theme.Text : Theme.SubText, Theme.Sf(1.6f)) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round, LineJoin = System.Drawing.Drawing2D.LineJoin.Round })
+                {
+                    float cx = br.X + br.Width / 2f, cy = br.Y + br.Height / 2f, a = Theme.Sf(6), hh = Theme.Sf(5);
+                    g.DrawLine(pen, cx - a, cy, cx + a, cy);
+                    g.DrawLines(pen, new[] { new PointF(cx - a + hh, cy - hh), new PointF(cx - a, cy), new PointF(cx - a + hh, cy + hh) });
+                }
+            }
+            else g.DrawImage(_logo, Theme.S(12), (Height - lsz) / 2, lsz, lsz);
             var capW = TextRenderer.MeasureText(g, Caption, Theme.UiBold, Size.Empty, TextFormatFlags.NoPadding).Width;
             Theme.Text1(g, Caption, Theme.UiBold, Theme.Text, new Rectangle(Theme.S(38), 0, Math.Max(1, MinRect.Left - Theme.S(46)), Height));
             if (Caption == "Clipora" && Theme.Preset >= 0 && Theme.Preset < Theme.PresetNames.Length)

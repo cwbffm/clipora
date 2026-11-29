@@ -298,6 +298,44 @@ namespace ClclModerno
         [DllImport("user32.dll")]
         static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
+        [DllImport("user32.dll")]
+        static extern bool RedrawWindow(IntPtr hWnd, IntPtr rect, IntPtr region, uint flags);
+        [StructLayout(LayoutKind.Sequential)]
+        struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+        [DllImport("user32.dll")]
+        static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+
+        /// <summary>
+        /// Congela a pintura da janela enquanto muitos controles mudam de lugar e depois redesenha tudo de uma vez
+        /// (evita a janela "piscar" e travar pintando cada passo intermediário).
+        /// </summary>
+        public static void FreezePaint(System.Windows.Forms.Control c, bool freeze)
+        {
+            if (!IsWindows || c == null || c.IsDisposed || !c.IsHandleCreated) return;
+            try
+            {
+                SendMessage(c.Handle, 0x000B /*WM_SETREDRAW*/, freeze ? IntPtr.Zero : (IntPtr)1, IntPtr.Zero);
+                if (!freeze) RedrawWindow(c.Handle, IntPtr.Zero, IntPtr.Zero, 0x0001 | 0x0004 | 0x0080 | 0x0100 | 0x0400); // INVALIDATE|ERASE|ALLCHILDREN|UPDATENOW|FRAME
+            }
+            catch { }
+        }
+
+        /// <summary>Milissegundos desde a última tecla ou movimento do mouse (em qualquer programa).</summary>
+        public static int IdleMilliseconds
+        {
+            get
+            {
+                if (!IsWindows) return int.MaxValue;
+                try
+                {
+                    var info = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO)) };
+                    if (!GetLastInputInfo(ref info)) return 0;
+                    return (int)unchecked((uint)Environment.TickCount - info.dwTime);
+                }
+                catch { return 0; }
+            }
+        }
+
         /// <summary>Começa a arrastar a janela como se fosse pela barra de título.</summary>
         public static void DragMove(IntPtr hwnd)
         {

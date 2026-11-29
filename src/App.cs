@@ -63,7 +63,7 @@ namespace ClclModerno
             _popup.PasteText += (text, mode) => OnPasteText(text, mode);
             _popup.PasteTextWithCursor += (text, mode, back) => OnPasteText(text, mode, default(IntPtr), back);
             _popup.OpenSettings += ShowSettings;
-            _popup.VisibleChanged += (s, e) => { if (_popup.Visible) ScheduleWarmSettings(); }; // Configurações prontas antes do clique
+            _popup.VisibleChanged += (s, e) => ScheduleWarmSettings(); // Configurações prontas antes do clique (montadas sem atrapalhar o uso)
             HotkeyBox.EditingChanged += OnHotkeyEditingChanged;
             _popup.DataChanged += ScheduleSave;
             // avisado pelo Windows quando a janela ativa muda, em vez de verificar 4 vezes por segundo
@@ -179,6 +179,7 @@ namespace ClclModerno
 
             _saveTimer.Tick += (s, e) => { _saveTimer.Stop(); SaveInBackground(); };
             Delay(1500, EmojiData.Preload);
+            Delay(4000, ScheduleWarmSettings); // primeira abertura das Configurações já pronta
 
             if (_store.Settings.FirstRun)
             {
@@ -967,7 +968,7 @@ namespace ClclModerno
         string SettingsKey()
         {
             var lines = _store.SettingsText().Split('\n').Where(l => !(l.StartsWith("LastTab=") || l.StartsWith("Recent") || l.StartsWith("Fav") ||
-                l.StartsWith("Popup") || l.StartsWith("Preview") || l.StartsWith("Sidebar") || l.StartsWith("SyncStamp") || l.StartsWith("Settings") || l.StartsWith("SkinTone")));
+                l.StartsWith("Popup") || l.StartsWith("LastFolder") || l.StartsWith("Paused") || l.StartsWith("Preview") || l.StartsWith("Sidebar") || l.StartsWith("SyncStamp") || l.StartsWith("Settings") || l.StartsWith("SkinTone")));
             return string.Join("\n", lines) + "|" + I18n.ActiveLang + "|" + _store.Templates.Count + "|" + _store.Folders.Count + "|" + Theme.Scale;
         }
 
@@ -983,11 +984,13 @@ namespace ClclModerno
                 _warmTimer.Tick += (s, e) =>
                 {
                     _warmTimer.Stop();
-                    if (_settingsOpen || _popup == null || _popup.IsDisposed) return;
+                    if (_settingsOpen || _popup == null || _popup.IsDisposed || _exiting) return;
                     try
                     {
                         string key = SettingsKey();
                         if (_warmSettings != null && _warmKey == key) return;
+                        // montar as Configurações ocupa a janela por um instante: com a janela aberta, só quando a pessoa está parada
+                        if (_popup.Visible && Native.IdleMilliseconds < 2500) { _warmTimer.Start(); return; }
                         if (_warmSettings != null) { _warmSettings.Dispose(); _warmSettings = null; }
                         var f = new SettingsForm(_store) { InstallUpdate = InstallUpdate };
                         f.CreateControl();
