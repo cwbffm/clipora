@@ -512,14 +512,57 @@ namespace ClclModerno
         void DrawFolder(Graphics g, string path, Rectangle a)
         {
             int y = Heading(g, I18n.T("Pasta"), Store.LeafName(path), a);
-            var big = new Rectangle(a.X, y + Theme.S(10), a.Width, Theme.S(90));
-            if (_bigIcon == null) _bigIcon = new Font(Theme.Icon.FontFamily, Theme.Sf(64), GraphicsUnit.Pixel);
-            TextRenderer.DrawText(g, Theme.GFolder, _bigIcon, big, Theme.Pin, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-            int sub = _store.ChildFolders(path).Count, n = _store.CountIn(path);
-            string txt = n + " " + I18n.T("Modelos").ToLowerInvariant() + (sub > 0 ? " · " + sub + " " + I18n.T("Pastas").ToLowerInvariant() : "");
-            TextRenderer.DrawText(g, txt, Theme.Ui, new Rectangle(a.X, big.Bottom + Theme.S(8), a.Width, Theme.S(24)), Theme.SubText, TextFormatFlags.HorizontalCenter);
-            var preview = _store.Templates.Where(t => t.Folder == path).Take(6).Select(t => "• " + t.Name);
-            TextRenderer.DrawText(g, string.Join("\n", preview), Theme.Small, new Rectangle(a.X, big.Bottom + Theme.S(44), a.Width, Theme.S(120)), Theme.SubText, TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            // cabeçalho: ícone em bloco + totais (contando o que está em subpastas)
+            int tile = Theme.S(56);
+            var tr = new Rectangle(a.X, y + Theme.S(8), tile, tile);
+            Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 48 : 30, Theme.Pin), tr, Theme.Sf(14));
+            if (_bigIcon == null) _bigIcon = new Font(Theme.Icon.FontFamily, Theme.Sf(30), GraphicsUnit.Pixel);
+            TextRenderer.DrawText(g, Theme.GFolder, _bigIcon, tr, Theme.Pin, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            var subs = _store.ChildFolders(path);
+            var direct = _store.Templates.Where(t => (t.Folder ?? "") == path).ToList();
+            int total = _store.CountIn(path);
+            int tx = tr.Right + Theme.S(14), tw = Math.Max(1, a.Right - tx);
+            string line1 = total == 1 ? I18n.T("1 modelo") : I18n.F("{0} modelos", total);
+            string line2 = subs.Count == 0 ? I18n.T("Sem subpastas") : subs.Count == 1 ? I18n.T("1 pasta") : I18n.F("{0} pastas", subs.Count);
+            TextRenderer.DrawText(g, line1, Theme.UiBold, new Rectangle(tx, tr.Y + Theme.S(8), tw, Theme.S(22)), Theme.Text, TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(g, line2, Theme.Small, new Rectangle(tx, tr.Y + Theme.S(32), tw, Theme.S(20)), Theme.SubText, TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            y = tr.Bottom + Theme.S(18);
+
+            // conteúdo: subpastas e modelos em linhas, até onde couber
+            int bottom = a.Bottom - Theme.S(44), rowH = Theme.S(34);
+            if (subs.Count + direct.Count == 0)
+            {
+                TextRenderer.DrawText(g, I18n.T("Pasta vazia. Arraste modelos para cá."), Theme.Small, new Rectangle(a.X, y, a.Width, Theme.S(40)), Theme.Faint, TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            }
+            else
+            {
+                TextRenderer.DrawText(g, I18n.T("CONTEÚDO"), Theme.BadgeFont, new Rectangle(a.X, y, a.Width, Theme.S(18)), Theme.Faint, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+                y += Theme.S(22);
+                var rows = subs.Select(f => new { Folder = true, Name = Store.LeafName(f), Hint = _store.CountIn(f).ToString() })
+                    .Concat(direct.Select(t => new { Folder = false, Name = t.Name, Hint = "" })).ToList();
+                int fit = Math.Max(1, (bottom - y) / rowH);
+                bool more = rows.Count > fit;
+                int shown = more ? Math.Max(0, fit - 1) : rows.Count;
+                for (int i = 0; i < shown; i++)
+                {
+                    var rr = new Rectangle(a.X, y, a.Width, rowH - Theme.S(4));
+                    Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 12 : 140, Theme.IsDark ? Color.White : Theme.DesktopCard), rr, Theme.Sf(8));
+                    var ic = new Rectangle(rr.X + Theme.S(8), rr.Y, Theme.S(18), rr.Height);
+                    Theme.Glyph(g, rows[i].Folder ? Theme.GFolder : Theme.GDoc, ic, rows[i].Folder ? Theme.Pin : Theme.AccentText, Theme.IconSmall);
+                    int hx = rr.Right - Theme.S(10);
+                    if (rows[i].Hint.Length > 0)
+                    {
+                        int hw = TextRenderer.MeasureText(rows[i].Hint, Theme.Small).Width;
+                        hx -= hw;
+                        TextRenderer.DrawText(g, rows[i].Hint, Theme.Small, new Rectangle(hx, rr.Y, hw, rr.Height), Theme.SubText, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                        hx -= Theme.S(8);
+                    }
+                    Theme.Text1(g, rows[i].Name, Theme.Ui, Theme.Text, new Rectangle(ic.Right + Theme.S(8), rr.Y, Math.Max(1, hx - ic.Right - Theme.S(8)), rr.Height));
+                    y += rowH;
+                }
+                if (more)
+                    TextRenderer.DrawText(g, I18n.F("e mais {0}…", rows.Count - shown), Theme.Small, new Rectangle(a.X + Theme.S(8), y, a.Width, rowH - Theme.S(4)), Theme.SubText, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            }
             Meta(g, I18n.T("Duplo clique abre · solte modelos aqui para mover"), a);
         }
 

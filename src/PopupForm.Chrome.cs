@@ -109,7 +109,7 @@ namespace ClclModerno
                     Theme.Text1(g, EmojiData.DisplayName(Emoji), Theme.Ui, Theme.Text, new Rectangle(x, 0, right - x, Height));
                 }
                 else if (_flash != null) Theme.Text1(g, "✓ " + _flash, Theme.Small, Theme.AccentText, new Rectangle(x, 0, right - x, Height));
-                else Theme.Text1(g, Hint, Theme.Small, Theme.Faint, new Rectangle(x, 0, right - x, Height));
+                else if (right - x >= Theme.S(140)) Theme.Text1(g, Hint, Theme.Small, Theme.Faint, new Rectangle(x, 0, right - x, Height)); // sem espaço, a dica some em vez de ficar cortada
             }
         }
     }

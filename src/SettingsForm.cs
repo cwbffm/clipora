@@ -87,6 +87,7 @@ namespace ClclModerno
             _nav.Items = new[] { I18n.T("Geral"), I18n.T("Aparência"), I18n.T("Menu rápido"), I18n.T("Histórico e privacidade"), I18n.T("Modelos e pastas"), I18n.T("Captura de tela"), I18n.T("Sobre") };
             _nav.Glyphs = new[] { "settings", "appearance", "menu", "privacy", "folder", "camera", "info" };
             _nav.Groups = new[] { I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("SISTEMA") };
+            _nav.ShowToggle = false; // a lateral das configurações também segue o tamanho dos nomes
             _nav.SetBounds(0, 0, Theme.S(226), ClientSize.Height);
             _nav.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             Controls.Add(_nav);
@@ -141,6 +142,7 @@ namespace ClclModerno
                     _nav.Items = new[] { I18n.T("Geral"), I18n.T("Aparência"), I18n.T("Menu rápido"), I18n.T("Histórico e privacidade"), I18n.T("Modelos e pastas"), I18n.T("Captura de tela"), I18n.T("Sobre") };
                     _nav.Groups = new[] { I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("SISTEMA") };
                     foreach (var act in _rebindLang) act();
+                    LayoutNav(); // a lateral acompanha o tamanho dos nomes no novo idioma
                     _nav.Invalidate();
                     Invalidate(true);
                 }
@@ -305,8 +307,9 @@ namespace ClclModerno
 
             _density.Options = I18n.TA(new[] { "Cartões", "Lista compacta" });
             _density.Selected = s.Compact ? 1 : 0;
-            _acrylic.Options = I18n.TA(new[] { "Desligado", "Vidro suave", "Acrílico", "Vidro líquido" });
-            _acrylic.Selected = s.Acrylic;
+            // Desligado · Acrílico · Vidro líquido (o antigo "Vidro suave" passou a ser Acrílico)
+            _acrylic.Options = I18n.TA(new[] { "Desligado", "Acrílico", "Vidro líquido" });
+            _acrylic.Selected = s.Acrylic <= 0 ? 0 : s.Acrylic >= 3 ? 2 : 1;
             _anims.Checked = s.Animations;
             _preview.Checked = s.ShowPreview;
 
@@ -561,19 +564,15 @@ namespace ClclModerno
             _mVisible.AccessibleName = I18n.T("Itens visíveis na tela inicial");
             Action syncQuickHero = () => heroQuick.Set(I18n.F("{0} visíveis · até {1} itens", _mVisible.Selected == 1 ? 20 : 10, (int)_mItems.Value), heroQuick.DescText, heroQuick.BadgeText);
             _mVisible.Changed += i => syncQuickHero();
-            y = Block(pg, y, "Itens visíveis na tela inicial", "Escolha se a tela inicial do Alt+C mostra 10 ou 20 itens. O restante entra no submenu lateral (›).", _mVisible);
             _mItems.Minimum = 1; _mItems.Maximum = 50; _mItems.Value = QuickMenu.ItemsOf(s);
             _mItems.ValueChanged += (o, e) => syncQuickHero();
             StyleNum(_mItems);
-            y = Row(pg, y, "Quantidade máxima no Alt+C", "Total de itens no Alt+C (1 a 50). Acima do limite inicial (10 ou 20), os itens mais antigos vão para “Mais histórico ›”.", _mItems, Theme.S(110));
+            y = ItemsCard(pg, y);
 
-            y = SectionTitle(pg, y, "Tamanho e leitura");
-            _mW.Minimum = 0; _mW.Maximum = 4000; _mW.Value = s.MenuWidthPx; StyleNum(_mW);
-            y = Row(pg, y, "Largura (px)", "0 = automática. Você também pode arrastar a alça no canto do menu.", _mW, Theme.S(110));
-            _mH.Minimum = 0; _mH.Maximum = 4000; _mH.Value = s.MenuHeightPx; StyleNum(_mH);
-            y = Row(pg, y, "Altura máxima (px)", "0 = livre. O menu cresce para acomodar os itens escolhidos e usa rolagem quando faltar espaço na tela.", _mH, Theme.S(110));
-            _mFont.Minimum = 0; _mFont.Maximum = 64; _mFont.Value = s.MenuFontPx; StyleNum(_mFont);
-            y = Row(pg, y, "Tamanho do texto (px)", "0 = automático, adaptado à escala do monitor.", _mFont, Theme.S(110));
+            // tamanho do menu: ajustado pela alça no canto do Alt+C (os valores salvos continuam valendo)
+            _mW.Minimum = 0; _mW.Maximum = 4000; _mW.Value = s.MenuWidthPx;
+            _mH.Minimum = 0; _mH.Maximum = 4000; _mH.Value = s.MenuHeightPx;
+            _mFont.Minimum = 0; _mFont.Maximum = 64; _mFont.Value = s.MenuFontPx;
 
             // ---------- Sobre ----------
             pg = _pages[6]; y = PageTitle(pg, "Sobre");
@@ -804,21 +803,18 @@ namespace ClclModerno
             KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape && !(ActiveControl is HotkeyBox)) { Complete(false); } };
         }
 
-        int SlimNavWidth { get { return Theme.S(58); } }
-        int MinNavTextWidth { get { return Theme.S(172); } }
+        int SlimNavWidth { get { return MinNavTextWidth; } }
+        int MinNavTextWidth { get { return Math.Max(Theme.S(172), _nav.FitWidth); } }
         bool _navCollapsed;
         bool CanExpandNav { get { return (_nav.Parent ?? (Control)this).ClientSize.Width - Theme.S(360) >= MinNavTextWidth; } }
         int NavWidth
         {
             get
             {
-                if (_navCollapsed || !CanExpandNav) return SlimNavWidth;
                 var host = _nav.Parent ?? (Control)this;
-                int slim = SlimNavWidth, textMin = MinNavTextWidth;
-                int maxN = Math.Max(slim, Math.Min(Theme.S(300), host.ClientSize.Width - Theme.S(360)));
-                if (maxN < textMin) return slim;
-                int pref = _store.Settings.SidebarW > 0 ? _store.Settings.SidebarW : Theme.S(226);
-                if (pref < (slim + textMin) / 2) return slim;
+                int textMin = MinNavTextWidth;
+                int maxN = Math.Max(textMin, Math.Min(Theme.S(320), host.ClientSize.Width - Theme.S(360)));
+                int pref = Math.Max(textMin, Theme.S(226));
                 return Math.Max(textMin, Math.Min(maxN, pref));
             }
         }
@@ -830,11 +826,11 @@ namespace ClclModerno
             int hostW = host.ClientSize.Width, hostH = host.ClientSize.Height;
             if (hostW <= 0 || hostH <= 0) return;
             int navW = NavWidth;
-            bool slim = navW <= SlimNavWidth + Theme.S(4);
+            bool slim = false;
             if (_nav.CompactIcons != slim) { _nav.CompactIcons = slim; _nav.Invalidate(); }
             _nav.CanToggle = CanExpandNav;
             _nav.SetBounds(0, 0, navW, hostH);
-            _navSplit.Visible = !_navCollapsed;
+            _navSplit.Visible = false; // largura fixa pelo idioma
             _navSplit.SetBounds(navW - Theme.S(3), 0, _navSplit.Width, hostH);
             _navSplit.BringToFront();
             int cw = Math.Max(1, hostW - navW);
@@ -919,32 +915,59 @@ namespace ClclModerno
             return Math.Min(h, line * 3);
         }
 
+        /// <summary>
+        /// Mantém um cartão com a altura do seu conteúdo quando a largura ou o idioma mudam:
+        /// o cartão cresce ou encolhe e tudo que está abaixo dele na página anda junto.
+        /// </summary>
+        static Action AutoGrow(Control card, Func<int, int> heightFor)
+        {
+            bool busy = false;
+            Action fit = () =>
+            {
+                if (busy || card.Parent == null || card.Width < 10) return;
+                int delta = heightFor(card.Width) - card.Height;
+                if (delta == 0) return;
+                busy = true;
+                int oldBottom = card.Bottom;
+                card.Parent.SuspendLayout();
+                foreach (Control other in card.Parent.Controls)
+                    if (other != card && other.Top >= oldBottom - 1) other.Top += delta;
+                card.Height += delta;
+                card.Parent.ResumeLayout(false);
+                busy = false;
+            };
+            card.SizeChanged += (sender, e) => fit();
+            return fit;
+        }
+
         int Row(Panel page, int y, string title, string desc, Control control, int controlWidth)
         {
             int pad = Theme.S(14);
             if (controlWidth > 0) control.Width = controlWidth;
             int preferredWidth = control.Width;
-            int cardW = Math.Max(1, page.Width - Theme.S(76));
-            int textW = Math.Max(Theme.S(120), cardW - Math.Min(preferredWidth, cardW / 2 - pad) - pad * 3);
-            int descH = DescHeight(I18n.T(desc), textW);
             int height = control is NumericUpDown ? Theme.S(34) : control.Height;
-            // cartão do tamanho do conteúdo: título + descrição com o mesmo respiro em cima e embaixo
-            int cardH = Math.Max(Theme.S(64), Math.Max(height + pad * 2, Theme.S(12) + Theme.S(22) + Theme.S(2) + descH + Theme.S(12)));
-            var card = SettingsCard(page, y, cardH);
+            Func<int, int> fieldWidth = cw => Math.Max(1, Math.Min(preferredWidth, cw / 2 - pad));
+            Func<int, int> textWidth = cw => Math.Max(Theme.S(80), cw - fieldWidth(cw) - pad * 3);
+            // altura pelo texto na largura real do cartão (muda com o idioma e com a janela)
+            Func<int, int> heightFor = cw => Math.Max(height + pad * 2, Theme.S(12) + Theme.S(22) + Theme.S(2) + DescHeight(I18n.T(desc), textWidth(cw)) + Theme.S(12));
+            int cardW = Math.Max(1, page.Width - Theme.S(76));
+            var card = SettingsCard(page, y, heightFor(cardW));
             var labels = AddSettingLabels(card, title, desc, control);
             var field = FrameSettingField(card, control);
             Action layout = () =>
             {
-                int width = Math.Max(1, Math.Min(preferredWidth, card.Width / 2 - pad));
-                int textWidth = Math.Max(1, card.Width - width - pad * 3);
+                int width = fieldWidth(card.Width);
+                int tw = Math.Max(1, card.Width - width - pad * 3);
+                int descH = DescHeight(I18n.T(desc), tw);
                 int block = Theme.S(22) + (descH > 0 ? Theme.S(2) + descH : 0);
                 int top = Math.Max(Theme.S(8), (card.Height - block) / 2);
-                labels.Item1.SetBounds(pad, top, textWidth, Theme.S(22));
-                labels.Item2.SetBounds(pad, top + Theme.S(24), textWidth, Math.Max(1, card.Height - top - Theme.S(24) - Theme.S(6)));
+                labels.Item1.SetBounds(pad, top, tw, Theme.S(22));
+                labels.Item2.SetBounds(pad, top + Theme.S(24), tw, Math.Max(1, card.Height - top - Theme.S(24) - Theme.S(6)));
                 field.SetBounds(card.Width - pad - width, (card.Height - height) / 2, width, height);
             };
             card.SizeChanged += (sender, e) => layout();
             layout();
+            _rebindLang.Add(AutoGrow(card, heightFor));
             return card.Bottom + Theme.S(8);
         }
 
@@ -953,10 +976,11 @@ namespace ClclModerno
             int pad = Theme.S(14);
             int controlHeight = control.Height;
             int preferredWidth = control.Width;
+            Func<int, int> descFor = cw => DescHeight(I18n.T(desc), cw - pad * 2);
+            Func<int, int> controlTopFor = cw => { int d = descFor(cw); return Theme.S(12) + Theme.S(22) + (d > 0 ? Theme.S(2) + d : 0) + Theme.S(10); };
+            Func<int, int> heightFor = cw => controlTopFor(cw) + controlHeight + Theme.S(14);
             int cardW = Math.Max(1, page.Width - Theme.S(76));
-            int descH = DescHeight(I18n.T(desc), cardW - pad * 2);
-            int controlTop = Theme.S(12) + Theme.S(22) + (descH > 0 ? Theme.S(2) + descH : 0) + Theme.S(10);
-            var card = SettingsCard(page, y, controlTop + controlHeight + Theme.S(14));
+            var card = SettingsCard(page, y, heightFor(cardW));
             var labels = AddSettingLabels(card, title, desc, control);
             var field = FrameSettingField(card, control);
             Action layout = () =>
@@ -965,11 +989,12 @@ namespace ClclModerno
                 int width = control is Segmented ? Math.Min(available, Theme.S(500))
                     : control is TextBoxBase || control is PresetPicker ? available : Math.Min(available, preferredWidth);
                 labels.Item1.SetBounds(pad, Theme.S(12), available, Theme.S(22));
-                labels.Item2.SetBounds(pad, Theme.S(36), available, Math.Max(1, descH + Theme.S(2)));
-                field.SetBounds(pad, controlTop, width, controlHeight);
+                labels.Item2.SetBounds(pad, Theme.S(36), available, Math.Max(1, descFor(card.Width) + Theme.S(2)));
+                field.SetBounds(pad, controlTopFor(card.Width), width, controlHeight);
             };
             card.SizeChanged += (sender, e) => layout();
             layout();
+            _rebindLang.Add(AutoGrow(card, heightFor));
             return card.Bottom + Theme.S(8);
         }
 
@@ -1073,6 +1098,40 @@ namespace ClclModerno
             return card.Bottom + Theme.S(10);
         }
 
+        /// <summary>Um cartão só para os itens do Alt+C: quantos na tela inicial e o total, lado a lado.</summary>
+        int ItemsCard(Panel page, int y)
+        {
+            int pad = Theme.S(14);
+            int cardW = Math.Max(1, page.Width - Theme.S(76));
+            const string desc = "Os mais recentes aparecem na tela inicial; acima disso vão para “Mais histórico ›”.";
+            int descH = DescHeight(I18n.T(desc), cardW - pad * 2);
+            int fieldsTop = Theme.S(12) + Theme.S(22) + Theme.S(2) + descH + Theme.S(12);
+            var card = SettingsCard(page, y, fieldsTop + Theme.S(22) + Theme.S(36) + Theme.S(14));
+            var labels = AddSettingLabels(card, "Itens no Alt+C", desc, _mVisible);
+            var visLabel = MakeLabel(I18n.T("Na tela inicial"), Theme.Small, "desktopCardSub");
+            var maxLabel = MakeLabel(I18n.T("Máximo (1 a 50)"), Theme.Small, "desktopCardSub");
+            _rebindLang.Add(() => { visLabel.Text = I18n.T("Na tela inicial"); maxLabel.Text = I18n.T("Máximo (1 a 50)"); });
+            card.Controls.AddRange(new Control[] { visLabel, maxLabel });
+            card.Controls.Add(_mVisible);
+            var field = FrameSettingField(card, _mItems);
+            _mItems.AccessibleName = I18n.T("Máximo (1 a 50)");
+            Action layout = () =>
+            {
+                int available = Math.Max(1, card.Width - pad * 2);
+                labels.Item1.SetBounds(pad, Theme.S(12), available, Theme.S(22));
+                labels.Item2.SetBounds(pad, Theme.S(36), available, Math.Max(1, descH + Theme.S(2)));
+                int segW = Math.Min(Theme.S(260), Math.Max(Theme.S(120), available - Theme.S(150) - Theme.S(16)));
+                visLabel.SetBounds(pad, fieldsTop, segW, Theme.S(20));
+                _mVisible.SetBounds(pad, fieldsTop + Theme.S(22), segW, Theme.S(34));
+                int numX = pad + segW + Theme.S(16);
+                maxLabel.SetBounds(numX, fieldsTop, Theme.S(150), Theme.S(20));
+                field.SetBounds(numX, fieldsTop + Theme.S(22), Theme.S(120), Theme.S(34));
+            };
+            card.SizeChanged += (sender, e) => layout();
+            layout();
+            return card.Bottom + Theme.S(8);
+        }
+
         Panel SettingsCard(Panel parent, int y, int height)
         {
             var card = new RoundedSettingPanel(false);
@@ -1133,7 +1192,7 @@ namespace ClclModerno
             s.Language = _lang.SelectedIndex >= 0 && _lang.SelectedIndex < I18n.Codes.Length ? I18n.Codes[_lang.SelectedIndex] : "auto";
             s.ThemePreset = _presets.Selected;
             s.Compact = _density.Selected == 1;
-            s.Acrylic = _acrylic.Selected;
+            s.Acrylic = _acrylic.Selected == 0 ? 0 : _acrylic.Selected == 2 ? 3 : 2;
             if (_autoUpdate.Enabled) s.AutoUpdate = _autoUpdate.Checked;
             s.Animations = _anims.Checked;
             s.AccentChoice = _accent.Selected;

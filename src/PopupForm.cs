@@ -88,6 +88,7 @@ namespace ClclModerno
             _tabs.Tabs = new[] { I18n.T("Histórico"), I18n.T("Modelos"), I18n.T("Emojis"), I18n.T("Símbolos") };
             _nav.Items = _tabs.Tabs;
             _nav.Glyphs = new[] { "clock", "folder", "emoji", "symbols" };
+            _nav.ShowToggle = false; // a lateral não vira só ícones: a largura segue os nomes do idioma
             _nav.Changed += index => _tabs.Selected = index;
             _nav.ToggleRequested += () =>
             {
@@ -563,16 +564,17 @@ namespace ClclModerno
             Invalidate(true);
         }
 
-        int SlimNavWidth { get { return Theme.S(58); } }
+        // sem modo só-ícones: o mínimo da lateral é o que os nomes precisam no idioma atual
+        int SlimNavWidth { get { return MinNavTextWidth; } }
         int MinNavTextWidth
         {
             get
             {
-                int need = Theme.S(156);
+                int need = Math.Max(Theme.S(156), _nav.FitWidth);
                 foreach (var s in _nav.Items)
                     need = Math.Max(need, TextRenderer.MeasureText(s, Theme.UiBold, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(66));
-                need = Math.Max(need, TextRenderer.MeasureText(I18n.T("Captura de tela"), Theme.Ui, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(60));
-                need = Math.Max(need, TextRenderer.MeasureText(I18n.T("Configurações"), Theme.Ui, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(60));
+                need = Math.Max(need, TextRenderer.MeasureText(I18n.T("Captura de tela"), Theme.Ui, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(84));
+                need = Math.Max(need, TextRenderer.MeasureText(I18n.T("Configurações"), Theme.Ui, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(84));
                 return need;
             }
         }
@@ -614,13 +616,10 @@ namespace ClclModerno
         {
             get
             {
-                if (_navCollapsed || !CanExpandNav) return SlimNavWidth;
                 int w = ClientSize.Width;
-                int slim = SlimNavWidth, textMin = MinNavTextWidth;
-                int maxN = Math.Max(slim, Math.Min(Theme.S(300), w - PreviewWidth - MinListWidth - Theme.S(16)));
-                if (maxN < textMin) return slim;
+                int textMin = MinNavTextWidth;
+                int maxN = Math.Max(textMin, Math.Min(Theme.S(300), w - PreviewWidth - MinListWidth - Theme.S(16)));
                 int pref = _store.Settings.SidebarW > 0 ? _store.Settings.SidebarW : Math.Max(textMin, (int)(w * .17));
-                if (pref < (slim + textMin) / 2) return slim;
                 return Math.Max(textMin, Math.Min(maxN, pref));
             }
         }
@@ -764,7 +763,7 @@ namespace ClclModerno
             _search.SetBounds(searchLeft, bodyTop, searchW, searchH);
 
             int top = _search.Bottom + Theme.S(6);
-            bool slimNav = navWidth <= SlimNavWidth + Theme.S(4);
+            bool slimNav = false;
             _sidebar.SetBounds(edge, _header.Bottom, navWidth - edge, Math.Max(0, ClientSize.Height - _header.Bottom - edge));
             int buttonHeight = Theme.S(32), navPad = slimNav ? Theme.S(8) : Theme.S(10);
             int bottom = _sidebar.Height - navPad;
@@ -785,7 +784,7 @@ namespace ClclModerno
             _nav.SetBounds(0, 0, _sidebar.Width, Math.Max(0, _captureNav.Top - Theme.S(8)));
             LayoutCategoryRail();
 
-            _navSplit.Visible = _embedded == null && !_navCollapsed;
+            _navSplit.Visible = _embedded == null;
             _navSplit.SetBounds(navWidth - Theme.S(3), _header.Bottom, _navSplit.Width, Math.Max(0, ClientSize.Height - _header.Bottom - edge));
             _navSplit.BringToFront();
 
@@ -826,7 +825,7 @@ namespace ClclModerno
             _cardPreview = PreviewOn ? new Rectangle(lw + gap / 2, top, Math.Max(0, w - pad - (lw + gap / 2)), cardH) : Rectangle.Empty;
 
             // barra lateral dentro do seu cartão
-            bool slimNav = navWidth <= SlimNavWidth + Theme.S(4);
+            bool slimNav = false;
             var side = Rectangle.Inflate(_cardSide, -inset, -inset);
             _sidebar.Bounds = side;
             int buttonHeight = Theme.S(32), navPad = slimNav ? Theme.S(8) : Theme.S(10); // mesma margem dos itens da lateral
@@ -848,7 +847,7 @@ namespace ClclModerno
             _nav.SetBounds(0, 0, side.Width, Math.Max(0, _captureNav.Top - Theme.S(8)));
             LayoutCategoryRail();
 
-            _navSplit.Visible = !_navCollapsed;
+            _navSplit.Visible = true;
             _navSplit.SetBounds(_cardSide.Right + gap / 2 - _navSplit.Width / 2, top, _navSplit.Width, cardH);
             _navSplit.BringToFront();
 

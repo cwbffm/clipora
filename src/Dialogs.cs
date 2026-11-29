@@ -450,9 +450,32 @@ namespace ClclModerno
         public bool ShowBrand = true;
         public bool CompactIcons;
         public bool CanToggle = true;
+        /// <summary>Mostra o botão de recolher/expandir. Desligado: a barra fica sempre com os nomes.</summary>
+        public bool ShowToggle = true;
         public event Action ToggleRequested;
+
+        /// <summary>Largura mínima para os nomes caberem inteiros no idioma atual (marca, grupos e itens).</summary>
+        public int FitWidth
+        {
+            get
+            {
+                int need = Theme.S(150);
+                foreach (var s in Items ?? new string[0])
+                    need = Math.Max(need, TextRenderer.MeasureText(s ?? "", Theme.UiBold, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + Theme.S(86));
+                foreach (var s in Groups ?? new string[0])
+                    need = Math.Max(need, TextRenderer.MeasureText(s ?? "", Theme.BadgeFont, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(40));
+                if (ShowBrand)
+                {
+                    int brand = Theme.S(46) + TextRenderer.MeasureText("Clipora", Theme.UiBold, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(20);
+                    if (!string.IsNullOrEmpty(VersionBadge))
+                        brand += TextRenderer.MeasureText(VersionBadge, Theme.BadgeFont, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(30) + (ShowToggle ? Theme.S(40) : 0);
+                    need = Math.Max(need, brand);
+                }
+                return need;
+            }
+        }
         int _scroll;
-        int NavigationTop { get { return Theme.S(ShowBrand ? 60 : 40); } }
+        int NavigationTop { get { return Theme.S(ShowBrand ? 60 : ShowToggle ? 40 : 10); } }
         Rectangle ToggleBounds
         {
             get
@@ -514,7 +537,7 @@ namespace ClclModerno
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) && CanToggle && ToggleRequested != null)
+            if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) && ShowToggle && CanToggle && ToggleRequested != null)
             {
                 ToggleRequested();
                 e.Handled = e.SuppressKeyPress = true;
@@ -595,7 +618,7 @@ namespace ClclModerno
             int h = -1;
             if (e.Y >= NavigationTop)
                 for (int i = 0; i < Items.Length; i++) if (Slot(i).Contains(e.Location)) { h = i; break; }
-            if (ToggleBounds.Contains(e.Location)) h = -2;
+            if (ShowToggle && ToggleBounds.Contains(e.Location)) h = -2;
             if (h != _hover)
             {
                 _hover = h;
@@ -607,7 +630,7 @@ namespace ClclModerno
         protected override void OnMouseClick(MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
-            if (ToggleBounds.Contains(e.Location))
+            if (ShowToggle && ToggleBounds.Contains(e.Location))
             {
                 if (CanToggle && ToggleRequested != null) ToggleRequested();
                 return;
@@ -635,12 +658,12 @@ namespace ClclModerno
                 {
                     using (var ic = Theme.AppBitmap(sz)) g.DrawImage(ic, Theme.S(16), Theme.S(17));
                     int badgeReserve = 0;
-                    if (!string.IsNullOrEmpty(VersionBadge) && Width >= Theme.S(214))
+                    if (!string.IsNullOrEmpty(VersionBadge) && Width >= Theme.S(ShowToggle ? 214 : 170))
                     {
                         var bsz = TextRenderer.MeasureText(VersionBadge, Theme.BadgeFont, Size.Empty, TextFormatFlags.NoPadding);
                         int bw = Math.Max(Theme.S(28), bsz.Width + Theme.S(12));
                         int bh = Theme.S(18);
-                        var pill = new Rectangle(Width - Theme.S(40) - bw, Theme.S(19), bw, bh);
+                        var pill = new Rectangle(Width - Theme.S(ShowToggle ? 40 : 14) - bw, Theme.S(19), bw, bh);
                         Theme.FillRound(g, Theme.Surface2, pill, bh / 2f);
                         TextRenderer.DrawText(g, VersionBadge, Theme.BadgeFont, pill, Theme.SubText,
                             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
@@ -650,10 +673,13 @@ namespace ClclModerno
                         new Rectangle(Theme.S(46), Theme.S(14), Math.Max(1, Width - Theme.S(76) - badgeReserve), Theme.S(28)));
                 }
             }
-            if (_hover == -2 && CanToggle) Theme.FillRound(g, Theme.Hover, ToggleBounds, Theme.Sf(7));
-            if (Focused && ShowFocusCues && CanToggle) Theme.DrawRound(g, Theme.Accent, ToggleBounds, Theme.Sf(7));
-            Theme.Glyph(g, CompactIcons ? "" : "", ToggleBounds,
-                CanToggle ? Theme.SubText : Theme.Faint);
+            if (ShowToggle)
+            {
+                if (_hover == -2 && CanToggle) Theme.FillRound(g, Theme.Hover, ToggleBounds, Theme.Sf(7));
+                if (Focused && ShowFocusCues && CanToggle) Theme.DrawRound(g, Theme.Accent, ToggleBounds, Theme.Sf(7));
+                Theme.Glyph(g, CompactIcons ? "" : "", ToggleBounds,
+                    CanToggle ? Theme.SubText : Theme.Faint);
+            }
             _scroll = Math.Min(_scroll, ScrollLimit);
             var state = g.Save();
             g.SetClip(new Rectangle(0, NavigationTop, Width, ViewHeight), System.Drawing.Drawing2D.CombineMode.Intersect);
@@ -996,7 +1022,7 @@ namespace ClclModerno
                 Theme.DrawRound(g, Color.FromArgb(Theme.IsDark ? 150 : 120, Theme.Accent), pill, bh / 2f);
                 TextRenderer.DrawText(g, BadgeText, Theme.BadgeFont, pill, Theme.AccentText,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-                rightReserve = bw + Theme.S(26);
+                rightReserve = bw + Theme.S(40) + Theme.S(14); // o texto termina antes do selo
             }
             int tw = Math.Max(1, Width - padX - rightReserve);
             Theme.Text1(g, TitleText, Theme.UiBold, Theme.Text, new Rectangle(padX, Theme.S(11), tw, Theme.S(21)));

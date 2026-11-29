@@ -1,6 +1,14 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.60
+-------------
+• As barras laterais da janela e das Configurações não viram mais só ícones: a largura acompanha o tamanho dos nomes no idioma escolhido, sem cortar texto. As categorias de Emojis e Símbolos ficam entre as abas e os botões de baixo, sem sobrepor nada.
+• Modelos: a prévia de uma pasta mostra o total de modelos (contando as subpastas), as subpastas e a lista do que tem dentro.
+• Menu rápido: "Itens visíveis" e "Quantidade máxima" ficam num cartão só, lado a lado. A seção "Tamanho e leitura" saiu; o tamanho do menu continua sendo ajustado pela alça no canto do Alt+C.
+• Aparência: o material da janela agora tem Desligado, Acrílico e Vidro líquido (quem usava Vidro suave passa para Acrílico).
+• Configurações: cada cartão acompanha o tamanho do texto quando a janela ou o idioma mudam, e o texto dos destaques não passa mais por baixo do selo.
+
 Versão 1.0.59
 -------------
 • Emojis e Símbolos: as categorias saem do quadro e ficam na barra lateral, logo abaixo das abas, em grade de ícones. Clicar num ícone leva direto à categoria; o quadro mostra só os emojis e símbolos.

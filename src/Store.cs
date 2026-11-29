@@ -293,7 +293,7 @@ namespace ClclModerno
         public bool WinPrtScnSaved = false; public int WinPrtScnPrev = -1;     // fechar a janela ao clicar fora / ao escolher um item
         public bool AlwaysOnTop = false;
         public bool AutoUpdate;
-        public int Acrylic = 0;        // 0 desligado, 1 vidro suave, 2 acrílico, 3 vidro líquido
+        public int Acrylic = 0;        // 0 desligado, 2 acrílico, 3 vidro líquido (1 = antigo vidro suave, lido como 2)
         public int ThemePreset = Theme.DefaultPreset;
         public int TextSize = 1;       // 0 pequeno, 1 normal, 2 grande
         public bool Compact = true;
@@ -496,7 +496,7 @@ namespace ClclModerno
                     case "WinPrtScnPrev": s.WinPrtScnPrev = iv; break;
                     case "AlwaysOnTop": s.AlwaysOnTop = v == "1"; break;
                     case "AutoUpdate": s.AutoUpdate = v == "1"; break;
-                    case "Acrylic": s.Acrylic = Math.Max(0, Math.Min(3, iv)); break;
+                    case "Acrylic": s.Acrylic = iv == 1 ? 2 : Math.Max(0, Math.Min(3, iv)); break; // "Vidro suave" saiu: vira Acrílico
                     case "ThemePreset": rawPreset = iv; s.ThemePreset = Math.Max(0, Math.Min(Theme.PresetNames.Length - 1, iv)); break;
                     case "TextSize": s.TextSize = Math.Max(0, Math.Min(2, iv)); break;
                     case "Compact": s.Compact = v == "1"; break;
