@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.36.0")]
-[assembly: AssemblyFileVersion("1.0.36.0")]
+[assembly: AssemblyVersion("1.0.37.0")]
+[assembly: AssemblyFileVersion("1.0.37.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -256,6 +256,16 @@ namespace ClclModerno
             check("Categorias de símbolos diretas, com Kaomoji ao final",
                 SymbolData.Sections.Select(section => section.Title).Distinct().Count() == SymbolData.Sections.Count &&
                 SymbolData.Sections.Last().Wide);
+            var headings = new Dictionary<int, string>();
+            var grouped = SymbolData.GroupedSections(headings, 1).ToList();
+            check("Grupos laterais mantêm acesso a todas as categorias",
+                headings.Count == 4 && headings.ContainsKey(1) && grouped.Count == SymbolData.Sections.Count &&
+                grouped.Distinct().Count() == grouped.Count && grouped.Last().Wide);
+            check("Divisória alterna ícones e nomes respeitando a largura disponível",
+                EmojiCategoryBar.RequestedWidth(Theme.S(48), Theme.S(240)) == Theme.S(46) &&
+                EmojiCategoryBar.RequestedWidth(Theme.S(110), Theme.S(240)) == Theme.S(146) &&
+                EmojiCategoryBar.RequestedWidth(Theme.S(250), Theme.S(180)) == Theme.S(180));
+
             var browseSettings = new Settings { RecentEmojis = EmojiData.All[0].Char, FavEmojis = EmojiData.All[1].Char };
             var emojiBrowse = EmojiData.Browse(browseSettings).ToList();
             check("Recentes, favoritos e grupos de bandeiras",

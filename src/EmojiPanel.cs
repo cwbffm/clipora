@@ -33,6 +33,8 @@ namespace ClclModerno
         EmojiEntry _hovered;
         int _filter; // 0 = Emojis, 1 = Símbolos
         int _tone;
+        int _categoryWidth;
+        bool _showCategories;
         int _headerH, _footerH, _rightRailW;
         string _railHover = "";
         readonly List<KeyValuePair<Rectangle, string>> _railHits = new List<KeyValuePair<Rectangle, string>>();
@@ -86,6 +88,12 @@ namespace ClclModerno
 
             _search.Box.TextChanged += (s, e) => Rebuild(false);
             _search.Box.KeyDown += OnKey;
+            _categoryWidth = Theme.S(46);
+            _cats.ResizeRequested += width =>
+            {
+                _categoryWidth = EmojiCategoryBar.RequestedWidth(width, Width - _rightRailW - Theme.S(146));
+                LayoutCatalog();
+            };
             _cats.Picked += i => { if (i < _catToSection.Count) _grid.ScrollToSection(_catToSection[i]); UpdateCategory(); FocusSearch(); };
             _grid.SectionChanged += s =>
             {
@@ -303,6 +311,7 @@ namespace ClclModerno
             var sections = new List<EmojiSection>();
             var icons = new List<EmojiEntry>();
             var names = new List<string>();
+            var headings = new Dictionary<int, string>();
             _catToSection = new List<int>();
 
             if (q.Length > 0)
@@ -334,7 +343,7 @@ namespace ClclModerno
                 }
                 if (wantS)
                 {
-                    foreach (var s in SymbolData.Sections)
+                    foreach (var s in SymbolData.GroupedSections(headings, sections.Count))
                     {
                         Cat(sections, icons, names, s.Wide ? new EmojiEntry { Char = "ツ", IsText = true } : s.Items[0], s.Title);
                         sections.Add(s);
@@ -342,38 +351,38 @@ namespace ClclModerno
                 }
             }
 
-            bool showCats = q.Length == 0 && icons.Count > 0;
-            _cats.Visible = showCats;
-
-            int pad = Theme.S(8);
-            int catW = showCats ? Theme.S(42) : 0;
-            int contentBottom = Math.Max(_headerH + Theme.S(80), Height - _footerH);
-            int railX = Width - _rightRailW;
-            int centerX = catW;
-            int centerW = Math.Max(Theme.S(160), railX - centerX);
-
-            if (showCats)
-            {
-                _cats.Icons = icons;
-                _cats.Names = names;
-                if (!keep) _cats.Current = 0;
-                _cats.SetBounds(0, 0, catW, contentBottom);
-                _cats.Invalidate();
-            }
-
-            _search.SetBounds(centerX + pad, pad, Math.Max(Theme.S(100), centerW - pad * 2), _search.Height);
+            _showCategories = q.Length == 0 && icons.Count > 0;
+            _cats.Visible = _showCategories;
+            _cats.Icons = icons;
+            _cats.Names = names;
+            _cats.GroupHeadings = headings;
+            if (!keep) _cats.Current = 0;
+            LayoutCatalog();
             _grid.BackColor = Theme.Surface;
             _grid.EmptyText = I18n.T("Nada encontrado");
+            _grid.SetSections(sections, keep);
+        }
+
+        void LayoutCatalog()
+        {
+            bool showCats = _showCategories;
+            int pad = Theme.S(8);
+            int centerX = showCats ? _categoryWidth : 0;
+            int centerW = Math.Max(1, Width - _rightRailW - centerX);
+            int contentBottom = Math.Max(_headerH + Theme.S(80), Height - _footerH);
+            _cats.ShowNames = _categoryWidth >= Theme.S(146);
+            _cats.SetBounds(0, 0, centerX, contentBottom);
+            _cats.Invalidate();
+            _search.SetBounds(centerX + pad, pad, Math.Max(1, centerW - pad * 2), _search.Height);
             int gridTop = _headerH;
-            _category.Visible = showCats;
-            if (showCats)
+            _category.Visible = showCats && !_cats.ShowNames;
+            if (_category.Visible)
             {
-                _category.SetBounds(centerX + pad, gridTop, centerW - pad * 2, Theme.S(22));
+                _category.SetBounds(centerX + pad, gridTop, Math.Max(1, centerW - pad * 2), Theme.S(22));
                 gridTop += _category.Height;
                 UpdateCategory();
             }
             _grid.SetBounds(centerX, gridTop, centerW, Math.Max(Theme.S(60), contentBottom - gridTop));
-            _grid.SetSections(sections, keep);
             Invalidate();
         }
 

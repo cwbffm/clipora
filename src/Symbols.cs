@@ -75,6 +75,26 @@ namespace ClclModerno
             }
         }
 
+        public static IEnumerable<EmojiSection> GroupedSections(Dictionary<int, string> headings, int offset)
+        {
+            var groups = new[]
+            {
+                new { Title = "Decoração e formas", Items = new[] { 1, 2, 20, 21, 22, 23, 24, 25 } },
+                new { Title = "Escrita e idiomas", Items = new[] { 3, 6, 16, 26, 28 } },
+                new { Title = "Números e técnicos", Items = new[] { 5, 9, 10, 13, 17, 18, 19, 27 } },
+                new { Title = "Pessoas e cultura", Items = new[] { 0, 4, 7, 8, 11, 12, 14, 15, 29 } }
+            };
+            foreach (var group in groups)
+            {
+                headings.Add(offset, I18n.T(group.Title));
+                foreach (int index in group.Items)
+                {
+                    yield return Sections[index];
+                    offset++;
+                }
+            }
+        }
+
         static EmojiEntry Make(string c, string section)
         {
             string name;

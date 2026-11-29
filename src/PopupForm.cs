@@ -50,6 +50,7 @@ namespace ClclModerno
         readonly Breadcrumb _crumb = new Breadcrumb();
         readonly ItemList _templates = new ItemList();
         readonly EdgePanel _emojiPanel = new EdgePanel();
+        int _categoryWidthLogical;
         readonly EmojiCategoryBar _cats = new EmojiCategoryBar { Vertical = true, Tag = "glass" };
         readonly EmojiGrid _grid = new EmojiGrid();
         readonly PreviewPane _preview;
@@ -164,11 +165,12 @@ namespace ClclModerno
             _tplPanel.Controls.Add(_crumb);
 
             _cats.Dock = DockStyle.Left;
-            _emojiPanel.SizeChanged += (sender, e) =>
+            _emojiPanel.SizeChanged += (sender, e) => LayoutCategoryRail();
+            _cats.ResizeRequested += width =>
             {
-                _cats.ShowNames = _emojiPanel.ClientSize.Width >= Theme.S(550);
-                _cats.Width = Theme.S(_cats.ShowNames ? 182 : 42);
-                _cats.Invalidate();
+                var applied = EmojiCategoryBar.RequestedWidth(width, _emojiPanel.ClientSize.Width - Theme.S(170));
+                _categoryWidthLogical = (int)Math.Round(applied / Theme.Scale);
+                LayoutCategoryRail();
             };
             _grid.Dock = DockStyle.Fill;
             _emojiPanel.Controls.Add(_grid);
@@ -310,7 +312,7 @@ namespace ClclModerno
             _columns.Visible = Theme.Compact;
             _header.Height = Theme.S(36); _tabs.Height = Theme.S(40); _search.Height = Theme.S(SearchBox.PanelHeight);
             _search.Box.Font = Theme.Ui;
-            _cats.Width = Theme.S(_cats.ShowNames ? 182 : 42); _crumb.Height = Theme.S(36); _split.Width = Theme.S(8);
+            LayoutCategoryRail(); _crumb.Height = Theme.S(36); _split.Width = Theme.S(8);
             _menu.Font = Theme.Ui;
             _preview.Rescale();
             MinimumSize = new Size(MinW, MinH);
@@ -956,6 +958,15 @@ namespace ClclModerno
             SyncPreview();
         }
 
+        void LayoutCategoryRail()
+        {
+            int width = _emojiPanel.ClientSize.Width;
+            int desired = _categoryWidthLogical > 0 ? Theme.S(_categoryWidthLogical) : Theme.S(width >= Theme.S(550) ? 182 : 46);
+            _cats.Width = EmojiCategoryBar.RequestedWidth(desired, width - Theme.S(170));
+            _cats.ShowNames = _cats.Width >= Theme.S(146);
+            _cats.Invalidate();
+        }
+
         void BuildEmojiSections(string q, bool keep)
         {
             var sections = new List<EmojiSection>();
@@ -978,6 +989,7 @@ namespace ClclModerno
                     names.Add(section.Title);
                 }
             }
+            _cats.GroupHeadings = new Dictionary<int, string>();
             _cats.Icons = icons; _cats.Names = names; if (!keep) _cats.Current = 0; _cats.Invalidate();
             _grid.EmptyText = I18n.T("Nada encontrado");
             _grid.SetSections(sections, keep);
@@ -988,6 +1000,7 @@ namespace ClclModerno
             var sections = new List<EmojiSection>();
             var icons = new List<EmojiEntry>();
             var names = new List<string>();
+            var headings = new Dictionary<int, string>();
             if (q.Length > 0)
             {
                 var hits = SymbolData.Search(q);
@@ -1003,13 +1016,14 @@ namespace ClclModerno
                 var recent = Recents(_store.Settings.RecentSymbols, '\u001F').Select(c => SymbolData.Find(c) ?? new EmojiEntry { Char = c, IsText = true, Label = I18n.T("Recentes") }).ToList();
                 var rs = recent.Where(r => !SymbolData.IsKaomoji(r.Char)).ToList();
                 if (rs.Count > 0) { sections.Add(new EmojiSection { Title = I18n.T("Recentes"), Items = rs }); icons.Add(null); names.Add(I18n.T("Recentes")); }
-                foreach (var s in SymbolData.Sections)
+                foreach (var s in SymbolData.GroupedSections(headings, sections.Count))
                 {
                     sections.Add(s);
                     icons.Add(s.Wide ? new EmojiEntry { Char = "ツ", IsText = true } : s.Items[0]);
                     names.Add(s.Title);
                 }
             }
+            _cats.GroupHeadings = headings;
             _cats.Icons = icons; _cats.Names = names; if (!keep) _cats.Current = 0; _cats.Invalidate();
             _grid.EmptyText = "Nenhum símbolo encontrado";
             _grid.SetSections(sections, keep);

@@ -795,9 +795,15 @@ namespace ClclModerno
         public event Action<int> Picked;
         public bool Vertical;
         public bool ShowNames;
+        public event Action<int> ResizeRequested;
+        public Dictionary<int, string> GroupHeadings = new Dictionary<int, string>();
+        readonly HashSet<string> _closedGroups = new HashSet<string>();
+        int _dragStartX, _dragStartWidth;
+        bool _resizing, _dragClick;
+        const int NoRow = int.MinValue;
         public List<EmojiEntry> Icons = new List<EmojiEntry>();
         public List<string> Names = new List<string>();
-        int _current, _hover = -1, _scroll;
+        int _current, _hover = NoRow, _scroll;
         readonly ToolTip _tip = new ToolTip();
 
         public EmojiCategoryBar()
@@ -808,8 +814,32 @@ namespace ClclModerno
 
         protected override void Dispose(bool disposing) { if (disposing) _tip.Dispose(); base.Dispose(disposing); }
 
-        int VerticalRowHeight { get { return Theme.S(ShowNames ? 40 : 36); } }
-        int ScrollLimit { get { return Vertical ? Math.Max(0, Icons.Count * VerticalRowHeight + Theme.S(12) - Height) : 0; } }
+        public static int RequestedWidth(int requested, int maximum)
+        {
+            int compact = Theme.S(46), named = Theme.S(146);
+            if (requested < Theme.S(90) || maximum < named) return compact;
+            return Math.Max(named, Math.Min(requested, maximum));
+        }
+
+        int VerticalRowHeight { get { return Theme.S(ShowNames ? 44 : 36); } }
+
+        IEnumerable<int> Rows()
+        {
+            bool collapsed = false;
+            for (int i = 0; i < Icons.Count; i++)
+            {
+                string title;
+                if (GroupHeadings.TryGetValue(i, out title))
+                {
+                    yield return ~i;
+                    collapsed = _closedGroups.Contains(title);
+                }
+                if (!collapsed) yield return i;
+            }
+        }
+
+        int ScrollLimit { get { return Vertical ? Math.Max(0, Rows().Count() * VerticalRowHeight + Theme.S(12) - Height) : 0; } }
+        int GripWidth { get { return Vertical && ResizeRequested != null ? Theme.S(7) : 0; } }
 
         public int Current
         {
@@ -820,9 +850,14 @@ namespace ClclModerno
                 _current = value;
                 if (Vertical)
                 {
-                    var slot = Slot(value);
-                    if (slot.Top < 0) _scroll = Math.Max(0, _scroll + slot.Top);
-                    else if (slot.Bottom > Height) _scroll = Math.Min(ScrollLimit, _scroll + slot.Bottom - Height);
+                    int[] rows = Rows().ToArray();
+                    int index = Array.IndexOf(rows, value);
+                    if (index >= 0)
+                    {
+                        var slot = Slot(index, Math.Min(_scroll, ScrollLimit));
+                        if (slot.Top < 0) _scroll = Math.Max(0, _scroll + slot.Top);
+                        else if (slot.Bottom > Height) _scroll = Math.Min(ScrollLimit, _scroll + slot.Bottom - Height);
+                    }
                 }
                 Invalidate();
             }
@@ -833,41 +868,92 @@ namespace ClclModerno
             base.OnMouseWheel(e);
             if (ScrollLimit == 0) return;
             _scroll = Math.Max(0, Math.Min(ScrollLimit, _scroll - e.Delta * VerticalRowHeight / 60));
-            _hover = -1;
+            _hover = NoRow;
             _tip.SetToolTip(this, "");
             Invalidate();
         }
 
-        Rectangle Slot(int i)
+        Rectangle Slot(int i, int scroll)
         {
-            if (Icons.Count == 0) return Rectangle.Empty;
             if (Vertical)
             {
                 int h = VerticalRowHeight;
-                return new Rectangle(0, Theme.S(6) + i * h - Math.Min(_scroll, ScrollLimit), Width, h);
+                return new Rectangle(0, Theme.S(6) + i * h - scroll, Width - GripWidth, h);
             }
-            float w = Math.Min(Theme.S(40), (float)(Width - Theme.S(16)) / Icons.Count);
+            float w = Math.Min(Theme.S(40), (float)(Width - Theme.S(16)) / Math.Max(1, Icons.Count));
             return new Rectangle(Theme.S(8) + (int)(i * w), 0, (int)w, Height);
+        }
+
+        int RowAt(Point point)
+        {
+            int scroll = Math.Min(_scroll, ScrollLimit), index = 0;
+            foreach (int row in Rows())
+                if (Slot(index++, scroll).Contains(point)) return row;
+            return NoRow;
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            _dragClick = false;
+            if (e.Button != MouseButtons.Left || GripWidth == 0 || e.X < Width - GripWidth) return;
+            _dragStartX = PointToScreen(e.Location).X;
+            _dragStartWidth = Width;
+            _resizing = true;
+            _dragClick = true;
+            Capture = true;
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (_resizing) Capture = false;
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            base.OnMouseCaptureChanged(e);
+            if (!Capture) _resizing = false;
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            int h = -1;
-            for (int i = 0; i < Icons.Count; i++) if (Slot(i).Contains(e.Location)) h = i;
-            if (h != _hover)
+            if (_resizing)
             {
-                _hover = h; Invalidate();
-                Cursor = h >= 0 ? Cursors.Hand : Cursors.Default;
-                _tip.SetToolTip(this, h >= 0 && h < Names.Count ? Names[h] : "");
+                ResizeRequested(_dragStartWidth + PointToScreen(e.Location).X - _dragStartX);
+                return;
             }
+            bool grip = GripWidth > 0 && e.X >= Width - GripWidth;
+            int row = grip ? NoRow : RowAt(e.Location);
+            Cursor = grip ? Cursors.VSplit : row != NoRow ? Cursors.Hand : Cursors.Default;
+            if (row == _hover) return;
+            _hover = row;
+            Invalidate();
+            _tip.SetToolTip(this, row == NoRow ? "" : row < 0 ? GroupHeadings[~row] : Names[row]);
         }
 
-        protected override void OnMouseLeave(EventArgs e) { _hover = -1; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            _hover = NoRow;
+            _tip.SetToolTip(this, "");
+            Invalidate();
+        }
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
-            for (int i = 0; i < Icons.Count; i++)
-                if (Slot(i).Contains(e.Location)) { Current = i; if (Picked != null) Picked(i); }
+            if (e.Button != MouseButtons.Left || _dragClick || (GripWidth > 0 && e.X >= Width - GripWidth)) return;
+            int row = RowAt(e.Location);
+            if (row == NoRow) return;
+            if (row < 0)
+            {
+                string title = GroupHeadings[~row];
+                if (!_closedGroups.Add(title)) _closedGroups.Remove(title);
+                _scroll = Math.Min(_scroll, ScrollLimit);
+                Invalidate();
+                return;
+            }
+            Current = row;
+            if (Picked != null) Picked(row);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -881,10 +967,28 @@ namespace ClclModerno
             }
             Theme.Smooth(g);
             int icon = Vertical ? Theme.S(18) : Theme.S(20);
-            for (int i = 0; i < Icons.Count; i++)
+            int scroll = Math.Min(_scroll, ScrollLimit), index = 0;
+            foreach (int i in Rows())
             {
-                var r = Slot(i);
+                var r = Slot(index++, scroll);
                 if (!r.IntersectsWith(ClientRectangle)) continue;
+                if (i < 0)
+                {
+                    string title = GroupHeadings[~i];
+                    bool closed = _closedGroups.Contains(title);
+                    var arrow = new Rectangle(ShowNames ? Theme.S(7) : Theme.S(14), r.Y, ShowNames ? Theme.S(21) : Math.Max(1, r.Width - Theme.S(14)), r.Height);
+                    Theme.DrawNavigationSelection(g, Rectangle.Inflate(r, -Theme.S(3), -Theme.S(5)), false, i == _hover);
+                    Theme.Glyph(g, closed ? "\uE76C" : "\uE70D", arrow, Theme.AccentText);
+                    if (!ShowNames && Icons[~i] != null)
+                    {
+                        var groupIcon = new RectangleF(r.X + Theme.S(4), r.Y + Theme.S(9), Theme.S(14), Theme.S(14));
+                        EmojiData.Draw(g, Icons[~i], groupIcon);
+                    }
+                    if (ShowNames)
+                        Theme.Text1(g, title, Theme.UiBold, Theme.AccentText,
+                            new Rectangle(arrow.Right, r.Y, Math.Max(1, r.Right - arrow.Right - Theme.S(4)), r.Height));
+                    continue;
+                }
                 int bw = Vertical ? Math.Min(Theme.S(30), Math.Max(Theme.S(20), r.Width - Theme.S(10))) : Theme.S(32);
                 int bh = Vertical ? Theme.S(ShowNames ? 32 : 28) : Theme.S(31);
                 var box = new RectangleF(ShowNames ? r.X + Theme.S(8) : r.X + (r.Width - bw) / 2f,
@@ -893,9 +997,10 @@ namespace ClclModerno
                 bool selected = i == _current, hovered = i == _hover;
                 Theme.DrawNavigationSelection(g, box, selected, hovered);
                 if (ShowNames && i < Names.Count)
-                    Theme.Text1(g, Names[i], selected ? Theme.UiBold : Theme.Ui,
+                    TextRenderer.DrawText(g, Names[i], selected ? Theme.UiBold : Theme.Ui,
+                        new Rectangle((int)iconBox.Right + Theme.S(2), r.Y, Math.Max(1, r.Right - (int)iconBox.Right - Theme.S(6)), r.Height),
                         selected ? Theme.AccentText : hovered ? Theme.Text : Theme.SubText,
-                        new Rectangle((int)iconBox.Right + Theme.S(2), r.Y, Math.Max(1, r.Right - (int)iconBox.Right - Theme.S(14)), r.Height));
+                        TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
                 if (Icons[i] != null)
                 {
                     int isz = Math.Min(icon, Math.Max(12, (int)Math.Min(bw, bh) - Theme.S(6)));
@@ -904,7 +1009,12 @@ namespace ClclModerno
                 else
                     Theme.Glyph(g, Theme.GClock, Rectangle.Round(iconBox), i == _current ? Theme.AccentText : Theme.SubText);
             }
-            if (ScrollLimit > 0) Theme.Scrollbar(g, ClientSize, Height + ScrollLimit, Math.Min(_scroll, ScrollLimit), false, false);
+            if (ScrollLimit > 0) Theme.Scrollbar(g, new Size(Width - GripWidth, Height), Height + ScrollLimit, Math.Min(_scroll, ScrollLimit), false, false);
+            if (GripWidth > 0)
+            {
+                int x = Width - GripWidth / 2;
+                g.DrawLine(Theme.PenOf(Theme.Border), x, Height / 2 - Theme.S(12), x, Height / 2 + Theme.S(12));
+            }
             if (Vertical) g.DrawLine(Theme.PenOf(Theme.Border), Width - 1, 0, Width - 1, Height);
             else g.DrawLine(Theme.PenOf(Theme.Border), 0, Height - 1, Width, Height - 1);
         }

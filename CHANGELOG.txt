@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.37
+-------------
+• Categorias de símbolos organizadas em grupos recolhíveis na barra lateral.
+• Divisória arrastável nas categorias de Emojis e Símbolos, na janela principal e no Alt+C.
+
 Versão 1.0.36
 -------------
 • A janela completa reabre na posição em que foi deixada, inclusive em outro monitor.
