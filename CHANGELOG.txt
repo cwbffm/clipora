@@ -1,6 +1,12 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.70
+-------------
+• Símbolos ocupam uma linha quando há espaço e quebram em duas ao estreitar a área.
+• Recentes ganhou destaque e a estrela saiu da barra de Emojis.
+• Refina a seção Configurações na barra lateral.
+
 Versão 1.0.69
 -------------
 • Categorias por ícone no topo: uma linha em Emojis e duas em Símbolos.

@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.69.0")]
-[assembly: AssemblyFileVersion("1.0.69.0")]
+[assembly: AssemblyVersion("1.0.70.0")]
+[assembly: AssemblyFileVersion("1.0.70.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -402,6 +402,16 @@ namespace ClclModerno
                 EmojiCategoryBar.RequestedWidth(Theme.S(110), Theme.S(240)) == Theme.S(146) &&
                 EmojiCategoryBar.RequestedWidth(Theme.S(250), Theme.S(180)) == Theme.S(180));
 
+            using (var categories = new EmojiCategoryBar { WrapHorizontal = true })
+            {
+                categories.Icons = Enumerable.Repeat(EmojiData.All[0], 31).ToList();
+                categories.Width = Theme.S(1024);
+                bool wide = categories.Height == Theme.S(36);
+                categories.Width = Theme.S(580);
+                bool narrow = categories.Height == Theme.S(36) * 2;
+                categories.Width = Theme.S(1024);
+                check("Categorias de símbolos quebram e voltam conforme a largura", wide && narrow && categories.Height == Theme.S(36));
+            }
             var recentSymbols = SymbolData.RecentSection(new Settings { RecentSymbols = "♥\u001F☆\u001F♥" });
             check("Símbolos recentes preservam ordem e removem duplicados",
                 recentSymbols.Items.Select(e => e.Char).SequenceEqual(new[] { "♥", "☆" }) && recentSymbols.Items.All(e => e.IsText));

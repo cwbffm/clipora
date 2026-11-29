@@ -754,13 +754,19 @@ namespace ClclModerno
                 }
                 var r = Slot(i);
                 bool sel = i == _sel, hov = i == _hover || (Focused && Activated != null && i == _keyboardRow);
-                Theme.DrawNavigationSelection(g, r, sel, hov);
-                var fg = sel ? Theme.AccentText : hov ? Theme.Text : Theme.SubText;
+                bool settingsHeader = i == ExpandableRow;
+                bool nested = ExpandableRow >= 0 && i > ExpandableRow;
+                if (settingsHeader && Expanded && !CompactIcons)
+                    Theme.FillAndDrawRound(g, Theme.Surface2, Theme.Border, Rectangle.Inflate(r, -1, -Theme.S(2)), Theme.Sf(8));
+                else Theme.DrawNavigationSelection(g, r, sel, hov);
+                if (nested && Expanded && !CompactIcons)
+                    g.DrawLine(Theme.PenOf(sel ? Theme.Accent : Theme.Border), r.Left + Theme.S(9), r.Top, r.Left + Theme.S(9), r.Bottom);
+                var fg = sel || (settingsHeader && Expanded) ? Theme.AccentText : hov ? Theme.Text : Theme.SubText;
                 int size = Theme.S(18);
                 int iconX = CompactIcons ? r.Left + (r.Width - size) / 2 : r.Left + Theme.S(i > ExpandableRow && ExpandableRow >= 0 ? 19 : 9);
                 if (i == ExpandableRow && !CompactIcons)
                 {
-                    g.DrawLine(Theme.PenOf(Theme.Border), r.Left, r.Top, r.Right, r.Top);
+                    if (!Expanded) g.DrawLine(Theme.PenOf(Theme.Border), r.Left, r.Top, r.Right, r.Top);
                     Theme.Glyph(g, Expanded ? "\uE70D" : "\uE76C",
                         new Rectangle(r.Right - Theme.S(25), r.Top, Theme.S(20), r.Height), Theme.AccentText);
                 }
@@ -770,7 +776,7 @@ namespace ClclModerno
                 {
                     int textX = iconX + size + Theme.S(12);
                     var textBounds = new Rectangle(textX, r.Y, Math.Max(1, r.Right - textX - Theme.S(i == ExpandableRow ? 28 : 8)), r.Height);
-                    TextRenderer.DrawText(g, Items[i], sel ? Theme.UiBold : Theme.Ui, textBounds, fg,
+                    TextRenderer.DrawText(g, Items[i], sel || (settingsHeader && Expanded) ? Theme.UiBold : Theme.Ui, textBounds, fg,
                         TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
                 }
             }

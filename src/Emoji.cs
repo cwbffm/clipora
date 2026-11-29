@@ -900,7 +900,22 @@ namespace ClclModerno
         public int MaxColumns = 2;
         /// <summary>Altura de cada linha em grade (0 = padrão).</summary>
         public int GridRowHeight = 28;
-        public int HorizontalRows = 1;
+        public bool WrapHorizontal, HighlightRecent;
+        int HorizontalRows { get { return WrapHorizontal && Icons.Count > 1 && Width < Theme.S(16) + Icons.Count * Theme.S(29) ? 2 : 1; } }
+
+        internal void RefreshHorizontalLayout()
+        {
+            if (Vertical) return;
+            int height = Theme.S(36) * HorizontalRows;
+            if (Height != height) Height = height;
+            Invalidate();
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            if (WrapHorizontal) RefreshHorizontalLayout();
+        }
         /// <summary>Largura de cada ícone na grade.</summary>
         public int CellWidth = 34;
         public event Action<int> ResizeRequested;
@@ -1121,7 +1136,10 @@ namespace ClclModerno
                     r.Y + (r.Height - bh) / 2f, ShowNames ? Math.Max(1, r.Width - Theme.S(16)) : bw, bh);
                 var iconBox = ShowNames ? new RectangleF(box.X + Theme.S(3), box.Y, bw, box.Height) : box;
                 bool selected = i == _current, hovered = i == _hover;
-                Theme.DrawNavigationSelection(g, box, selected, hovered);
+                bool recent = HighlightRecent && i == 0;
+                if (recent && !selected && !hovered)
+                    Theme.FillAndDrawRound(g, Theme.Surface2, Theme.Border, box, Theme.Sf(9));
+                else Theme.DrawNavigationSelection(g, box, selected, hovered);
                 if (ShowNames && i < Names.Count)
                     TextRenderer.DrawText(g, Names[i], selected ? Theme.UiBold : Theme.Ui,
                         new Rectangle((int)iconBox.Right + Theme.S(2), r.Y, Math.Max(1, r.Right - (int)iconBox.Right - Theme.S(6)), r.Height),
@@ -1133,7 +1151,7 @@ namespace ClclModerno
                     EmojiData.Draw(g, Icons[i], new RectangleF(iconBox.X + (iconBox.Width - isz) / 2f, iconBox.Y + (iconBox.Height - isz) / 2f, isz, isz));
                 }
                 else
-                    Theme.Glyph(g, Theme.GClock, Rectangle.Round(iconBox), i == _current ? Theme.AccentText : Theme.SubText, Theme.IconSmall);
+                    Theme.Glyph(g, Theme.GClock, Rectangle.Round(iconBox), i == _current || recent ? Theme.AccentText : Theme.SubText, Theme.IconSmall);
             }
             if (ScrollLimit > 0) Theme.Scrollbar(g, new Size(Width - GripWidth, Height), Height + ScrollLimit, Math.Min(_scroll, ScrollLimit), false, false);
             if (GripWidth > 0)

@@ -48,7 +48,7 @@ namespace ClclModerno
         readonly Breadcrumb _crumb = new Breadcrumb();
         readonly ItemList _templates = new ItemList();
         readonly EdgePanel _emojiPanel = new EdgePanel();
-        readonly EmojiCategoryBar _cats = new EmojiCategoryBar { DrawEdge = false };
+        readonly EmojiCategoryBar _cats = new EmojiCategoryBar { DrawEdge = false, HighlightRecent = true };
         readonly EmojiGrid _grid = new EmojiGrid();
         readonly PreviewPane _preview;
         readonly Footer _footer = new Footer();
@@ -166,9 +166,17 @@ namespace ClclModerno
             _header.CloseClicked += HidePopup;
             _header.BackClicked += () => { if (_settings != null) _settings.LeavePage(); };
             _header.MinimizeClicked += HidePopup;
-            _split.Dragged += dx => { if (_splitStartW == 0) _splitStartW = PreviewWidth; int maxP = MaxPreviewWidth; _store.Settings.PreviewW = Math.Max(MinPreviewWidth, Math.Min(maxP, _splitStartW - dx)); PerformLayout(); Update(); };
+            _split.Dragged += dx =>
+            {
+                if (_splitStartW == 0) _splitStartW = PreviewWidth;
+                int width = Math.Max(MinPreviewWidth, Math.Min(MaxPreviewWidth, _splitStartW - dx));
+                if (_tabs.Selected == TabSymbols) _symbolPreviewWidth = width;
+                else _store.Settings.PreviewW = width;
+                PerformLayout();
+                Update();
+            };
             _split.DragEnded += () => { _splitStartW = 0; if (DataChanged != null) DataChanged(); };
-            _split.Reset += () => { _store.Settings.PreviewW = 0; PerformLayout(); Invalidate(true); if (DataChanged != null) DataChanged(); };
+            _split.Reset += () => { if (_tabs.Selected == TabSymbols) _symbolPreviewWidth = 0; else _store.Settings.PreviewW = 0; PerformLayout(); Invalidate(true); if (DataChanged != null) DataChanged(); };
             _navSplit.Dragged += dx => { if (_navSplitStartW == 0) _navSplitStartW = NavWidth; int maxN = MaxNavWidth; _store.Settings.SidebarW = Math.Max(MinNavWidth, Math.Min(maxN, _navSplitStartW + dx)); PerformLayout(); Update(); };
             _navSplit.DragEnded += () => { _navSplitStartW = 0; if (DataChanged != null) DataChanged(); };
             _navSplit.Reset += () => { _store.Settings.SidebarW = 0; PerformLayout(); Invalidate(true); if (DataChanged != null) DataChanged(); };
@@ -343,7 +351,7 @@ namespace ClclModerno
             _columns.Visible = Theme.Compact;
             _header.Height = Theme.S(36); _tabs.Height = Theme.S(40); _search.Height = Theme.S(SearchBox.PanelHeight);
             _search.Box.Font = Theme.Ui;
-            _cats.Height = Theme.S(36) * _cats.HorizontalRows; _crumb.Height = Theme.S(36); _split.Width = Theme.S(10); _navSplit.Width = Theme.S(10);
+            _cats.RefreshHorizontalLayout(); _crumb.Height = Theme.S(36); _split.Width = Theme.S(10); _navSplit.Width = Theme.S(10);
             _menu.Font = Theme.Ui;
             _preview.Rescale();
             MinimumSize = new Size(MinW, MinH);
@@ -631,13 +639,16 @@ namespace ClclModerno
         int MaxNavWidth { get { return Math.Max(MinNavTextWidth, Math.Min(Theme.S(300), ClientSize.Width - PreviewWidth - MinListWidth - Theme.S(16))); } }
         int MinW { get { return NavWidth + MinListWidth + (PreviewOn ? MinPreviewWidth : 0) + Theme.S(24); } }
         int MinH { get { return Theme.S(420); } }
+        int _symbolPreviewWidth;
         int PreviewWidth
         {
             get
             {
                 if (!PreviewOn) return 0;
                 if (_tabs.Selected >= TabEmoji)
-                    return Math.Max(MinPreviewWidth, Math.Min(Theme.S(320), ClientSize.Width / 4));
+                    return _tabs.Selected == TabSymbols && _symbolPreviewWidth > 0
+                        ? Math.Min(MaxPreviewWidth, _symbolPreviewWidth)
+                        : Math.Max(MinPreviewWidth, Math.Min(Theme.S(320), ClientSize.Width / 4));
                 // limite pela lateral recolhida: usar NavWidth aqui faria NavWidth -> CanExpandNav -> PreviewWidth em laço infinito
                 int max = Math.Max(MinPreviewWidth, Math.Min(Math.Max(Theme.S(Maximized ? 960 : 720), (int)(ClientSize.Width * 0.62)),
                     ClientSize.Width - MinNavWidth - MinListWidth - Theme.S(16)));
@@ -664,7 +675,7 @@ namespace ClclModerno
             }
         }
         /// <summary>Divisória entre a lista e a prévia: só no Histórico e em Modelos (Emojis e Símbolos ficam sem ela).</summary>
-        bool SplitWanted { get { return PreviewOn && _embedded == null && _tabs.Selected < TabEmoji; } }
+        bool SplitWanted { get { return PreviewOn && _embedded == null && _tabs.Selected != TabEmoji; } }
         int ListWidth { get { return ClientSize.Width - PreviewWidth; } }
         bool _applyingSize;
 
@@ -1102,7 +1113,7 @@ namespace ClclModerno
             var current = _catalogSections[index];
             var result = new List<EmojiSection>();
             var recent = _catalogSections[0];
-            if (index > 1 && recent.Items.Count > 0 && !recent.Wide) result.Add(recent);
+            if (index > 0 && recent.Items.Count > 0 && !recent.Wide) result.Add(recent);
             result.Add(current.SingleRow ? new EmojiSection { Title = current.Title, Items = current.Items, Wide = current.Wide } : current);
             _grid.SetSections(result, keep);
         }
@@ -1118,13 +1129,12 @@ namespace ClclModerno
             }
             _catalogSections = sections;
             int index = symbols ? _symbolCategory : _emojiCategory;
-            if (index < 0 || index >= sections.Count) index = Math.Min(symbols ? 1 : 2, sections.Count - 1);
+            if (index < 0 || index >= sections.Count) index = Math.Min(1, sections.Count - 1);
             _cats.Names = sections.Select(section => section.Title).ToList();
             _cats.Icons = sections.Select((section, i) => i == 0 ? null :
-                symbols ? SymbolData.CategoryIcon(section) :
-                i == 1 ? new EmojiEntry { Char = "★", IsText = true } : section.Items.FirstOrDefault()).ToList();
-            _cats.HorizontalRows = symbols ? 2 : 1;
-            _cats.Height = Theme.S(36) * _cats.HorizontalRows;
+                symbols ? SymbolData.CategoryIcon(section) : section.Items.FirstOrDefault()).ToList();
+            _cats.WrapHorizontal = symbols;
+            _cats.RefreshHorizontalLayout();
             _cats.Current = index;
             _cats.Invalidate();
             RenderCategory(index, keep);
@@ -1134,7 +1144,7 @@ namespace ClclModerno
         {
             if (q.Length > 0)
                 SetCatalog(null, new List<EmojiSection> { new EmojiSection { Title = I18n.F("Resultados para “{0}”", q), Items = EmojiData.Search(q, _store.Settings.SkinTone) } }, false, keep);
-            else SetCatalog(EmojiData.Browse(_store.Settings, true).ToList(), null, false, keep);
+            else SetCatalog(EmojiData.Browse(_store.Settings, true).Where((section, index) => index != 1).ToList(), null, false, keep);
         }
 
         void BuildSymbolSections(string q, bool keep)
