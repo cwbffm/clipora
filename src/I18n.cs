@@ -110,7 +110,40 @@ namespace ClclModerno
             Dictionary<string, string> map;
             if (!Maps.TryGetValue(ActiveLang, out map)) return pt;
             string v;
-            return map.TryGetValue(pt, out v) ? v : pt;
+            if (map.TryGetValue(pt, out v)) return v;
+            if (Misses != null) lock (Misses) Misses.Add(pt);
+            return pt;
+        }
+
+        /// <summary>Diagnóstico (só nas prévias/testes): textos pedidos sem tradução no idioma ativo.</summary>
+        public static HashSet<string> Misses = Environment.GetEnvironmentVariable("CLIPORA_I18N_LOG") == "1" ? new HashSet<string>(StringComparer.Ordinal) : null;
+
+        static readonly Dictionary<string, Dictionary<string, string>> Reverse = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Troca de idioma ao vivo: recebe um texto já traduzido para <paramref name="fromLang"/> e devolve o mesmo
+        /// texto no idioma ativo. Textos que não vieram da tradução (nomes, caminhos) voltam iguais.
+        /// </summary>
+        public static string Retranslate(string text, string fromLang)
+        {
+            if (string.IsNullOrEmpty(text) || fromLang == ActiveLang) return text;
+            string key = text;
+            if (fromLang != "pt-BR")
+            {
+                Dictionary<string, string> rev;
+                if (!Reverse.TryGetValue(fromLang, out rev))
+                {
+                    rev = new Dictionary<string, string>(StringComparer.Ordinal);
+                    Dictionary<string, string> map;
+                    if (Maps.TryGetValue(fromLang, out map))
+                        foreach (var kv in map) if (!rev.ContainsKey(kv.Value)) rev[kv.Value] = kv.Key;
+                    Reverse[fromLang] = rev;
+                }
+                string k;
+                if (!rev.TryGetValue(text, out k)) return text;
+                key = k;
+            }
+            return T(key);
         }
 
         /// <summary>Traduz uma string de formato PT-BR e aplica string.Format.</summary>
@@ -150,6 +183,15 @@ namespace ClclModerno
         /// <summary>Textos revisados na 1.0.59: avisos, atualização, modelos, captura e categorias de símbolos.</summary>
         static void PopulateMore()
         {
+            A("Cinza Fosco", null, "Matte Gray", "Gris mate", "Gris mat", "Mattgrau", "Grigio opaco", "哑光灰", "マットグレー", "Матовый серый");
+            A("Grafite Âmbar", null, "Amber Graphite", "Grafito ámbar", "Graphite ambré", "Graphit Bernstein", "Grafite ambra", "琥珀石墨", "アンバーグラファイト", "Янтарный графит");
+            A("Preto", null, "Black", "Negro", "Noir", "Schwarz", "Nero", "黑色", "ブラック", "Чёрный");
+            A("Branco", null, "White", "Blanco", "Blanc", "Weiß", "Bianco", "白色", "ホワイト", "Белый");
+            A("Vermelho", null, "Red", "Rojo", "Rouge", "Rot", "Rosso", "红色", "レッド", "Красный");
+            A("Ciano", null, "Cyan", "Cian", "Cyan", "Cyan", "Ciano", "青色", "シアン", "Голубой");
+            A("Amarelo", null, "Yellow", "Amarillo", "Jaune", "Gelb", "Giallo", "黄色", "イエロー", "Жёлтый");
+            A("Voltar", null, "Back", "Volver", "Retour", "Zurück", "Indietro", "返回", "戻る", "Назад");
+            A("Voltar ao histórico (salva as alterações)", "Voltar ao histórico (guarda as alterações)", "Back to history (saves changes)", "Volver al historial (guarda los cambios)", "Retour à l'historique (enregistre les modifications)", "Zurück zum Verlauf (speichert Änderungen)", "Torna alla cronologia (salva le modifiche)", "返回历史记录（保存更改）", "履歴に戻る（変更を保存）", "Назад к истории (сохраняет изменения)");
             A("Itens no Alt+C", null, "Items in Alt+C", "Elementos en Alt+C", "Éléments dans Alt+C", "Elemente in Alt+C", "Elementi in Alt+C", "Alt+C 中的项目", "Alt+C の項目", "Элементы в Alt+C");
             A("Os mais recentes aparecem na tela inicial; acima disso vão para “Mais histórico ›”.", "Os mais recentes aparecem no ecrã inicial; acima disso vão para “Mais histórico ›”.", "The most recent show on the first screen; the rest go to “More history ›”.", "Los más recientes aparecen en la pantalla inicial; el resto va a “Más historial ›”.", "Les plus récents s'affichent sur l'écran d'accueil ; les autres vont dans « Plus d'historique › ».", "Die neuesten erscheinen auf der Startansicht, der Rest unter „Mehr Verlauf ›“.", "I più recenti appaiono nella schermata iniziale; gli altri vanno in “Altra cronologia ›”.", "最新的项目显示在首屏，其余放入“更多历史 ›”。", "新しいものが最初の画面に表示され、それ以外は「その他の履歴 ›」に入ります。", "Самые новые — на первом экране, остальные — в «Ещё история ›».");
             A("Na tela inicial", "No ecrã inicial", "On first screen", "En la pantalla inicial", "Sur l'écran d'accueil", "Auf der Startansicht", "Nella schermata iniziale", "首屏显示", "最初の画面", "На первом экране");

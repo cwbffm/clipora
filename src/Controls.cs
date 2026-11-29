@@ -780,7 +780,7 @@ namespace ClclModerno
             Theme.Text1(g, Caption, Theme.UiBold, Theme.Text, new Rectangle(Theme.S(38), 0, Math.Max(1, MinRect.Left - Theme.S(46)), Height));
             if (Caption == "Clipora" && Theme.Preset >= 0 && Theme.Preset < Theme.PresetNames.Length)
             {
-                string pill = Theme.PresetNames[Theme.Preset];
+                string pill = I18n.T(Theme.PresetNames[Theme.Preset]);
                 int pw = TextRenderer.MeasureText(g, pill, Theme.BadgeFont, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(12);
                 int px = Theme.S(38) + capW + Theme.S(10);
                 if (px + pw < MinRect.Left - Theme.S(10))

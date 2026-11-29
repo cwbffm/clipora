@@ -1,6 +1,14 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.61
+-------------
+• Trocar o idioma nas Configurações traduz na hora todas as páginas: botões, opções, seletores, cores e tons de pele (antes parte da Aparência ficava em português até reabrir).
+• Nomes dos temas e das cores traduzidos (Mint Green, Matte Gray, Amber Graphite, Black, White…), inclusive no selo do título da janela.
+• Novo botão Voltar nas Configurações: guarda as alterações e volta ao histórico, sem precisar do Cancelar.
+• As Configurações abrem sem espera: ficam montadas em segundo plano enquanto a janela está parada e são refeitas se algo mudar.
+• Menu rápido e demais páginas com mais respiro entre os cartões e as seções.
+
 Versão 1.0.60
 -------------
 • As barras laterais da janela e das Configurações não viram mais só ícones: a largura acompanha o tamanho dos nomes no idioma escolhido, sem cortar texto. As categorias de Emojis e Símbolos ficam entre as abas e os botões de baixo, sem sobrepor nada.

@@ -62,6 +62,7 @@ namespace ClclModerno
             _popup.PasteText += (text, mode) => OnPasteText(text, mode);
             _popup.PasteTextWithCursor += (text, mode, back) => OnPasteText(text, mode, default(IntPtr), back);
             _popup.OpenSettings += ShowSettings;
+            _popup.VisibleChanged += (s, e) => { if (_popup.Visible) ScheduleWarmSettings(); }; // Configurações prontas antes do clique
             HotkeyBox.EditingChanged += OnHotkeyEditingChanged;
             _popup.DataChanged += ScheduleSave;
             // avisado pelo Windows quando a janela ativa muda, em vez de verificar 4 vezes por segundo
@@ -954,14 +955,63 @@ namespace ClclModerno
 
         // ---------------- Configurações ----------------
         bool _settingsOpen;
+        SettingsForm _warmSettings;
+        string _warmKey;
+        System.Windows.Forms.Timer _warmTimer;
+
+        /// <summary>O que, se mudar, deixa umas Configurações já montadas desatualizadas.</summary>
+        string SettingsKey()
+        {
+            var lines = _store.SettingsText().Split('\n').Where(l => !(l.StartsWith("LastTab=") || l.StartsWith("Recent") || l.StartsWith("Fav") ||
+                l.StartsWith("Popup") || l.StartsWith("Preview") || l.StartsWith("Sidebar") || l.StartsWith("SyncStamp") || l.StartsWith("Settings") || l.StartsWith("SkinTone")));
+            return string.Join("\n", lines) + "|" + I18n.ActiveLang + "|" + _store.Templates.Count + "|" + _store.Folders.Count + "|" + Theme.Scale;
+        }
+
+        /// <summary>
+        /// Monta as Configurações em segundo plano (quando a janela está parada) para abrirem na hora.
+        /// Se algo mudar antes do clique, a versão pronta é descartada e montada de novo.
+        /// </summary>
+        void ScheduleWarmSettings()
+        {
+            if (_warmTimer == null)
+            {
+                _warmTimer = new System.Windows.Forms.Timer { Interval = 1500 };
+                _warmTimer.Tick += (s, e) =>
+                {
+                    _warmTimer.Stop();
+                    if (_settingsOpen || _popup == null || _popup.IsDisposed) return;
+                    try
+                    {
+                        string key = SettingsKey();
+                        if (_warmSettings != null && _warmKey == key) return;
+                        if (_warmSettings != null) { _warmSettings.Dispose(); _warmSettings = null; }
+                        var f = new SettingsForm(_store) { InstallUpdate = InstallUpdate };
+                        f.CreateControl();
+                        _warmSettings = f; _warmKey = key;
+                    }
+                    catch { _warmSettings = null; }
+                };
+            }
+            _warmTimer.Stop();
+            _warmTimer.Start();
+        }
+
         /// <summary>Abre as Configurações DENTRO da janela principal (não em janela separada).</summary>
         void ShowSettings()
         {
             if (_settingsOpen) { _popup.BringToFrontNow(); return; }
             _settingsOpen = true;
+            if (_warmTimer != null) _warmTimer.Stop();
             bool wasHidden = !_popup.Visible;
             bool previewBefore = _store.Settings.ShowPreview;
-            var f = new SettingsForm(_store) { InstallUpdate = InstallUpdate };
+            SettingsForm f;
+            if (_warmSettings != null && !_warmSettings.IsDisposed && _warmKey == SettingsKey()) f = _warmSettings;
+            else
+            {
+                if (_warmSettings != null) _warmSettings.Dispose();
+                f = new SettingsForm(_store) { InstallUpdate = InstallUpdate };
+            }
+            _warmSettings = null;
             Action<SettingsForm> onClosed = null;
             onClosed = done =>
             {
@@ -995,6 +1045,7 @@ namespace ClclModerno
                     _settingsOpen = false;
                     ScheduleSave();
                     _popup.AfterSettings(previewBefore != _store.Settings.ShowPreview);
+                    ScheduleWarmSettings();
                 }
             };
             _popup.SettingsClosed += onClosed;

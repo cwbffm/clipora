@@ -530,6 +530,12 @@ namespace ClclModerno
 
         public void SaveSettings()
         {
+            SafeWrite(P("config.ini"), Encoding.UTF8.GetBytes(SettingsText()));
+        }
+
+        /// <summary>As configurações no formato do config.ini (também usado para saber se algo mudou).</summary>
+        public string SettingsText()
+        {
             var s = Settings;
             var sb = new StringBuilder();
             sb.AppendLine("; Clipora - configurações");
@@ -603,7 +609,7 @@ namespace ClclModerno
             sb.AppendLine("SettingsMaximized=" + (s.SettingsMaximized ? 1 : 0));
             sb.AppendLine("PopupH=" + s.PopupH);
             sb.AppendLine("CaptureFolder=" + s.CaptureFolder);
-            SafeWrite(P("config.ini"), Encoding.UTF8.GetBytes(sb.ToString()));
+            return sb.ToString();
         }
 
         // ---------- Histórico (binário) ----------

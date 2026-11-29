@@ -137,7 +137,9 @@ namespace ClclModerno
                 int i = _lang.SelectedIndex;
                 if (i >= 0 && i < I18n.Codes.Length)
                 {
+                    string fromLang = I18n.ActiveLang;
                     I18n.SetLang(I18n.Codes[i]);
+                    RetranslateTree(_nav.Parent ?? (Control)this, fromLang);
                     Text = I18n.T("Configurações — Clipora");
                     _nav.Items = new[] { I18n.T("Geral"), I18n.T("Aparência"), I18n.T("Menu rápido"), I18n.T("Histórico e privacidade"), I18n.T("Modelos e pastas"), I18n.T("Captura de tela"), I18n.T("Sobre") };
                     _nav.Groups = new[] { I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("SISTEMA") };
@@ -273,7 +275,8 @@ namespace ClclModerno
             themeCard.Controls.Add(accentRow);
             _accent.Location = new Point(0, Theme.S(5));
             var rgbBtn = new DarkButton { Text = I18n.T("Cor RGB…"), Glyph = "" };
-            rgbBtn.SetBounds(_accent.Right + Theme.S(10), Theme.S(10), Theme.S(106), Theme.S(34));
+            // largura pelo texto no idioma atual (sem cortar "Cor RGB…")
+            rgbBtn.SetBounds(_accent.Right + Theme.S(10), Theme.S(10), Math.Max(Theme.S(106), TextRenderer.MeasureText(rgbBtn.Text, Theme.Ui).Width + Theme.S(52)), Theme.S(34));
             rgbBtn.Click += (o, e) => pickRgb();
             accentRow.Controls.AddRange(new Control[] { _accent, rgbBtn });
             accentRow.Resize += (sender, e) =>
@@ -553,9 +556,9 @@ namespace ClclModerno
             _snipKey.ValueChanged += (o, e) => syncAllHotkeys(_hotkey.Mods, _hotkey.Key);
             y = Block(pg, y, "Estilo de atalho para abrir", "O padrão é Alt + C. Escolha um atalho rápido ou defina o seu sem conflitar com outros comandos.", _mHotPreset);
             y = Row(pg, y, "Tecla personalizada", "Clique no campo e pressione a combinação desejada (ex.: Alt + C, Ctrl + Q…).", _mHotkey, Theme.S(170));
-            hotStatus.SetBounds(Theme.S(28), y - Theme.S(6), pg.Width - Theme.S(76), Theme.S(22));
+            hotStatus.SetBounds(Theme.S(32), y - Theme.S(4), pg.Width - Theme.S(80), Theme.S(22));
             hotStatus.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            pg.Controls.Add(hotStatus); y += Theme.S(24);
+            pg.Controls.Add(hotStatus); y += Theme.S(30);
             syncAllHotkeys(s.HotkeyMods, s.HotkeyKey);
 
             y = SectionTitle(pg, y, "Itens exibidos");
@@ -781,6 +784,16 @@ namespace ClclModerno
             cancel.Click += (o, e) => Complete(false);
             ok.Anchor = cancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             _bar.Controls.Add(ok); _bar.Controls.Add(cancel);
+            // voltar ao histórico sem procurar o Cancelar: guarda o que foi alterado e fecha as Configurações
+            var back = new DarkButton { Text = I18n.T("Voltar"), Glyph = "\uE72B" };
+            Action sizeBack = () => back.SetBounds(Theme.S(24), Theme.S(14), Math.Max(Theme.S(110), TextRenderer.MeasureText(back.Text, Theme.Ui).Width + Theme.S(54)), Theme.S(36));
+            sizeBack();
+            back.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            back.Click += (o, e) => Complete(true);
+            var backTip = new ToolTip();
+            backTip.SetToolTip(back, I18n.T("Voltar ao histórico (salva as alterações)"));
+            _rebindLang.Add(() => { back.Text = I18n.T("Voltar"); sizeBack(); backTip.SetToolTip(back, I18n.T("Voltar ao histórico (salva as alterações)")); });
+            _bar.Controls.Add(back);
             Controls.Add(_bar);
 
             _navSplit.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
@@ -903,7 +916,7 @@ namespace ClclModerno
             label.SetBounds(Theme.S(28), y + Theme.S(4), page.ClientSize.Width - Theme.S(76), Theme.S(20));
             label.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             page.Controls.Add(label);
-            return label.Bottom + Theme.S(8);
+            return label.Bottom + Theme.S(10);
         }
 
         /// <summary>Altura que o texto de descrição ocupa na largura dada (para os cartões terem o tamanho do conteúdo).</summary>
@@ -968,7 +981,7 @@ namespace ClclModerno
             card.SizeChanged += (sender, e) => layout();
             layout();
             _rebindLang.Add(AutoGrow(card, heightFor));
-            return card.Bottom + Theme.S(8);
+            return card.Bottom + Theme.S(12);
         }
 
         int Block(Panel page, int y, string title, string desc, Control control)
@@ -995,7 +1008,7 @@ namespace ClclModerno
             card.SizeChanged += (sender, e) => layout();
             layout();
             _rebindLang.Add(AutoGrow(card, heightFor));
-            return card.Bottom + Theme.S(8);
+            return card.Bottom + Theme.S(12);
         }
 
         Tuple<Label, Label> AddSettingLabels(Panel card, string title, string desc, Control control)
@@ -1098,6 +1111,31 @@ namespace ClclModerno
             return card.Bottom + Theme.S(10);
         }
 
+        /// <summary>
+        /// Troca de idioma sem reabrir: percorre todos os controles da página e retraduz textos, opções e nomes
+        /// (botões, seletores, tons, cores) que não têm uma ação própria de troca de idioma.
+        /// </summary>
+        static void RetranslateTree(Control root, string fromLang)
+        {
+            if (root == null) return;
+            foreach (Control c in root.Controls)
+            {
+                if (!(c is TextBoxBase) && !(c is NumericUpDown) && !string.IsNullOrEmpty(c.Text)) c.Text = I18n.Retranslate(c.Text, fromLang);
+                if (!string.IsNullOrEmpty(c.AccessibleName)) c.AccessibleName = I18n.Retranslate(c.AccessibleName, fromLang);
+                foreach (var name in new[] { "Options", "Names" })
+                {
+                    var f = c.GetType().GetField(name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+                    var p = f == null ? c.GetType().GetProperty(name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance) : null;
+                    var arr = (f != null ? f.GetValue(c) : p != null && p.CanRead && p.CanWrite ? p.GetValue(c, null) : null) as string[];
+                    if (arr == null) continue;
+                    var next = arr.Select(t => I18n.Retranslate(t, fromLang)).ToArray();
+                    if (f != null) f.SetValue(c, next); else p.SetValue(c, next, null);
+                }
+                c.Invalidate();
+                RetranslateTree(c, fromLang);
+            }
+        }
+
         /// <summary>Um cartão só para os itens do Alt+C: quantos na tela inicial e o total, lado a lado.</summary>
         int ItemsCard(Panel page, int y)
         {
@@ -1129,7 +1167,7 @@ namespace ClclModerno
             };
             card.SizeChanged += (sender, e) => layout();
             layout();
-            return card.Bottom + Theme.S(8);
+            return card.Bottom + Theme.S(12);
         }
 
         Panel SettingsCard(Panel parent, int y, int height)

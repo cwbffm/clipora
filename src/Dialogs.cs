@@ -807,7 +807,7 @@ namespace ClclModerno
             qLbl.SetBounds(m, qy, ClientSize.Width - m * 2, Theme.S(16));
             Controls.Add(qLbl);
             _quick.Colors = QuickPalette;
-            _quick.Names = new[] { "Verde Menta", "Laranja", "Azul", "Roxo", "Rosa", "Vermelho", "Ciano", "Amarelo" };
+            _quick.Names = I18n.TA(new[] { "Verde Menta", "Laranja", "Azul", "Roxo", "Rosa", "Vermelho", "Ciano", "Amarelo" });
             _quick.Height = Theme.S(26);
             _quick.SetBounds(m, qy + Theme.S(20), ClientSize.Width - m * 2, Theme.S(26));
             _quick.Selected = -1;

@@ -304,7 +304,7 @@ namespace ClclModerno
                     Theme.Glyph(g, "\uE72E", icon, sel ? Theme.AccentText : Theme.SubText, Theme.IconSmall);
                     labelX = icon.Right + Theme.S(4);
                 }
-                TextRenderer.DrawText(g, Theme.PresetNames[preset], sel ? Theme.UiBold : Theme.Small,
+                TextRenderer.DrawText(g, I18n.T(Theme.PresetNames[preset]), sel ? Theme.UiBold : Theme.Small,
                     new Rectangle(labelX, mini.Bottom + Theme.S(2), Math.Max(1, r.Right - labelX - Theme.S(4)), r.Bottom - mini.Bottom - Theme.S(3)),
                     sel ? Theme.AccentText : Theme.SubText,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);

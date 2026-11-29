@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.60.0")]
-[assembly: AssemblyFileVersion("1.0.60.0")]
+[assembly: AssemblyVersion("1.0.61.0")]
+[assembly: AssemblyFileVersion("1.0.61.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -767,6 +767,7 @@ namespace ClclModerno
                 Save(host, Path.Combine(outDir, "painel_simbolos_" + cw + ".png"));
                 host.Close();
             }
+            if (I18n.Misses != null) { var dump = new List<string>(); lock (I18n.Misses) dump.AddRange(I18n.Misses); File.WriteAllLines(Path.Combine(outDir, "i18n_misses_menu.txt"), dump.ToArray()); }
             if (Environment.GetEnvironmentVariable("ONLY_MENU") == "1") return;
             // configurações dentro da janela + filtros em janela estreita e larga
             foreach (int pw in new[] { 900, 1300 })
@@ -798,6 +799,20 @@ namespace ClclModerno
                     // valida: trocar de página, salvar e voltar ao histórico
                     var navE = (SideNav)typeof(SettingsForm).GetField("_nav", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(sfe);
                     for (int pg = 0; pg < 7; pg++) { navE.Selected = pg; Application.DoEvents(); Save(pe, Path.Combine(outDir, "opcoes_pagina" + pg + ".png")); }
+                    if (I18n.Misses != null)
+                    {
+                        // textos visíveis que parecem português com o idioma em inglês (não passaram pela tradução)
+                        var pt = new List<string>();
+                        Action<Control> walk = null;
+                        walk = c =>
+                        {
+                            foreach (var t in new[] { c.Text, c.AccessibleName })
+                                if (!string.IsNullOrEmpty(t) && System.Text.RegularExpressions.Regex.IsMatch(t, @"[ãõçáéíóúâêô]|\b(de|do|da|para|com|sem|ou|no|na|em|um|uma)\b")) pt.Add(c.GetType().Name + ": " + t.Replace("\n", " "));
+                            foreach (Control ch in c.Controls) walk(ch);
+                        };
+                        walk(pe);
+                        File.WriteAllLines(Path.Combine(outDir, "i18n_pt_visivel.txt"), pt.Distinct().ToArray());
+                    }
                     sfe.Finish(true);
                     Application.DoEvents(); Application.DoEvents();
                     Console.WriteLine("configurações fecharam: " + closedEvt + " · embutido ainda? " + pe.HasEmbedded);
@@ -820,6 +835,7 @@ namespace ClclModerno
             Theme.Mode = ThemeMode.Dark; Theme.Apply();
             using (var b = Theme.AppBitmap(256)) b.Save(Path.Combine(outDir, "icon.png"), ImageFormat.Png);
             foreach (int sz in new[] { 16, 20, 24, 32, 48 }) using (var b = Theme.AppBitmap(sz)) b.Save(Path.Combine(outDir, "icon" + sz + ".png"), ImageFormat.Png);
+            if (I18n.Misses != null) { var dump = new List<string>(); lock (I18n.Misses) dump.AddRange(I18n.Misses); File.WriteAllLines(Path.Combine(outDir, "i18n_misses.txt"), dump.ToArray()); }
         }
 
         static void Save(Control c, string path)
