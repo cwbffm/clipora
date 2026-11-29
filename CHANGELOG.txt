@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.23
+-------------
+• Cartão de prévia do Alt+C com cantos arredondados e cores do tema ativo.
+• A prévia de texto preserva as quebras de linha e ajusta sua altura ao conteúdo. A prévia de imagem separa a miniatura da legenda.
+
 Versão 1.0.22
 -------------
 • A prévia de imagens no Alt+C abre após uma breve pausa e cancela o carregamento ao sair da linha antes de abrir.

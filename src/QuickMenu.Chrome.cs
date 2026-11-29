@@ -553,6 +553,18 @@ namespace ClclModerno
             string _caption, _text;
             readonly Timer _hoverDelay = new Timer { Interval = 550 };
             Action _pendingPreview;
+            const TextFormatFlags BodyFlags = TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis |
+                TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+
+            protected override void OnSizeChanged(EventArgs e)
+            {
+                base.OnSizeChanged(e);
+                if (Width < 2 || Height < 2) return;
+                var oldRegion = Region;
+                using (var outline = Theme.Round(new RectangleF(0, 0, Width, Height), Theme.S(12)))
+                    Region = new Region(outline);
+                if (oldRegion != null) oldRegion.Dispose();
+            }
             public PreviewTip()
             {
                 FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; TopMost = true;
@@ -587,7 +599,7 @@ namespace ClclModerno
             {
                 int length = Math.Min(260, value.Length);
                 if (length < value.Length && char.IsHighSurrogate(value[length - 1])) length--;
-                _text = value.Substring(0, length).Replace("\r", " ").Replace("\n", " ").Trim();
+                _text = value.Substring(0, length).Replace("\r\n", "\n").Replace("\r", "\n").Trim();
                 if (length < value.Length) _text += "…";
                 var area = Screen.FromRectangle(near).WorkingArea;
                 int gap = Theme.S(8);
@@ -595,7 +607,10 @@ namespace ClclModerno
                 bool right = rightRoom >= Theme.S(280) || rightRoom >= leftRoom;
                 int width = Math.Min(Theme.S(350), right ? rightRoom : leftRoom);
                 if (width < Theme.S(155)) return;
-                int height = Theme.S(84);
+                int textWidth = width - Theme.S(28);
+                int measured = TextRenderer.MeasureText(_text, Theme.Ui, new Size(textWidth, int.MaxValue), BodyFlags).Height;
+                int height = Math.Min(area.Height, Math.Max(Theme.S(44), Math.Min(Theme.S(132), measured + Theme.S(24))));
+                if (height <= Theme.S(24)) return;
                 Bounds = new Rectangle(right ? near.Right + gap : near.Left - gap - width,
                     Math.Max(area.Top, Math.Min(near.Top, area.Bottom - height)), width, height);
                 Invalidate();
@@ -606,7 +621,7 @@ namespace ClclModerno
             {
                 if (item.ImagePng == null) return;
                 var area = Screen.FromRectangle(near).WorkingArea;
-                int gap = Theme.S(8), pad = Theme.S(8), footer = Theme.S(24);
+                int gap = Theme.S(8), pad = Theme.S(12), footer = Theme.S(26);
                 int leftRoom = near.Left - area.Left - gap;
                 int rightRoom = area.Right - near.Right - gap;
                 bool right = rightRoom >= Theme.S(296) || rightRoom >= leftRoom;
@@ -672,18 +687,22 @@ namespace ClclModerno
             {
                 var g = e.Graphics;
                 g.Clear(Theme.Surface);
-                g.DrawRectangle(Theme.PenOf(Theme.Border), 0, 0, Width - 1, Height - 1);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Theme.DrawRound(g, Theme.Border, new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), Theme.S(12));
                 if (_text != null)
                 {
-                    var body = new Rectangle(Theme.S(10), Theme.S(9), Width - Theme.S(20), Height - Theme.S(18));
+                    Theme.FillRound(g, Theme.Accent, new RectangleF(Theme.S(6), Theme.S(12), Theme.S(2), Height - Theme.S(24)), Theme.S(1));
+                    var body = new Rectangle(Theme.S(14), Theme.S(12), Width - Theme.S(28), Height - Theme.S(24));
                     TextRenderer.DrawText(g, _text, Theme.Ui, body, Theme.Text,
-                        TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                        BodyFlags);
                     return;
                 }
                 if (_img == null) return;
-                int pad = Theme.S(8);
-                var box = new Rectangle(pad, pad, Width - pad * 2, Height - pad * 2 - Theme.S(24));
+                int pad = Theme.S(12);
+                var box = new Rectangle(pad, pad, Width - pad * 2, _img.Height);
                 g.DrawImageUnscaled(_img, box.X + (box.Width - _img.Width) / 2, box.Y);
+                int divider = box.Bottom + Theme.S(6);
+                g.DrawLine(Theme.PenOf(Theme.Border), pad, divider, Width - pad, divider);
                 TextRenderer.DrawText(g, _caption, Theme.Small, new Rectangle(pad, Height - pad - Theme.S(20), Width - pad * 2, Theme.S(20)), Theme.SubText,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
             }
