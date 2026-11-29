@@ -305,8 +305,8 @@ namespace ClclModerno
                 if (wantS)
                 {
                     var hits = SymbolData.Search(q);
-                    var plain = hits.Where(x => x.Char.Length <= 2).ToList();
-                    var wide = hits.Where(x => x.Char.Length > 2).ToList();
+                    var plain = hits.Where(x => !SymbolData.IsKaomoji(x.Char)).ToList();
+                    var wide = hits.Where(x => SymbolData.IsKaomoji(x.Char)).ToList();
                     if (plain.Count > 0) sections.Add(new EmojiSection { Title = I18n.T("Símbolos"), Items = plain });
                     if (wide.Count > 0) sections.Add(new EmojiSection { Title = "Kaomoji", Items = wide, Wide = true });
                 }

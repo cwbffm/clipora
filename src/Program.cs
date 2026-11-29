@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.31.0")]
-[assembly: AssemblyFileVersion("1.0.31.0")]
+[assembly: AssemblyVersion("1.0.32.0")]
+[assembly: AssemblyFileVersion("1.0.32.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -251,8 +251,8 @@ namespace ClclModerno
             I18n.SetLang("pt-BR");
             check("Busca de emojis em inglês", EmojiData.Search("heart", 0).Count > 0 && EmojiData.Search("fire", 0).Count > 0);
             check("Busca de símbolos em inglês", SymbolData.Search("arrow").Count > 0 && SymbolData.Search("degree").Count > 0);
-            check("Emojis sem glifos quebrados (Index >= 0)", EmojiData.All.All(e => e.Index >= 0));
-            check("Símbolos expandidos (13 categorias)", SymbolData.Sections.Count >= 13);
+            check("Catálogo de emojis e bandeiras", EmojiData.All.Count == 1914 && EmojiData.All.Count(e => e.Group == 9) == 270 && EmojiData.All.Count(e => e.Index < 0) == 8);
+            check("Catálogo de símbolos com Kaomoji", SymbolData.Sections.Count == 30 && SymbolData.Find("\U000130E0") != null);
             {
                 string bkDir1 = Path.Combine(Path.GetTempPath(), "clipora_bk1_" + Guid.NewGuid().ToString("N"));
                 string bkDir2 = Path.Combine(Path.GetTempPath(), "clipora_bk2_" + Guid.NewGuid().ToString("N"));

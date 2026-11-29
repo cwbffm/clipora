@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.32
+-------------
+• Catálogos reorganizados seguindo as categorias do Invertexto, com 1.914 emojis e 29 categorias de símbolos.
+• Mantém tons de pele e kaomoji e permite rolar a barra lateral de categorias.
+
 Versão 1.0.31
 -------------
 • Preserva imagens de históricos em quarentena e protege o manifesto quando uma imagem está temporariamente inacessível.

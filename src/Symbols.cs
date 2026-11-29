@@ -1,4 +1,6 @@
-﻿using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace ClclModerno
@@ -23,21 +25,23 @@ namespace ClclModerno
             {"☎","telefone phone"},{"✉","envelope email mail"},{"⌘","command mac"},{"⏎","enter return"},{"ç","cedilha"},{"ã","til"},{"ß","eszett"}
         };
 
-        static readonly string[][] Raw =
+        static readonly string[][] Raw = ReadCatalog();
+
+        static string[][] ReadCatalog()
         {
-            new[] {"Setas", "← ↑ → ↓ ↔ ↕ ↖ ↗ ↘ ↙ ⇐ ⇑ ⇒ ⇓ ⇔ ⇕ ⇄ ⇆ ↩ ↪ ↺ ↻ ➜ ➔ ➤ ⟵ ⟶ ⟷ ⟸ ⟹ ⤴ ⤵ ↯"},
-            new[] {"Matemática", "± × ÷ = ≠ ≈ ≡ ≅ < > ≤ ≥ ≪ ≫ √ ∛ ∜ ∞ ∑ ∏ ∫ ∬ ∮ ∂ ∆ ∇ π µ ∈ ∉ ∋ ∩ ∪ ⊂ ⊃ ⊆ ⊇ ∅ ∀ ∃ ∄ ¬ ∧ ∨ ⊕ ⊗ ‰ ‱ ° ′ ″ ∠ ⊥ ∥ ∝ ∴ ∵"},
-            new[] {"Frações, sobrescritos e subscritos", "½ ⅓ ⅔ ¼ ¾ ⅕ ⅖ ⅗ ⅘ ⅙ ⅚ ⅛ ⅜ ⅝ ⅞ ⁰ ¹ ² ³ ⁴ ⁵ ⁶ ⁷ ⁸ ⁹ ⁺ ⁻ ⁼ ⁽ ⁾ ⁿ ⁱ ₀ ₁ ₂ ₃ ₄ ₅ ₆ ₇ ₈ ₉ ₊ ₋ ₌ ₍ ₎"},
-            new[] {"Moedas", "R$ $ € £ ¥ ¢ ₿ ₹ ₩ ₽ ₺ ₱ ₫ ₪ ₦ ₴ ₸ ₡ ₲ ₵ ฿ ¤"},
-            new[] {"Pontuação e tipografia", "“ ” ‘ ’ « » ‹ › „ ‚ — – ‐ … • · ‣ ⁃ ¶ § † ‡ ¿ ¡ ‽ ⸘ ※ ‾ ¨ ´ ` ^ ~ ¦ ‖ ⁂ ⁎ ⁑"},
-            new[] {"Marcas e diversos", "© ® ™ ℠ № ℃ ℉ ℓ ℮ ✓ ✔ ✗ ✘ ★ ☆ ✦ ✧ ✪ ✰ ♠ ♣ ♥ ♦ ♤ ♧ ♡ ♢ ♪ ♫ ♬ ☀ ☁ ☂ ☃ ☎ ✉ ✂ ✎ ✏ ✒ ⌘ ⌥ ⇧ ⌫ ⌦ ⏎ ⌨ ⚐ ⚑ ☐ ☑ ☒ ♀ ♂ ⚥ ☯ ☮ ✝ ☪ ✡ ☸ ⚕ ⚖ ⚙ ⚛ ☢ ☣ ⚠"},
-            new[] {"Formas e caixas", "■ □ ▪ ▫ ▬ ▭ ● ○ ◆ ◇ ◈ ◉ ◎ ◐ ◑ ▲ △ ▼ ▽ ◀ ◁ ▶ ▷ ◢ ◣ ◤ ◥ ░ ▒ ▓ █ ▀ ▄ ▌ ▐ ─ │ ┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼ ═ ║ ╔ ╗ ╚ ╝ ╠ ╣ ╦ ╩ ╬ ╭ ╮ ╯ ╰"},
-            new[] {"Letras gregas", "α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ ς τ υ φ χ ψ ω Α Β Γ Δ Ε Ζ Η Θ Ι Κ Λ Μ Ν Ξ Ο Π Ρ Σ Τ Υ Φ Χ Ψ Ω"},
-            new[] {"Letras com acento", "á à â ã ä å ç é è ê ë í ì î ï ñ ó ò ô õ ö ø ú ù û ü ý ÿ Á À Â Ã Ä Å Ç É È Ê Ë Í Ì Î Ï Ñ Ó Ò Ô Õ Ö Ø Ú Ù Û Ü Ý ß æ Æ œ Œ ð þ ł ª º"},
-            new[] {"Números circulados e romanos", "① ② ③ ④ ⑤ ⑥ ⑦ ⑧ ⑨ ⑩ ⑪ ⑫ ⑬ ⑭ ⑮ ⑯ ⑰ ⑱ ⑲ ⑳ ❶ ❷ ❸ ❹ ❺ ❻ ❼ ❽ ❾ ❿ Ⅰ Ⅱ Ⅲ Ⅳ Ⅴ Ⅵ Ⅶ Ⅷ Ⅸ Ⅹ Ⅺ Ⅻ Ⅼ Ⅽ Ⅾ Ⅿ"},
-            new[] {"Teclas e atalhos", "⌘ ⌥ ⌃ ⇧ ⏎ ⌫ ⌦ ⇥ ⎋ ⇪ ␣ ⏏ ⏻ ⌨ ⇞ ⇟ ↖ ↘ ↵ ↹"},
-            new[] {"Música, clima, xadrez e zodíaco", "♩ ♪ ♫ ♬ ♭ ♮ ♯ ☀ ☁ ☂ ☃ ☄ ★ ☆ ☽ ☾ ♔ ♕ ♖ ♗ ♘ ♙ ♚ ♛ ♜ ♝ ♞ ♟ ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓"},
-        };
+            var sections = new List<string[]>();
+            using (var stream = typeof(SymbolData).Assembly.GetManifestResourceStream("symbol_catalog.tsv"))
+            using (var reader = new StreamReader(stream, Encoding.UTF8))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    var fields = line.Split('\t');
+                    if (fields.Length > 1) sections.Add(fields);
+                }
+            }
+            return sections.ToArray();
+        }
 
         static readonly string[] Kaomoji =
         {
@@ -48,6 +52,9 @@ namespace ClclModerno
             "(っ˘ڡ˘ς)", "(⊙_⊙)", "(°ロ°)", "(ﾉ´ヮ`)ﾉ*: ･ﾟ", "(｡♥‿♥｡)", "(*^‿^*)", "(╥_╥)", "(ᗒᗣᗕ)՞", "(ง •̀_•́)ง", "(￢‿￢ )",
             "<3", ":)", ":D", ";)", ":P", "xD", ":(", ":O", "^^", "o/"
         };
+
+        static readonly HashSet<string> KaomojiChars = new HashSet<string>(Kaomoji);
+        public static bool IsKaomoji(string value) { return KaomojiChars.Contains(value); }
 
         static string _secLang;
         public static List<EmojiSection> Sections
@@ -60,7 +67,7 @@ namespace ClclModerno
                 foreach (var r in Raw)
                 {
                     string title = I18n.T(r[0]);
-                    var items = r[1].Split(' ').Where(x => x.Length > 0).Select(c => Make(c, title)).ToList();
+                    var items = r.Skip(1).Select(c => Make(c, title)).ToList();
                     _sections.Add(new EmojiSection { Title = title, Items = items });
                 }
                 _sections.Add(new EmojiSection { Title = "Kaomoji", Wide = true, Items = Kaomoji.Select(k => Make(k, "Kaomoji carinha face")).ToList() });

@@ -9,7 +9,6 @@ B	😂	0	rosto chorando de rir	alegria chorando de rir engraçada engraçado gar
 B	🙂	0	rosto levemente sorridente	feliz rosto rosto sorrindo sorriso sorriso leve	8
 B	🙃	0	rosto de cabeça para baixo	de cabeça para baixo rosto invertido	9
 B	🫠	0	rosto derretendo	calor derretendo derreter desaparecer dissolver envergonhada haha quente sarcasmo sarcástica vergonha	10
-B	🫫	0	rosto rachando	decepção quebrar quebrar a cara resiliência revelação tensão transformação	-1
 B	😉	0	rosto com olho piscando	flerte piscada rosto rosto piscando	11
 B	😊	0	rosto sorridente com olhos sorridentes	alegre encabulada envergonhada feliz fofo ruborizar satisfeita sim sorriso vergonha	12
 B	😇	0	rosto sorridente com auréola	anjinho anjo auréola inocente rosto sorriso sorriso com auréola	13
@@ -344,18 +343,6 @@ S	👎🏼	2	polegar para baixo: pele morena clara		339
 S	👎🏽	3	polegar para baixo: pele morena		340
 S	👎🏾	4	polegar para baixo: pele morena escura		341
 S	👎🏿	5	polegar para baixo: pele escura		342
-B	🫹	1	sinal de polegar para a esquerda	apontar aquele aquilo esquerda essa esse esta este isso isto lado neutro	-1
-S	🫹🏻	1	sinal de polegar para a esquerda: pele clara		-1
-S	🫹🏼	2	sinal de polegar para a esquerda: pele morena clara		-1
-S	🫹🏽	3	sinal de polegar para a esquerda: pele morena		-1
-S	🫹🏾	4	sinal de polegar para a esquerda: pele morena escura		-1
-S	🫹🏿	5	sinal de polegar para a esquerda: pele escura		-1
-B	🫺	1	sinal de polegar para a direita	apontar aquele aquilo direita essa esse esta este isso isto lado neutro	-1
-S	🫺🏻	1	sinal de polegar para a direita: pele clara		-1
-S	🫺🏼	2	sinal de polegar para a direita: pele morena clara		-1
-S	🫺🏽	3	sinal de polegar para a direita: pele morena		-1
-S	🫺🏾	4	sinal de polegar para a direita: pele morena escura		-1
-S	🫺🏿	5	sinal de polegar para a direita: pele escura		-1
 B	✊	1	punho levantado	pedra punho punho erguido solidariedade	343
 S	✊🏻	1	punho levantado: pele clara		344
 S	✊🏼	2	punho levantado: pele morena clara		345
@@ -1777,11 +1764,6 @@ S	🏃🏽‍♂️‍➡️	3	homem correndo: pele morena e de frente para a di
 S	🏃🏾‍♂️‍➡️	4	homem correndo: pele morena escura e de frente para a direita		1760
 S	🏃🏿‍♂️‍➡️	5	homem correndo: pele escura e de frente para a direita		1761
 B	🧑‍🩰	1	bailarina	bailarino ballet balé dançarina dançarino	-1
-S	🧑🏻‍🩰	1	bailarina: pele clara		-1
-S	🧑🏼‍🩰	2	bailarina: pele morena clara		-1
-S	🧑🏽‍🩰	3	bailarina: pele morena		-1
-S	🧑🏾‍🩰	4	bailarina: pele morena escura		-1
-S	🧑🏿‍🩰	5	bailarina: pele escura		-1
 B	💃	1	mulher dançando	bailarina dança dançando flamenco mulher pessoas salsa tango vamos dançar	1762
 S	💃🏻	1	mulher dançando: pele clara		1763
 S	💃🏼	2	mulher dançando: pele morena clara		1764
@@ -1801,83 +1783,8 @@ S	🕴🏽	3	homem de terno levitando: pele morena		1777
 S	🕴🏾	4	homem de terno levitando: pele morena escura		1778
 S	🕴🏿	5	homem de terno levitando: pele escura		1779
 B	👯	1	pessoas com orelhas de coelho	amigas coelho dançar dançarinas festa gêmeas melhores orelhas	1780
-S	👯🏻	1	pessoas com orelhas de coelho: pele clara		-1
-S	👯🏼	2	pessoas com orelhas de coelho: pele morena clara		-1
-S	👯🏽	3	pessoas com orelhas de coelho: pele morena		-1
-S	👯🏾	4	pessoas com orelhas de coelho: pele morena escura		-1
-S	👯🏿	5	pessoas com orelhas de coelho: pele escura		-1
-S	🧑🏻‍🐰‍🧑🏼	1-2	pessoas com orelhas de coelho: pele clara e pele morena clara		-1
-S	🧑🏻‍🐰‍🧑🏽	1-3	pessoas com orelhas de coelho: pele clara e pele morena		-1
-S	🧑🏻‍🐰‍🧑🏾	1-4	pessoas com orelhas de coelho: pele clara e pele morena escura		-1
-S	🧑🏻‍🐰‍🧑🏿	1-5	pessoas com orelhas de coelho: pele clara e pele escura		-1
-S	🧑🏼‍🐰‍🧑🏻	2-1	pessoas com orelhas de coelho: pele morena clara e pele clara		-1
-S	🧑🏼‍🐰‍🧑🏽	2-3	pessoas com orelhas de coelho: pele morena clara e pele morena		-1
-S	🧑🏼‍🐰‍🧑🏾	2-4	pessoas com orelhas de coelho: pele morena clara e pele morena escura		-1
-S	🧑🏼‍🐰‍🧑🏿	2-5	pessoas com orelhas de coelho: pele morena clara e pele escura		-1
-S	🧑🏽‍🐰‍🧑🏻	3-1	pessoas com orelhas de coelho: pele morena e pele clara		-1
-S	🧑🏽‍🐰‍🧑🏼	3-2	pessoas com orelhas de coelho: pele morena e pele morena clara		-1
-S	🧑🏽‍🐰‍🧑🏾	3-4	pessoas com orelhas de coelho: pele morena e pele morena escura		-1
-S	🧑🏽‍🐰‍🧑🏿	3-5	pessoas com orelhas de coelho: pele morena e pele escura		-1
-S	🧑🏾‍🐰‍🧑🏻	4-1	pessoas com orelhas de coelho: pele morena escura e pele clara		-1
-S	🧑🏾‍🐰‍🧑🏼	4-2	pessoas com orelhas de coelho: pele morena escura e pele morena clara		-1
-S	🧑🏾‍🐰‍🧑🏽	4-3	pessoas com orelhas de coelho: pele morena escura e pele morena		-1
-S	🧑🏾‍🐰‍🧑🏿	4-5	pessoas com orelhas de coelho: pele morena escura e pele escura		-1
-S	🧑🏿‍🐰‍🧑🏻	5-1	pessoas com orelhas de coelho: pele escura e pele clara		-1
-S	🧑🏿‍🐰‍🧑🏼	5-2	pessoas com orelhas de coelho: pele escura e pele morena clara		-1
-S	🧑🏿‍🐰‍🧑🏽	5-3	pessoas com orelhas de coelho: pele escura e pele morena		-1
-S	🧑🏿‍🐰‍🧑🏾	5-4	pessoas com orelhas de coelho: pele escura e pele morena escura		-1
 B	👯‍♂️	1	homens com orelhas de coelho	coelho dançarino festa homem meninos orelhas	1781
-S	👨🏻‍🐰‍👨🏼	1-2	homens com orelhas de coelho: pele clara e pele morena clara		-1
-S	👨🏻‍🐰‍👨🏽	1-3	homens com orelhas de coelho: pele clara e pele morena		-1
-S	👨🏻‍🐰‍👨🏾	1-4	homens com orelhas de coelho: pele clara e pele morena escura		-1
-S	👨🏻‍🐰‍👨🏿	1-5	homens com orelhas de coelho: pele clara e pele escura		-1
-S	👨🏼‍🐰‍👨🏻	2-1	homens com orelhas de coelho: pele morena clara e pele clara		-1
-S	👨🏼‍🐰‍👨🏽	2-3	homens com orelhas de coelho: pele morena clara e pele morena		-1
-S	👨🏼‍🐰‍👨🏾	2-4	homens com orelhas de coelho: pele morena clara e pele morena escura		-1
-S	👨🏼‍🐰‍👨🏿	2-5	homens com orelhas de coelho: pele morena clara e pele escura		-1
-S	👨🏽‍🐰‍👨🏻	3-1	homens com orelhas de coelho: pele morena e pele clara		-1
-S	👨🏽‍🐰‍👨🏼	3-2	homens com orelhas de coelho: pele morena e pele morena clara		-1
-S	👨🏽‍🐰‍👨🏾	3-4	homens com orelhas de coelho: pele morena e pele morena escura		-1
-S	👨🏽‍🐰‍👨🏿	3-5	homens com orelhas de coelho: pele morena e pele escura		-1
-S	👨🏾‍🐰‍👨🏻	4-1	homens com orelhas de coelho: pele morena escura e pele clara		-1
-S	👨🏾‍🐰‍👨🏼	4-2	homens com orelhas de coelho: pele morena escura e pele morena clara		-1
-S	👨🏾‍🐰‍👨🏽	4-3	homens com orelhas de coelho: pele morena escura e pele morena		-1
-S	👨🏾‍🐰‍👨🏿	4-5	homens com orelhas de coelho: pele morena escura e pele escura		-1
-S	👨🏿‍🐰‍👨🏻	5-1	homens com orelhas de coelho: pele escura e pele clara		-1
-S	👨🏿‍🐰‍👨🏼	5-2	homens com orelhas de coelho: pele escura e pele morena clara		-1
-S	👨🏿‍🐰‍👨🏽	5-3	homens com orelhas de coelho: pele escura e pele morena		-1
-S	👨🏿‍🐰‍👨🏾	5-4	homens com orelhas de coelho: pele escura e pele morena escura		-1
-S	👯🏻‍♂️	1	homens com orelhas de coelho: pele clara		-1
-S	👯🏼‍♂️	2	homens com orelhas de coelho: pele morena clara		-1
-S	👯🏽‍♂️	3	homens com orelhas de coelho: pele morena		-1
-S	👯🏾‍♂️	4	homens com orelhas de coelho: pele morena escura		-1
-S	👯🏿‍♂️	5	homens com orelhas de coelho: pele escura		-1
 B	👯‍♀️	1	mulheres com orelhas de coelho	dançarinas festa mulheres orelha de coelho	1782
-S	👩🏻‍🐰‍👩🏼	1-2	mulheres com orelhas de coelho: pele clara e pele morena clara		-1
-S	👩🏻‍🐰‍👩🏽	1-3	mulheres com orelhas de coelho: pele clara e pele morena		-1
-S	👩🏻‍🐰‍👩🏾	1-4	mulheres com orelhas de coelho: pele clara e pele morena escura		-1
-S	👩🏻‍🐰‍👩🏿	1-5	mulheres com orelhas de coelho: pele clara e pele escura		-1
-S	👩🏼‍🐰‍👩🏻	2-1	mulheres com orelhas de coelho: pele morena clara e pele clara		-1
-S	👩🏼‍🐰‍👩🏽	2-3	mulheres com orelhas de coelho: pele morena clara e pele morena		-1
-S	👩🏼‍🐰‍👩🏾	2-4	mulheres com orelhas de coelho: pele morena clara e pele morena escura		-1
-S	👩🏼‍🐰‍👩🏿	2-5	mulheres com orelhas de coelho: pele morena clara e pele escura		-1
-S	👩🏽‍🐰‍👩🏻	3-1	mulheres com orelhas de coelho: pele morena e pele clara		-1
-S	👩🏽‍🐰‍👩🏼	3-2	mulheres com orelhas de coelho: pele morena e pele morena clara		-1
-S	👩🏽‍🐰‍👩🏾	3-4	mulheres com orelhas de coelho: pele morena e pele morena escura		-1
-S	👩🏽‍🐰‍👩🏿	3-5	mulheres com orelhas de coelho: pele morena e pele escura		-1
-S	👩🏾‍🐰‍👩🏻	4-1	mulheres com orelhas de coelho: pele morena escura e pele clara		-1
-S	👩🏾‍🐰‍👩🏼	4-2	mulheres com orelhas de coelho: pele morena escura e pele morena clara		-1
-S	👩🏾‍🐰‍👩🏽	4-3	mulheres com orelhas de coelho: pele morena escura e pele morena		-1
-S	👩🏾‍🐰‍👩🏿	4-5	mulheres com orelhas de coelho: pele morena escura e pele escura		-1
-S	👩🏿‍🐰‍👩🏻	5-1	mulheres com orelhas de coelho: pele escura e pele clara		-1
-S	👩🏿‍🐰‍👩🏼	5-2	mulheres com orelhas de coelho: pele escura e pele morena clara		-1
-S	👩🏿‍🐰‍👩🏽	5-3	mulheres com orelhas de coelho: pele escura e pele morena		-1
-S	👩🏿‍🐰‍👩🏾	5-4	mulheres com orelhas de coelho: pele escura e pele morena escura		-1
-S	👯🏻‍♀️	1	mulheres com orelhas de coelho: pele clara		-1
-S	👯🏼‍♀️	2	mulheres com orelhas de coelho: pele morena clara		-1
-S	👯🏽‍♀️	3	mulheres com orelhas de coelho: pele morena		-1
-S	👯🏾‍♀️	4	mulheres com orelhas de coelho: pele morena escura		-1
-S	👯🏿‍♀️	5	mulheres com orelhas de coelho: pele escura		-1
 B	🧖	1	pessoa na sauna	banho homem mulher pessoa relaxar sauna spa	1783
 S	🧖🏻	1	pessoa na sauna: pele clara		1784
 S	🧖🏼	2	pessoa na sauna: pele morena clara		1785
@@ -2091,83 +1998,8 @@ S	🤸🏽‍♀️	3	mulher fazendo estrela: pele morena		1992
 S	🤸🏾‍♀️	4	mulher fazendo estrela: pele morena escura		1993
 S	🤸🏿‍♀️	5	mulher fazendo estrela: pele escura		1994
 B	🤼	1	pessoas lutando	combate esporte greco-romana livre luta lutador pessoa torneio	1995
-S	🤼🏻	1	pessoas lutando: pele clara		-1
-S	🤼🏼	2	pessoas lutando: pele morena clara		-1
-S	🤼🏽	3	pessoas lutando: pele morena		-1
-S	🤼🏾	4	pessoas lutando: pele morena escura		-1
-S	🤼🏿	5	pessoas lutando: pele escura		-1
-S	🧑🏻‍🫯‍🧑🏼	1-2	pessoas lutando: pele clara e pele morena clara		-1
-S	🧑🏻‍🫯‍🧑🏽	1-3	pessoas lutando: pele clara e pele morena		-1
-S	🧑🏻‍🫯‍🧑🏾	1-4	pessoas lutando: pele clara e pele morena escura		-1
-S	🧑🏻‍🫯‍🧑🏿	1-5	pessoas lutando: pele clara e pele escura		-1
-S	🧑🏼‍🫯‍🧑🏻	2-1	pessoas lutando: pele morena clara e pele clara		-1
-S	🧑🏼‍🫯‍🧑🏽	2-3	pessoas lutando: pele morena clara e pele morena		-1
-S	🧑🏼‍🫯‍🧑🏾	2-4	pessoas lutando: pele morena clara e pele morena escura		-1
-S	🧑🏼‍🫯‍🧑🏿	2-5	pessoas lutando: pele morena clara e pele escura		-1
-S	🧑🏽‍🫯‍🧑🏻	3-1	pessoas lutando: pele morena e pele clara		-1
-S	🧑🏽‍🫯‍🧑🏼	3-2	pessoas lutando: pele morena e pele morena clara		-1
-S	🧑🏽‍🫯‍🧑🏾	3-4	pessoas lutando: pele morena e pele morena escura		-1
-S	🧑🏽‍🫯‍🧑🏿	3-5	pessoas lutando: pele morena e pele escura		-1
-S	🧑🏾‍🫯‍🧑🏻	4-1	pessoas lutando: pele morena escura e pele clara		-1
-S	🧑🏾‍🫯‍🧑🏼	4-2	pessoas lutando: pele morena escura e pele morena clara		-1
-S	🧑🏾‍🫯‍🧑🏽	4-3	pessoas lutando: pele morena escura e pele morena		-1
-S	🧑🏾‍🫯‍🧑🏿	4-5	pessoas lutando: pele morena escura e pele escura		-1
-S	🧑🏿‍🫯‍🧑🏻	5-1	pessoas lutando: pele escura e pele clara		-1
-S	🧑🏿‍🫯‍🧑🏼	5-2	pessoas lutando: pele escura e pele morena clara		-1
-S	🧑🏿‍🫯‍🧑🏽	5-3	pessoas lutando: pele escura e pele morena		-1
-S	🧑🏿‍🫯‍🧑🏾	5-4	pessoas lutando: pele escura e pele morena escura		-1
 B	🤼‍♂️	1	homens lutando	combate esporte greco-romana homem livre luta lutador torneio	1996
-S	👨🏻‍🫯‍👨🏼	1-2	homens lutando: pele clara e pele morena clara		-1
-S	👨🏻‍🫯‍👨🏽	1-3	homens lutando: pele clara e pele morena		-1
-S	👨🏻‍🫯‍👨🏾	1-4	homens lutando: pele clara e pele morena escura		-1
-S	👨🏻‍🫯‍👨🏿	1-5	homens lutando: pele clara e pele escura		-1
-S	👨🏼‍🫯‍👨🏻	2-1	homens lutando: pele morena clara e pele clara		-1
-S	👨🏼‍🫯‍👨🏽	2-3	homens lutando: pele morena clara e pele morena		-1
-S	👨🏼‍🫯‍👨🏾	2-4	homens lutando: pele morena clara e pele morena escura		-1
-S	👨🏼‍🫯‍👨🏿	2-5	homens lutando: pele morena clara e pele escura		-1
-S	👨🏽‍🫯‍👨🏻	3-1	homens lutando: pele morena e pele clara		-1
-S	👨🏽‍🫯‍👨🏼	3-2	homens lutando: pele morena e pele morena clara		-1
-S	👨🏽‍🫯‍👨🏾	3-4	homens lutando: pele morena e pele morena escura		-1
-S	👨🏽‍🫯‍👨🏿	3-5	homens lutando: pele morena e pele escura		-1
-S	👨🏾‍🫯‍👨🏻	4-1	homens lutando: pele morena escura e pele clara		-1
-S	👨🏾‍🫯‍👨🏼	4-2	homens lutando: pele morena escura e pele morena clara		-1
-S	👨🏾‍🫯‍👨🏽	4-3	homens lutando: pele morena escura e pele morena		-1
-S	👨🏾‍🫯‍👨🏿	4-5	homens lutando: pele morena escura e pele escura		-1
-S	👨🏿‍🫯‍👨🏻	5-1	homens lutando: pele escura e pele clara		-1
-S	👨🏿‍🫯‍👨🏼	5-2	homens lutando: pele escura e pele morena clara		-1
-S	👨🏿‍🫯‍👨🏽	5-3	homens lutando: pele escura e pele morena		-1
-S	👨🏿‍🫯‍👨🏾	5-4	homens lutando: pele escura e pele morena escura		-1
-S	🤼🏻‍♂️	1	homens lutando: pele clara		-1
-S	🤼🏼‍♂️	2	homens lutando: pele morena clara		-1
-S	🤼🏽‍♂️	3	homens lutando: pele morena		-1
-S	🤼🏾‍♂️	4	homens lutando: pele morena escura		-1
-S	🤼🏿‍♂️	5	homens lutando: pele escura		-1
 B	🤼‍♀️	1	mulheres lutando	combate esporte greco-romana livre luta lutadora mulher torneio	1997
-S	👩🏻‍🫯‍👩🏼	1-2	mulheres lutando: pele clara e pele morena clara		-1
-S	👩🏻‍🫯‍👩🏽	1-3	mulheres lutando: pele clara e pele morena		-1
-S	👩🏻‍🫯‍👩🏾	1-4	mulheres lutando: pele clara e pele morena escura		-1
-S	👩🏻‍🫯‍👩🏿	1-5	mulheres lutando: pele clara e pele escura		-1
-S	👩🏼‍🫯‍👩🏻	2-1	mulheres lutando: pele morena clara e pele clara		-1
-S	👩🏼‍🫯‍👩🏽	2-3	mulheres lutando: pele morena clara e pele morena		-1
-S	👩🏼‍🫯‍👩🏾	2-4	mulheres lutando: pele morena clara e pele morena escura		-1
-S	👩🏼‍🫯‍👩🏿	2-5	mulheres lutando: pele morena clara e pele escura		-1
-S	👩🏽‍🫯‍👩🏻	3-1	mulheres lutando: pele morena e pele clara		-1
-S	👩🏽‍🫯‍👩🏼	3-2	mulheres lutando: pele morena e pele morena clara		-1
-S	👩🏽‍🫯‍👩🏾	3-4	mulheres lutando: pele morena e pele morena escura		-1
-S	👩🏽‍🫯‍👩🏿	3-5	mulheres lutando: pele morena e pele escura		-1
-S	👩🏾‍🫯‍👩🏻	4-1	mulheres lutando: pele morena escura e pele clara		-1
-S	👩🏾‍🫯‍👩🏼	4-2	mulheres lutando: pele morena escura e pele morena clara		-1
-S	👩🏾‍🫯‍👩🏽	4-3	mulheres lutando: pele morena escura e pele morena		-1
-S	👩🏾‍🫯‍👩🏿	4-5	mulheres lutando: pele morena escura e pele escura		-1
-S	👩🏿‍🫯‍👩🏻	5-1	mulheres lutando: pele escura e pele clara		-1
-S	👩🏿‍🫯‍👩🏼	5-2	mulheres lutando: pele escura e pele morena clara		-1
-S	👩🏿‍🫯‍👩🏽	5-3	mulheres lutando: pele escura e pele morena		-1
-S	👩🏿‍🫯‍👩🏾	5-4	mulheres lutando: pele escura e pele morena escura		-1
-S	🤼🏻‍♀️	1	mulheres lutando: pele clara		-1
-S	🤼🏼‍♀️	2	mulheres lutando: pele morena clara		-1
-S	🤼🏽‍♀️	3	mulheres lutando: pele morena		-1
-S	🤼🏾‍♀️	4	mulheres lutando: pele morena escura		-1
-S	🤼🏿‍♀️	5	mulheres lutando: pele escura		-1
 B	🤽	1	pessoa jogando polo aquático	aquático competição esporte pessoa piscina polo	1998
 S	🤽🏻	1	pessoa jogando polo aquático: pele clara		1999
 S	🤽🏼	2	pessoa jogando polo aquático: pele morena clara		2000
@@ -2600,15 +2432,6 @@ B	🧑‍🧒	1	família: adulto, criança	adulto criança família	2426
 B	🧑‍🧒‍🧒	1	família: adulto, criança, criança	adulto crianças família	2427
 B	👣	1	pegadas	corpo gravura pé pés descalços rastro	2428
 B	🫆	1	impressão digital	identidade investigação forense segurança	2429
-B	🏻	2	pele clara	pele tipo 1–2 tom	2430
-B	🏼	2	pele morena clara	clara morena pele tipo 3 tom	2431
-B	🏽	2	pele morena	pele tipo 4 tom	2432
-B	🏾	2	pele morena escura	escura morena pele tipo 5 tom	2433
-B	🏿	2	pele escura	tipo 6 tom de pele	2434
-B	🦰	2	cabelo vermelho	ruivo	-1
-B	🦱	2	cabelo cacheado	afro cabelo cacheado encaracolado	-1
-B	🦳	2	cabelo branco	branco cabelo grisalho velho	-1
-B	🦲	2	careca	nenhum cabelo quimioterapia raspado sem cabelo	-1
 B	🐵	3	rosto de macaco	animal macaco rosto	2435
 B	🐒	3	macaco	animal	2436
 B	🦍	3	gorila	animal macaco	2437
@@ -2726,7 +2549,6 @@ B	🦑	3	lula	animal comida molusco	2547
 B	🦪	3	ostra	frutos do mar mar mergulho pérola	2548
 B	🐌	3	caracol	animal escargot	2549
 B	🦋	3	borboleta	beleza inseto	2550
-B	🫌	3	borboleta-monarca	esperança frágil inseto lagarta metamorfose migração mudança transformação	-1
 B	🐛	3	inseto	animal centopeia lagarta	2551
 B	🐜	3	formiga	animal inseto	2552
 B	🐝	3	abelha	animal inseto natureza	2553
@@ -2798,7 +2620,6 @@ B	🌽	4	milho	comida espiga espiga de milho fome	2618
 B	🌶️	4	pimenta	apimentada apimentado tempero	2619
 B	🫑	4	pimentão	alimento capsicum comida pimenta pimentão verde vegetal	2620
 B	🥒	4	pepino	comida fome legume picles salada vegetal	2621
-B	🫝	4	picles	condimento conserva fermentar pepino problema salmoura	-1
 B	🥬	4	verdura	alface bok choy comida couve hambúrguer repolho repolho chinês salada	2622
 B	🥦	4	brócolis	brócoli	2623
 B	🧄	4	alho	tempero	2624
@@ -3019,7 +2840,6 @@ B	🚥	5	semáforo horizontal	cruzamento horizontal luz semáforo sinal sinaleir
 B	🚦	5	semáforo vertical	cruzamento luz semáforo sinal sinaleira trânsito vertical	2838
 B	🛑	5	sinal de pare	pare sinal	2839
 B	🚧	5	em construção	construção símbolo símbolo para “em construção”	2840
-B	🛙	5	farol	esperança iluminação luz mar marítimo navegação orientação sinal	-1
 B	⚓	5	âncora	marinha navegar sinal	2841
 B	🛟	5	boia	colete flutuar guarda-vidas guardar nadar resgate salva salva-vidas segurança vidas	2842
 B	⛵	5	barco a vela	barco iate navegar oceano praia resort vela	2843
@@ -3119,7 +2939,6 @@ B	❄️	5	floco de neve	clima floco frio neve	2936
 B	☃️	5	boneco de neve	boneco clima frio inverno neve	2937
 B	⛄	5	boneco de neve sem neve	boneco frio inverno neve	2938
 B	☄️	5	cometa	espaço estrela cadente meteoro satélite	2939
-B	🪋	5	meteoro	apocalipse bola de fogo espaço estrela gravidade queda rocha	-1
 B	🔥	5	fogo	chama	2940
 B	💧	5	gota	com suor engraçado gota de suor suor	2941
 B	🌊	5	onda	mar oceano praia surfe tsunami água	2942
@@ -3370,7 +3189,6 @@ B	🖊️	7	caneta	esferográfica tinteiro	3184
 B	🖌️	7	pincel	pintando pintar	3185
 B	🖍️	7	giz de cera	cera desenho giz vermelho	3186
 B	📝	7	memorando	anotações caderno comunicação lápis notas	3187
-B	🪌	7	borracha	apagar correção desenho desfazer equívoco erro escrita excluir passar remover	-1
 B	💼	7	maleta	mala pasta	3188
 B	📁	7	pasta de arquivos	arquivo pasta	3189
 B	📂	7	pasta de arquivos aberta	aberta abrir arquivo pasta	3190
@@ -3400,7 +3218,6 @@ B	🔏	7	cadeado com caneta	cadeado caneta privacidade privado tinteiro	3213
 B	🔐	7	cadeado fechado com chave	cadeado chave fechado seguro trancado	3214
 B	🔑	7	chave	senha trancado trancar	3215
 B	🗝️	7	chave antiga	antiga chave fechadura	3216
-B	🪍	7	rede com cabo	armadilha capturar coletar malha	-1
 B	🔨	7	martelo	construção ferramenta martelada reparo	3217
 B	🪓	7	machado	cortar madeira partir	3218
 B	⛏️	7	picareta	ferramenta mineração	3219

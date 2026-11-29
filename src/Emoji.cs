@@ -262,7 +262,6 @@ namespace ClclModerno
                     var p = line.Split('\t');
                     if (p.Length < 6) continue;
                     int idx = int.Parse(p[5]);
-                    if (idx < 0) continue; // ignora emojis sem imagem no atlas (evita caixas □ no Windows)
                     if (p[0] == "B")
                     {
                         var e = new EmojiEntry { Char = p[1], Group = int.Parse(p[2]), Label = p[3], Tags = p[4], Index = idx };
@@ -759,7 +758,7 @@ namespace ClclModerno
         public bool Vertical;
         public List<EmojiEntry> Icons = new List<EmojiEntry>();
         public List<string> Names = new List<string>();
-        int _current, _hover = -1;
+        int _current, _hover = -1, _scroll;
         readonly ToolTip _tip = new ToolTip();
 
         public EmojiCategoryBar()
@@ -770,16 +769,43 @@ namespace ClclModerno
 
         protected override void Dispose(bool disposing) { if (disposing) _tip.Dispose(); base.Dispose(disposing); }
 
-        public int Current { get { return _current; } set { if (_current != value) { _current = value; Invalidate(); } } }
+        int VerticalRowHeight { get { return Theme.S(28); } }
+        int ScrollLimit { get { return Vertical ? Math.Max(0, Icons.Count * VerticalRowHeight + Theme.S(12) - Height) : 0; } }
+
+        public int Current
+        {
+            get { return _current; }
+            set
+            {
+                if (_current == value) return;
+                _current = value;
+                if (Vertical)
+                {
+                    var slot = Slot(value);
+                    if (slot.Top < 0) _scroll = Math.Max(0, _scroll + slot.Top);
+                    else if (slot.Bottom > Height) _scroll = Math.Min(ScrollLimit, _scroll + slot.Bottom - Height);
+                }
+                Invalidate();
+            }
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            if (ScrollLimit == 0) return;
+            _scroll = Math.Max(0, Math.Min(ScrollLimit, _scroll - e.Delta * VerticalRowHeight / 60));
+            _hover = -1;
+            _tip.SetToolTip(this, "");
+            Invalidate();
+        }
 
         Rectangle Slot(int i)
         {
             if (Icons.Count == 0) return Rectangle.Empty;
             if (Vertical)
             {
-                int padY = Theme.S(6);
-                float h = Math.Min(Theme.S(34), (float)Math.Max(Theme.S(20), Height - padY * 2) / Icons.Count);
-                return new Rectangle(0, padY + (int)(i * h), Width, (int)h);
+                int h = VerticalRowHeight;
+                return new Rectangle(0, Theme.S(6) + i * h - Math.Min(_scroll, ScrollLimit), Width, h);
             }
             float w = Math.Min(Theme.S(40), (float)(Width - Theme.S(16)) / Icons.Count);
             return new Rectangle(Theme.S(8) + (int)(i * w), 0, (int)w, Height);
@@ -814,6 +840,7 @@ namespace ClclModerno
             for (int i = 0; i < Icons.Count; i++)
             {
                 var r = Slot(i);
+                if (!r.IntersectsWith(ClientRectangle)) continue;
                 int bw = Vertical ? Math.Min(Theme.S(30), Math.Max(Theme.S(20), r.Width - Theme.S(10))) : Theme.S(32);
                 int bh = Vertical ? Math.Min(Theme.S(28), Math.Max(Theme.S(18), r.Height - Theme.S(4))) : Theme.S(31);
                 var box = new RectangleF(r.X + (r.Width - bw) / 2f, r.Y + (r.Height - bh) / 2f, bw, bh);
