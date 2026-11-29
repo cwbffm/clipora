@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.64
+-------------
+• Corrige textos que ainda apareciam em português em outros idiomas, incluindo categorias de símbolos, diálogos e mensagens de captura e atualização.
+• Exibe e encontra emojis pelo nome no idioma ativo, com as anotações do Unicode CLDR.
+
 Versão 1.0.63
 -------------
 • Configurações com o mesmo visual do Histórico, Modelos e Emojis: a lateral fica num cartão próprio com a cor do tema e o conteúdo em outro cartão, separados pela divisória.

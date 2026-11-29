@@ -62,7 +62,7 @@ namespace ClclModerno
         {
             string dir = null;
             error = null;
-            string stage = "consulta ao GitHub";
+            string stage = I18n.T("consulta ao GitHub");
             try
             {
                 var request = Request(Updater.ApiUrl);
@@ -78,8 +78,8 @@ namespace ClclModerno
                 }
                 Version version;
                 var asset = FindPackage(json, Updater.CurrentVersion, out version);
-                if (asset == null) throw new IOException("Pacote compatível indisponível.");
-                stage = "download do instalador";
+                if (asset == null) throw new IOException(I18n.T("Pacote compatível indisponível."));
+                stage = I18n.T("download do instalador");
                 dir = Path.Combine(Path.GetTempPath(), "Clipora-update-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(dir);
                 string setup = Path.Combine(dir, "Setup.exe");
@@ -102,7 +102,7 @@ namespace ClclModerno
                     }
                     if (total != asset.size) throw new IOException("Download incompleto.");
                 }
-                stage = "verificação SHA-256";
+                stage = I18n.T("verificação SHA-256");
                 string hash = asset.digest.Substring(7);
                 if (!Verify(setup, hash)) throw new IOException("SHA-256 divergente.");
                 return new Package(dir, hash, version);

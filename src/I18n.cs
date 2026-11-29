@@ -333,6 +333,20 @@ namespace ClclModerno
 
         static void Populate()
         {
+
+            A("Decoração e formas", "Decoração e formas", "Decoration and shapes", "Decoración y formas", "Décoration et formes", "Dekoration und Formen", "Decorazioni e forme", "装饰与形状", "装飾と図形", "Украшения и фигуры");
+            A("Escrita e idiomas", "Escrita e línguas", "Writing and languages", "Escritura e idiomas", "Écriture et langues", "Schrift und Sprachen", "Scrittura e lingue", "文字与语言", "文字と言語", "Письменность и языки");
+            A("Números e técnicos", "Números e símbolos técnicos", "Numbers and technical symbols", "Números y símbolos técnicos", "Nombres et symboles techniques", "Zahlen und technische Symbole", "Numeri e simboli tecnici", "数字与技术符号", "数字と技術記号", "Числа и технические символы");
+            A("Pessoas e cultura", "Pessoas e cultura", "People and culture", "Personas y cultura", "Personnes et culture", "Menschen und Kultur", "Persone e cultura", "人物与文化", "人物と文化", "Люди и культура");
+            A("Modelos compatíveis", "Modelos compatíveis", "Compatible templates", "Plantillas compatibles", "Modèles compatibles", "Kompatible Vorlagen", "Modelli compatibili", "兼容的模板", "対応テンプレート", "Совместимые шаблоны");
+            A("Pacote compatível indisponível.", "Não está disponível um pacote compatível.", "No compatible package is available.", "No hay ningún paquete compatible disponible.", "Aucun paquet compatible n’est disponible.", "Kein kompatibles Paket verfügbar.", "Nessun pacchetto compatibile disponibile.", "没有可用的兼容软件包。", "互換性のあるパッケージがありません。", "Совместимый пакет недоступен.");
+            A("Backup do Clipora", "Cópia de segurança do Clipora", "Clipora backup", "Copia de seguridad de Clipora", "Sauvegarde Clipora", "Clipora-Sicherung", "Backup di Clipora", "Clipora 备份", "Clipora バックアップ", "Резервная копия Clipora");
+            A("Todos os arquivos", "Todos os ficheiros", "All files", "Todos los archivos", "Tous les fichiers", "Alle Dateien", "Tutti i file", "所有文件", "すべてのファイル", "Все файлы");
+            A("Imagem PNG", null, "PNG image", "Imagen PNG", "Image PNG", "PNG-Bild", "Immagine PNG", "PNG 图像", "PNG 画像", "Изображение PNG");
+            A("{0} itens, com nomes de emojis no idioma da interface, tons de pele, favoritos ★ e 30 categorias de símbolos.", "{0} itens, com nomes de emojis no idioma da interface, tons de pele, favoritos ★ e 30 categorias de símbolos.", "{0} items with emoji names in the interface language, skin tones, ★ favorites and 30 symbol categories.", "{0} elementos con nombres de emojis en el idioma de la interfaz, tonos de piel, favoritos ★ y 30 categorías de símbolos.", "{0} éléments avec noms d’émojis dans la langue de l’interface, teintes de peau, favoris ★ et 30 catégories de symboles.", "{0} Einträge mit Emoji-Namen in der Oberflächensprache, Hauttönen, ★-Favoriten und 30 Symbolkategorien.", "{0} elementi con nomi delle emoji nella lingua dell’interfaccia, tonalità della pelle, preferiti ★ e 30 categorie di simboli.", "{0} 项内容，包含界面语言的表情名称、肤色、★ 收藏和 30 类符号。", "{0} 件。表示言語の絵文字名、肌の色、★ お気に入り、30 種類の記号カテゴリに対応。", "{0} элементов с названиями эмодзи на языке интерфейса, оттенками кожи, избранным ★ и 30 категориями символов.");
+            A("Captura {0}", "Captura {0}", "Screenshot {0}", "Captura {0}", "Capture {0}", "Screenshot {0}", "Cattura {0}", "截图 {0}", "スクリーンショット {0}", "Скриншот {0}");
+            A("PNG (sem perda)", "PNG (sem perdas)", "PNG (lossless)", "PNG (sin pérdida)", "PNG (sans perte)", "PNG (verlustfrei)", "PNG (senza perdita)", "PNG（无损）", "PNG（可逆圧縮）", "PNG (без потерь)");
+            A("JPEG (menor)", "JPEG (ficheiro mais pequeno)", "JPEG (smaller file)", "JPEG (archivo más pequeño)", "JPEG (fichier plus petit)", "JPEG (kleinere Datei)", "JPEG (file più piccolo)", "JPEG（文件较小）", "JPEG（小さいファイル）", "JPEG (меньший размер)");
             // ---- Navegação e seções ----
             A("Histórico", null, "History", "Historial", "Historique", "Verlauf", "Cronologia", "历史记录", "履歴", "История");
             A("Modelos", null, "Templates", "Plantillas", "Modèles", "Vorlagen", "Modelli", "模板", "テンプレート", "Шаблоны");

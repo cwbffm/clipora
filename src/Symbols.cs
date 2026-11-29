@@ -70,7 +70,7 @@ namespace ClclModerno
                     var items = r.Skip(1).Select(c => Make(c, title)).ToList();
                     _sections.Add(new EmojiSection { Title = title, Items = items });
                 }
-                _sections.Add(new EmojiSection { Title = "Kaomoji", Wide = true, Items = Kaomoji.Select(k => Make(k, "Kaomoji carinha face")).ToList() });
+                _sections.Add(new EmojiSection { Title = "Kaomoji", Wide = true, Items = Kaomoji.Select(k => Make(k, "Kaomoji")).ToList() });
                 return _sections;
             }
         }
@@ -124,9 +124,12 @@ namespace ClclModerno
             string name;
             Names.TryGetValue(c, out name);
             var e = new EmojiEntry { Char = c, IsText = true, Label = name != null ? Capital(name.Split(' ')[0]) + " · " + section : section };
-            // fora do português, o nome Unicode em inglês substitui o apelido em português
-            if (!EmojiData.PortugueseNames) { var en = EmojiData.EnglishName(c); if (!string.IsNullOrEmpty(en)) e.Label = Capital(en) + " · " + section; }
-            e.Search = EmojiData.Normalize((name ?? "") + " " + section + " " + (EmojiData.EnglishName(c) ?? "") + " " + c);
+            if (!EmojiData.PortugueseNames)
+            {
+                string localized = EmojiData.LocalName(c) ?? (I18n.ActiveLang == "en" ? EmojiData.EnglishName(c) : null);
+                e.Label = string.IsNullOrEmpty(localized) ? section : Capital(localized) + " · " + section;
+            }
+            e.Search = EmojiData.Normalize((name ?? "") + " " + e.Label + " " + (EmojiData.EnglishName(c) ?? "") + " " + c);
             return e;
         }
 

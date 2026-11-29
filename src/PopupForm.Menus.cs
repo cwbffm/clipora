@@ -188,7 +188,7 @@ namespace ClclModerno
         {
             RunModal(() =>
             {
-                using (var d = new SaveFileDialog { Filter = "Imagem PNG|*.png", FileName = "imagem-" + it.Time.ToString("yyyy-MM-dd-HHmmss") + ".png" })
+                using (var d = new SaveFileDialog { Filter = I18n.T("Imagem PNG") + "|*.png", FileName = "imagem-" + it.Time.ToString("yyyy-MM-dd-HHmmss") + ".png" })
                     if (d.ShowDialog(this) == DialogResult.OK) File.WriteAllBytes(d.FileName, it.ImagePng);
                 return 0;
             });

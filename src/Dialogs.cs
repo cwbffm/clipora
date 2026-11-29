@@ -332,7 +332,7 @@ namespace ClclModerno
                 return Store.CleanPath(s.Replace(" › ", "/"));
             }
         }
-        const string RootLabel = "Modelos (raiz)";
+        readonly string RootLabel = I18n.T("Modelos (raiz)");
 
         public TemplateEditor(Store store, Template t, string initialText, string folder)
         {
@@ -747,7 +747,7 @@ namespace ClclModerno
 
         RgbColorDialog(Color initial)
         {
-            Text = "Escolher cor RGB — Clipora";
+            Text = I18n.T("Escolher cor RGB — Clipora");
             ClientSize = new Size(Theme.S(364), Theme.S(372));
             SelectedColor = initial.IsEmpty ? QuickPalette[0] : Color.FromArgb(255, initial);
             RgbToHsv(SelectedColor, out _h, out _s, out _v);
@@ -815,8 +815,8 @@ namespace ClclModerno
             Controls.Add(_quick);
 
             int by = ClientSize.Height - m - Theme.S(34);
-            var ok = new DarkButton { Text = "Aplicar", Primary = true };
-            var cancel = new DarkButton { Text = "Cancelar" };
+            var ok = new DarkButton { Text = I18n.T("Aplicar"), Primary = true };
+            var cancel = new DarkButton { Text = I18n.T("Cancelar") };
             ok.SetBounds(ClientSize.Width - m - Theme.S(104), by, Theme.S(104), Theme.S(34));
             cancel.SetBounds(ok.Left - Theme.S(112), by, Theme.S(104), Theme.S(34));
             ok.Click += (o, e) => { DialogResult = DialogResult.OK; Close(); };
@@ -1105,12 +1105,41 @@ namespace ClclModerno
             public override string ToString() { return "v" + Version; }
         }
 
+        static Dictionary<string, string> ReadLocalizedNotes()
+        {
+            var notes = new Dictionary<string, string>(StringComparer.Ordinal);
+            int column = I18n.IndexOf(I18n.ActiveLang) - 1;
+            if (column < 1) return notes;
+
+            using (var resource = typeof(ChangelogDialog).Assembly.GetManifestResourceStream("release_notes.tsv.gz"))
+            {
+                if (resource == null) return notes;
+                using (var compressed = new System.IO.Compression.GZipStream(resource, System.IO.Compression.CompressionMode.Decompress))
+                using (var reader = new System.IO.StreamReader(compressed, System.Text.Encoding.UTF8))
+                {
+                    string line;
+                    while ((line = reader.ReadLine()) != null)
+                    {
+                        var fields = line.Split('\t');
+                        if (column < fields.Length && fields[column].Length > 0)
+                            notes[fields[0]] = fields[column].Replace("\u001e", Environment.NewLine);
+                    }
+                }
+            }
+            return notes;
+        }
+
         internal static List<Entry> Entries()
         {
+            var localized = ReadLocalizedNotes();
             return System.Text.RegularExpressions.Regex.Matches(LoadChangelogText(),
                 @"(?ms)^Versão ([\d.]+)[ \t]*\r?\n-+[ \t]*\r?\n(.*?)(?=^Versão [\d.]+|\z)")
                 .Cast<System.Text.RegularExpressions.Match>()
-                .Select(match => new Entry { Version = match.Groups[1].Value, Body = match.Groups[2].Value.Trim() }).ToList();
+                .Select(match =>
+                {
+                    string version = match.Groups[1].Value, body;
+                    return new Entry { Version = version, Body = localized.TryGetValue(version, out body) ? body : match.Groups[2].Value.Trim() };
+                }).ToList();
         }
 
         public ChangelogDialog()

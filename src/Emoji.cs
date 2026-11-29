@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
@@ -96,25 +97,54 @@ namespace ClclModerno
             return c != null && (EnNames.TryGetValue(c, out n) || EnNames.TryGetValue(c.Replace("\uFE0F", ""), out n)) ? n : null;
         }
 
+        static readonly Lazy<Dictionary<string, string>>[] LocalNames = I18n.Codes.Skip(2)
+            .Select((code, column) => new Lazy<Dictionary<string, string>>(() => ReadLocalNames(column + 1))).ToArray();
+
+        static Dictionary<string, string> ReadLocalNames(int column)
+        {
+            var names = new Dictionary<string, string>(StringComparer.Ordinal);
+            using (var resource = typeof(EmojiData).Assembly.GetManifestResourceStream("emoji_names.tsv.gz"))
+            using (var compressed = new GZipStream(resource, CompressionMode.Decompress))
+            using (var reader = new StreamReader(compressed, Encoding.UTF8))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    var fields = line.Split('\t');
+                    if (column < fields.Length && fields[column].Length > 0) names[fields[0]] = fields[column];
+                }
+            }
+            return names;
+        }
+
+        static Dictionary<string, string> NamesFor(string language)
+        {
+            int index = I18n.IndexOf(language) - 2;
+            return index >= 0 ? LocalNames[index].Value : null;
+        }
+
+        static string LookupName(Dictionary<string, string> names, string value)
+        {
+            string name;
+            if (names == null || value == null) return null;
+            if (names.TryGetValue(value, out name)) return name;
+            return value.IndexOf('\uFE0F') >= 0 && names.TryGetValue(value.Replace("\uFE0F", ""), out name) ? name : null;
+        }
+
+        internal static string LocalName(string value)
+        {
+            return LookupName(NamesFor(I18n.ActiveLang), value);
+        }
+
         /// <summary>Nome do emoji ou símbolo no idioma da interface.</summary>
         public static string DisplayName(EmojiEntry e)
         {
             if (e == null) return "";
-            if (PortugueseNames) return e.Label ?? e.Char;
-            string n;
-            if (EnNames.TryGetValue(e.Char, out n) || EnNames.TryGetValue(e.Char.Replace("\uFE0F", ""), out n)) return n;
-            if (IsRegionalFlag(e.Char))
-            {
-                try
-                {
-                    string code = new string(new[] { (char)('A' + (char.ConvertToUtf32(e.Char, 0) - 0x1F1E6)), (char)('A' + (char.ConvertToUtf32(e.Char, 2) - 0x1F1E6)) });
-                    return I18n.T("Bandeira") + ": " + new System.Globalization.RegionInfo(code).EnglishName;
-                }
-                catch { }
-            }
-            if (e.Parent != null && EnNames.TryGetValue(e.Parent.Char, out n)) return n;
-            if (e.IsText) return e.Label ?? e.Char;
-            return e.Label ?? e.Char;
+            if (e.IsText || I18n.ActiveLang == "pt-BR") return e.Label ?? e.Char;
+            var names = NamesFor(I18n.ActiveLang);
+            return LookupName(names, e.Char) ??
+                (e.Parent == null ? null : LookupName(names, e.Parent.Char)) ??
+                (I18n.ActiveLang == "en" ? EnglishName(e.Char) : null) ?? e.Char;
         }
 
         /// <summary>Palavras-chave (só em português); nos outros idiomas não aparecem na prévia.</summary>
@@ -448,21 +478,24 @@ namespace ClclModerno
             var words = Normalize(q).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             if (words.Length == 0) return new List<EmojiEntry>();
             string first = words[0];
+            var localNames = NamesFor(I18n.ActiveLang);
             var bucket0 = new List<EmojiEntry>();
             var bucket1 = new List<EmojiEntry>();
             var bucket2 = new List<EmojiEntry>();
             for (int i = 0; i < All.Count; i++)
             {
                 var e = All[i];
+                string localName = LookupName(localNames, e.Char);
+                string label = localName == null ? e.LabelNorm : Normalize(localName);
                 bool ok = true;
                 for (int j = 0; j < words.Length; j++)
                 {
                     string w = words[j];
-                    if (e.Search.IndexOf(w, StringComparison.Ordinal) < 0 && e.Char != w) { ok = false; break; }
+                    if (e.Search.IndexOf(w, StringComparison.Ordinal) < 0 && label.IndexOf(w, StringComparison.Ordinal) < 0 && e.Char != w) { ok = false; break; }
                 }
                 if (!ok) continue;
-                if (e.LabelNorm.StartsWith(first, StringComparison.Ordinal)) bucket0.Add(e);
-                else if (e.LabelNorm.IndexOf(first, StringComparison.Ordinal) >= 0) bucket1.Add(e);
+                if (label.StartsWith(first, StringComparison.Ordinal)) bucket0.Add(e);
+                else if (label.IndexOf(first, StringComparison.Ordinal) >= 0) bucket1.Add(e);
                 else bucket2.Add(e);
             }
             var matches = new List<EmojiEntry>(bucket0.Count + bucket1.Count + bucket2.Count);

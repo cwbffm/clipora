@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.63.0")]
-[assembly: AssemblyFileVersion("1.0.63.0")]
+[assembly: AssemblyVersion("1.0.64.0")]
+[assembly: AssemblyFileVersion("1.0.64.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -367,6 +367,24 @@ namespace ClclModerno
             check("Busca de emojis em inglês", EmojiData.Search("heart", 0).Count > 0 && EmojiData.Search("fire", 0).Count > 0);
             check("Busca de símbolos em inglês", SymbolData.Search("arrow").Count > 0 && SymbolData.Search("degree").Count > 0);
             check("Catálogo de emojis e bandeiras", EmojiData.All.Count == 1914 && EmojiData.All.Count(e => e.Group == 9) == 270 && EmojiData.All.Count(e => e.Index < 0) == 8);
+            var emoji = EmojiData.ByChar["😀"];
+            var localizedEmojiNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string language in I18n.Codes.Skip(1))
+            {
+                I18n.SetLang(language);
+                string name = EmojiData.DisplayName(emoji);
+                localizedEmojiNames.Add(name);
+                var entries = ChangelogDialog.Entries();
+                check("Notas offline localizadas " + language, entries.Count == releaseNotes.Count && entries.All(e => e.Body.Length > 0) &&
+                    (language.StartsWith("pt") || entries[0].Body != releaseNotes[0].Body));
+                check("Catálogo localizado " + language, name != emoji.Char &&
+                    EmojiData.Search(name, 0).Any(e => e.Char == emoji.Char) &&
+                    SymbolData.Sections.Count == 30 &&
+                    I18n.F("Captura {0}", "TEST").Contains("TEST") &&
+                    (language == "pt-BR" || language == "pt-PT" || I18n.T("Modelos compatíveis") != "Modelos compatíveis"));
+            }
+            check("Nomes de emoji variam conforme o idioma", localizedEmojiNames.Count >= 8);
+            I18n.SetLang("pt-BR");
             check("Catálogo de símbolos com Kaomoji", SymbolData.Sections.Count == 30 && SymbolData.Find("\U000130E0") != null);
             check("Categorias de símbolos diretas, com Kaomoji ao final",
                 SymbolData.Sections.Select(section => section.Title).Distinct().Count() == SymbolData.Sections.Count &&

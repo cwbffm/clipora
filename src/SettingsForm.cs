@@ -191,7 +191,7 @@ namespace ClclModerno
             {
                 if (!DarkDialog.Confirm(DlgOwner, I18n.T("O backup inclui configurações e modelos em um arquivo sem criptografia. O histórico da área de transferência fica fora do arquivo. Deseja exportar?"))) return;
                 Apply();
-                using (var d = new SaveFileDialog { Filter = "Clipora Backup|*.clipora;*.xml", FileName = "clipora-backup-" + DateTime.Now.ToString("yyyy-MM-dd") + ".clipora" })
+                using (var d = new SaveFileDialog { Filter = I18n.T("Backup do Clipora") + "|*.clipora;*.xml", FileName = "clipora-backup-" + DateTime.Now.ToString("yyyy-MM-dd") + ".clipora" })
                     if (d.ShowDialog(DlgOwner) == DialogResult.OK)
                     {
                         try { store.ExportBackup(d.FileName); DarkDialog.Confirm(DlgOwner, I18n.T("Backup completo exportado com sucesso!"), true); }
@@ -200,7 +200,7 @@ namespace ClclModerno
             };
             Action doImportBackup = () =>
             {
-                using (var d = new OpenFileDialog { Filter = "Clipora Backup|*.clipora;*.xml|*.*|*.*" })
+                using (var d = new OpenFileDialog { Filter = I18n.T("Backup do Clipora") + "|*.clipora;*.xml|" + I18n.T("Todos os arquivos") + "|*.*" })
                     if (d.ShowDialog(DlgOwner) == DialogResult.OK)
                     {
                         if (!DarkDialog.Confirm(DlgOwner, I18n.T("Restaurar este backup? Suas configurações e modelos atuais serão substituídos."))) return;
@@ -390,7 +390,7 @@ namespace ClclModerno
             };
             imp.Click += (o, e) =>
             {
-                using (var d = new OpenFileDialog { Filter = "Modelos compatíveis|*.xml;*.dat|Clipora XML|*.xml|CLCL DAT|*.dat" })
+                using (var d = new OpenFileDialog { Filter = I18n.T("Modelos compatíveis") + "|*.xml;*.dat|Clipora XML|*.xml|CLCL DAT|*.dat" })
                     if (d.ShowDialog(DlgOwner) == DialogResult.OK)
                     {
                         try
@@ -594,7 +594,11 @@ namespace ClclModerno
             {
                 // novidades da versão instalada: cartão do tamanho do texto, cada novidade numa linha
                 var notesCard = new NotesCard();
-                Action setNotes = () => notesCard.Set(I18n.F("Novidades da versão {0}", currentNotes.Version), currentNotes.Body);
+                Action setNotes = () =>
+                {
+                    var entry = ChangelogDialog.Entries().FirstOrDefault(note => note.Version == currentNotes.Version) ?? currentNotes;
+                    notesCard.Set(I18n.F("Novidades da versão {0}", entry.Version), entry.Body);
+                };
                 setNotes();
                 _rebindLang.Add(setNotes);
                 notesCard.SetBounds(Theme.S(28), y, aw, notesCard.HeightFor(aw));
@@ -626,7 +630,7 @@ namespace ClclModerno
             syncAboutClip = () => abClipCard.Set(I18n.T("Área de transferência (CLCL)"),
                 I18n.F("Menu rápido ({0}), janela completa com cards ricos, busca instantânea, modelos em pastas, variáveis e abreviações.", activeHk));
             addAboutCard("\uE722", "Captura de tela e OCR offline", () => I18n.T("Seleção livre ou de janela, 10 ferramentas de anotação, conta-gotas, fixar na tela e extração de texto (OCR) 100% offline."));
-            addAboutCard("\uE899", "Emojis e símbolos", () => I18n.F("{0} itens com busca em português/inglês, tons de pele em 1 clique, favoritos ★ e 30 categorias de símbolos.", EmojiData.TotalCount.ToString("N0")));
+            addAboutCard("\uE899", "Emojis e símbolos", () => I18n.F("{0} itens, com nomes de emojis no idioma da interface, tons de pele, favoritos ★ e 30 categorias de símbolos.", EmojiData.TotalCount.ToString("N0")));
             addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado (DPAPI), proteção de senhas/tokens, backup completo (.clipora), 5 temas + RGB e 10 idiomas."));
             y = SectionTitle(pg, y, "Atualizações");
             _autoUpdate.Checked = s.AutoUpdate;

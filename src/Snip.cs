@@ -460,7 +460,7 @@ namespace ClclModerno
             if (save)
             {
                 string dir = string.IsNullOrEmpty(_store.Settings.CaptureFolder) ? SnipService.DefaultFolder : _store.Settings.CaptureFolder;
-                using (var d = new SaveFileDialog { Filter = I18n.T("PNG (sem perda)|*.png|JPEG (menor)|*.jpg"), FileName = "Captura " + DateTime.Now.ToString("yyyy-MM-dd HHmmss"), InitialDirectory = Directory.Exists(dir) ? dir : "" })
+                using (var d = new SaveFileDialog { Filter = I18n.T("PNG (sem perda)|*.png|JPEG (menor)|*.jpg"), FileName = I18n.F("Captura {0}", DateTime.Now.ToString("yyyy-MM-dd HHmmss")), InitialDirectory = Directory.Exists(dir) ? dir : "" })
                 {
                     TopMost = false;
                     if (d.ShowDialog(this) != DialogResult.OK) { TopMost = true; bmp.Dispose(); return; }
@@ -878,7 +878,7 @@ namespace ClclModerno
                     try
                     {
                         string dir = string.IsNullOrEmpty(_store.Settings.CaptureFolder) ? DefaultFolder : _store.Settings.CaptureFolder;
-                        savedPath = Path.Combine(dir, "Captura " + DateTime.Now.ToString("yyyy-MM-dd HHmmssfff") + ".png");
+                        savedPath = Path.Combine(dir, I18n.F("Captura {0}", DateTime.Now.ToString("yyyy-MM-dd HHmmssfff")) + ".png");
                         string path = savedPath;
                         await System.Threading.Tasks.Task.Run(() =>
                         {
@@ -919,7 +919,7 @@ namespace ClclModerno
             _menu.Items.Add(I18n.T("Copiar"), null, (s, e) => { try { Clipboard.SetImage(_img); } catch { } });
             _menu.Items.Add(I18n.T("Salvar…"), null, (s, e) =>
             {
-                using (var d = new SaveFileDialog { Filter = "PNG|*.png|JPEG|*.jpg", FileName = "Captura " + DateTime.Now.ToString("yyyy-MM-dd HHmmss") })
+                using (var d = new SaveFileDialog { Filter = "PNG|*.png|JPEG|*.jpg", FileName = I18n.F("Captura {0}", DateTime.Now.ToString("yyyy-MM-dd HHmmss")) })
                     if (d.ShowDialog(this) == DialogResult.OK) SnipService.SaveImage(_img, d.FileName, d.FilterIndex == 2);
             });
             _menu.Items.Add(I18n.T("Tamanho original"), null, (s, e) => SetZoom(1f));
