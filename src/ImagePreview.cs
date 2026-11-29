@@ -4,6 +4,7 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security;
+using System.Windows.Forms;
 
 namespace ClclModerno
 {
@@ -44,7 +45,10 @@ namespace ClclModerno
                 if (drive.DriveType == DriveType.Network) return null;
                 using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 {
-                    var thumbnail = Decode(stream, maxWidth, maxHeight);
+                    string extension = Path.GetExtension(path).ToLowerInvariant();
+                    var thumbnail = extension == ".ico" || extension == ".cur"
+                        ? DecodeIcon(stream, extension, maxWidth, maxHeight)
+                        : Decode(stream, maxWidth, maxHeight);
                     if (thumbnail != null) return thumbnail;
                 }
                 return FromShell(path, maxWidth, maxHeight);
@@ -56,31 +60,55 @@ namespace ClclModerno
             catch (ExternalException) { return null; }
         }
 
+        static Bitmap DecodeIcon(Stream stream, string extension, int width, int height)
+        {
+            try
+            {
+                if (extension == ".ico")
+                {
+                    using (var icon = new Icon(stream, width, height))
+                    using (var source = icon.ToBitmap())
+                        return Resize(source, width, height);
+                }
+                using (var cursor = new Cursor(stream))
+                using (var source = new Bitmap(cursor.Size.Width, cursor.Size.Height))
+                {
+                    using (var graphics = Graphics.FromImage(source)) cursor.Draw(graphics, new Rectangle(Point.Empty, cursor.Size));
+                    return Resize(source, width, height);
+                }
+            }
+            catch (ArgumentException) { return null; }
+            catch (ExternalException) { return null; }
+        }
+
         static Bitmap Decode(Stream stream, int maxWidth, int maxHeight)
         {
             try
             {
                 using (var source = Image.FromStream(stream))
-                {
-                    float ratio = Math.Min(1f, Math.Min((float)maxWidth / source.Width, (float)maxHeight / source.Height));
-                    int width = Math.Max(1, (int)(source.Width * ratio));
-                    int height = Math.Max(1, (int)(source.Height * ratio));
-                    var thumbnail = new Bitmap(width, height);
-                    try
-                    {
-                        using (var graphics = Graphics.FromImage(thumbnail))
-                        {
-                            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                            graphics.DrawImage(source, new Rectangle(0, 0, width, height));
-                        }
-                        return thumbnail;
-                    }
-                    catch { thumbnail.Dispose(); throw; }
-                }
+                    return Resize(source, maxWidth, maxHeight);
             }
             catch (ArgumentException) { return null; }
             catch (ExternalException) { return null; }
             catch (OutOfMemoryException) { return null; } // GDI+ também usa este erro para formatos inválidos.
+        }
+
+        static Bitmap Resize(Image source, int maxWidth, int maxHeight)
+        {
+            float ratio = Math.Min(1f, Math.Min((float)maxWidth / source.Width, (float)maxHeight / source.Height));
+            int width = Math.Max(1, (int)(source.Width * ratio));
+            int height = Math.Max(1, (int)(source.Height * ratio));
+            var thumbnail = new Bitmap(width, height);
+            try
+            {
+                using (var graphics = Graphics.FromImage(thumbnail))
+                {
+                    graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    graphics.DrawImage(source, new Rectangle(0, 0, width, height));
+                }
+                return thumbnail;
+            }
+            catch { thumbnail.Dispose(); throw; }
         }
 
         [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

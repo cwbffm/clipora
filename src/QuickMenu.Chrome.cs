@@ -615,6 +615,12 @@ namespace ClclModerno
             protected override bool ShowWithoutActivation { get { return true; } }
             protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x80 | 0x08000000 | 0x8; return cp; } } // toolwindow, noactivate, topmost
 
+            protected override void WndProc(ref Message m)
+            {
+                if (m.Msg == 0x0084) { m.Result = new IntPtr(-1); return; } // WM_NCHITTEST: deixa o mouse chegar ao menu.
+                base.WndProc(ref m);
+            }
+
             public void Queue(ClipItem item, ToolStripItem row, Func<Rectangle> rowBounds)
             {
                 Hide();
@@ -630,7 +636,7 @@ namespace ClclModerno
                 {
                     if (ImagePreview.CanShow(item))
                     {
-                        ShowImage(item, hoveredBounds);
+                        ShowImage(item, row, hoveredBounds);
                         return;
                     }
                     var near = hoveredBounds();
@@ -661,25 +667,37 @@ namespace ClclModerno
                 if (!Visible) Show();
             }
 
-            async void ShowImage(ClipItem item, Func<Rectangle> hoveredBounds)
+            async void ShowImage(ClipItem item, ToolStripItem row, Func<Rectangle> hoveredBounds)
             {
                 if (IsDisposed) return;
                 if (_decodingImage)
                 {
-                    _nextImagePreview = () => ShowImage(item, hoveredBounds);
+                    _nextImagePreview = () => ShowImage(item, row, hoveredBounds);
                     return;
                 }
                 var near = hoveredBounds();
                 if (near.IsEmpty) return;
                 var area = Screen.FromRectangle(near).WorkingArea;
                 int gap = Theme.S(8), pad = Theme.S(12), footer = Theme.S(26);
-                int leftRoom = near.Left - area.Left - gap;
-                int rightRoom = area.Right - near.Right - gap;
+                Rectangle menus = near;
+                for (ToolStrip owner = row.Owner; owner != null;)
+                {
+                    if (owner.Visible) menus = Rectangle.Union(menus, owner.RectangleToScreen(owner.ClientRectangle));
+                    var dropdown = owner as ToolStripDropDown;
+                    owner = dropdown != null && dropdown.OwnerItem != null ? dropdown.OwnerItem.Owner : null;
+                }
+                int leftRoom = menus.Left - area.Left - gap;
+                int rightRoom = area.Right - menus.Right - gap;
                 int minRoom = Theme.S(96) + pad * 2;
                 bool right = rightRoom >= minRoom;
                 bool lateral = right || leftRoom >= minRoom;
-                int below = area.Bottom - near.Bottom - gap;
-                int above = near.Top - area.Top - gap;
+                int below = area.Bottom - menus.Bottom - gap;
+                int above = menus.Top - area.Top - gap;
+                if (!lateral && Math.Max(below, above) < pad * 2 + footer + Theme.S(48))
+                {
+                    below = area.Bottom - near.Bottom - gap;
+                    above = near.Top - area.Top - gap;
+                }
                 bool down = below >= above;
                 int roomWidth = lateral ? (right ? rightRoom : leftRoom) : area.Width;
                 int roomHeight = lateral ? area.Height : Math.Max(below, above);
@@ -703,8 +721,8 @@ namespace ClclModerno
                     _caption = item.Kind == ClipKind.Files ? Path.GetFileName(item.Text) :
                         item.ImageW + " × " + item.ImageH + (string.IsNullOrEmpty(item.Source) ? "" : " · " + item.Source);
                     var size = new Size(Math.Max(Math.Min(Theme.S(120), maxWidth), _img.Width) + pad * 2, _img.Height + pad * 2 + footer);
-                    int x = lateral ? (right ? near.Right + gap : near.Left - gap - size.Width) : near.Right - size.Width;
-                    int y = lateral ? near.Top : (down ? near.Bottom + gap : near.Top - gap - size.Height);
+                    int x = lateral ? (right ? menus.Right + gap : menus.Left - gap - size.Width) : near.Right - size.Width;
+                    int y = lateral ? near.Top : (down ? area.Bottom - below : area.Top + above - size.Height);
                     Bounds = PopupForm.FitWithinWorkingArea(area, new Rectangle(new Point(x, y), size), Size.Empty);
                     Invalidate();
                     Show();

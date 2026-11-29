@@ -128,7 +128,8 @@ namespace ClclModerno
             y = Hero(pg, y, s.QuickMenu ? "Menu rápido ativo" : "Janela completa ativa",
                 I18n.F("Atalho principal: {0} · Janela completa: {1}", s.HotkeyText, Settings.HotkeyToText(s.FullMods, s.FullKey)),
                 s.HotkeyText, out heroGeral);
-            _lang.Options = I18n.Labels;
+            _lang.Options = I18n.LanguageOptions();
+            _rebindLang.Add(() => { _lang.Options = I18n.LanguageOptions(); _lang.Invalidate(); });
             _lang.SelectedIndex = I18n.IndexOf(s.Language);
             _lang.SelectedIndexChanged += (o, e) =>
             {

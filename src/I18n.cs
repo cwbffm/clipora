@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 
 namespace ClclModerno
 {
@@ -41,24 +42,45 @@ namespace ClclModerno
             ActiveLang = DetectSystem();
         }
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetUserPreferredUILanguages")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        static extern bool GetUserPreferredUILanguages(uint flags, out uint count, [Out] char[] buffer, ref uint length);
+
         public static string DetectSystem()
         {
-            try
+            if (Native.IsWindows)
             {
-                string full = (CultureInfo.CurrentUICulture.Name ?? "").ToLowerInvariant();
-                if (full.StartsWith("pt-pt")) return "pt-PT";
-                string iso = (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName ?? "").ToLowerInvariant();
-                if (iso == "pt") return "pt-BR";
-                if (iso == "es") return "es";
-                if (iso == "fr") return "fr";
-                if (iso == "de") return "de";
-                if (iso == "it") return "it";
-                if (iso == "zh") return "zh";
-                if (iso == "ja") return "ja";
-                if (iso == "ru") return "ru";
-                return "en";
+                const uint languageNames = 8;
+                uint count, length = 0;
+                if (GetUserPreferredUILanguages(languageNames, out count, null, ref length) && length > 0 && length < 65536)
+                {
+                    var buffer = new char[length];
+                    if (GetUserPreferredUILanguages(languageNames, out count, buffer, ref length))
+                        return ResolveSystemLanguage(new string(buffer).Split(new[] { '\0' }, StringSplitOptions.RemoveEmptyEntries));
+                }
             }
-            catch { return "pt-BR"; }
+            return ResolveSystemLanguage(new[] { CultureInfo.CurrentUICulture.Name });
+        }
+
+        internal static string ResolveSystemLanguage(IEnumerable<string> names)
+        {
+            foreach (string name in names)
+            {
+                if (string.IsNullOrEmpty(name)) continue;
+                if (name.Equals("pt-PT", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("pt-PT-", StringComparison.OrdinalIgnoreCase)) return "pt-PT";
+                string family = name.Split('-')[0].ToLowerInvariant();
+                if (family == "pt") return "pt-BR";
+                if (Array.IndexOf(Codes, family) >= 3) return family;
+            }
+            return "en";
+        }
+
+        internal static string[] LanguageOptions()
+        {
+            var options = (string[])Labels.Clone();
+            options[0] = T(options[0]);
+            return options;
         }
 
         public static int IndexOf(string code)
@@ -441,6 +463,7 @@ namespace ClclModerno
             A("Personalizada (RGB)", null, "Custom (RGB)", "Personalizado (RGB)", "Personnalisé (RVB)", "Benutzerdefiniert (RGB)", "Personalizzato (RGB)", "自定义 (RGB)", "カスタム (RGB)", "Свой (RGB)");
 
             // ---- Configurações: Geral ----
+            A("Automático (Windows)", null, "Automatic (Windows)", "Automático (Windows)", "Automatique (Windows)", "Automatisch (Windows)", "Automatico (Windows)", "自动（Windows）", "自動（Windows）", "Автоматически (Windows)");
             A("Idioma", null, "Language", "Idioma", "Langue", "Sprache", "Lingua", "语言", "言語", "Язык");
             A("Escolha o idioma do Clipora. Automático segue o idioma do Windows.", null, "Choose Clipora's language. Automatic follows Windows language.", "Elige el idioma de Clipora. Automático sigue el idioma de Windows.", "Choisissez la langue de Clipora. Automatique suit Windows.", "Sprache für Clipora wählen. Automatisch folgt Windows.", "Scegli la lingua di Clipora. Automatico segue Windows.", "选择 Clipora 语言。自动跟随 Windows 系统语言。", "Clipora の言語を選択します。自動は Windows の言語に従います。", "Выберите язык Clipora. Авто следует за языком Windows.");
             A("Menu rápido ativo", null, "Quick menu active", "Menú rápido activo", "Menu rapide actif", "Schnellmenü aktiv", "Menu rapido attivo", "快捷菜单已启用", "クイックメニュー有効", "Быстрое меню активно");

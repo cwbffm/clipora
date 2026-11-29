@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.57
+-------------
+• O modo Automático usa o primeiro idioma de exibição do Windows compatível com o Clipora e traduz o rótulo do seletor.
+• Mostra miniaturas de arquivos ICO e CUR e melhora o posicionamento da prévia de imagens em submenus de pastas do Alt+C.
+
 Versão 1.0.56
 -------------
 • Mostra miniaturas de arquivos de imagem copiados pelo Explorador, inclusive JPG, no histórico e no Alt+C.

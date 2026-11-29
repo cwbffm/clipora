@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.56.0")]
-[assembly: AssemblyFileVersion("1.0.56.0")]
+[assembly: AssemblyVersion("1.0.57.0")]
+[assembly: AssemblyFileVersion("1.0.57.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -103,6 +103,18 @@ namespace ClclModerno
                     using (var thumb = ImagePreview.Create(missing, 32, 32))
                         check("Miniatura de arquivo ausente retorna sem erro", thumb == null);
                 }
+
+                string nested = Path.Combine(tempDir, "imagens", "subpasta");
+                Directory.CreateDirectory(nested);
+                string iconPath = Path.Combine(nested, "preview.ico");
+                using (var iconFile = File.Create(iconPath)) SystemIcons.Information.Save(iconFile);
+                var ico = new ClipItem { Kind = ClipKind.Files, Text = iconPath };
+                using (var thumb = ImagePreview.Create(ico, 24, 24))
+                    check("Miniatura ICO em subpasta", thumb != null && thumb.Width == 24 && thumb.Height == 24);
+                string nestedJpeg = Path.Combine(nested, "preview.jpg");
+                File.Copy(Path.Combine(tempDir, "preview.jpg"), nestedJpeg);
+                using (var thumb = ImagePreview.Create(new ClipItem { Kind = ClipKind.Files, Text = nestedJpeg }, 32, 32))
+                    check("Miniatura JPG em subpasta", thumb != null && thumb.Size == new Size(32, 16));
 
                 var st = new Store(tempDir);
                 st.EnsureFolder("A/B"); st.EnsureFolder("C");
@@ -318,6 +330,16 @@ namespace ClclModerno
             }
             catch { qmOk = false; }
             check("QuickMenu (Alt+C) monta sem erro", qmOk);
+
+            check("Idioma automático usa a primeira opção Windows compatível",
+                I18n.ResolveSystemLanguage(new[] { "nl-NL", "fr-CA", "en-US" }) == "fr" &&
+                I18n.ResolveSystemLanguage(new[] { "pt-PT" }) == "pt-PT" &&
+                I18n.ResolveSystemLanguage(new[] { "pt-BR" }) == "pt-BR" &&
+                I18n.ResolveSystemLanguage(new[] { "ko-KR" }) == "en");
+            I18n.SetLang("auto");
+            check("Idioma automático detecta o Windows", I18n.ActiveLang == I18n.DetectSystem());
+            I18n.SetLang("en");
+            check("Seletor automático traduzido em inglês", I18n.LanguageOptions()[0] == "Automatic (Windows)");
 
             I18n.SetLang("pt-PT");
             check("I18n PT-PT traduz UI", I18n.T("Configurações") == "Definições" && I18n.T("Salvar") == "Guardar");

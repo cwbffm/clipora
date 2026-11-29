@@ -75,7 +75,7 @@ namespace ClclModerno
             {"excel", new[] {"xls","xlsx","xlsm","xlsb","csv","ods","tsv","numbers"}},
             {"ppt", new[] {"ppt","pptx","odp","pps","ppsx","key"}},
             {"ebook", new[] {"epub","mobi","azw","azw3","djvu","xps","oxps"}},
-            {"img", new[] {"png","apng","jpg","jpeg","jpe","jfif","gif","bmp","dib","webp","tif","tiff","ico","svg","svgz","heic","heif","hif","avif","jxl","jxr","wdp","hdp","raw","dng","cr2","cr3","crw","nef","nrw","arw","sr2","orf","rw2","raf","pef","srw","3fr","erf","x3f","psb","tga","exr","hdr","dds","jp2","j2k","pcx","pbm","pgm","ppm","pnm","wmf","emf","qoi"}},
+            {"img", new[] {"png","apng","jpg","jpeg","jpe","jfif","gif","bmp","dib","webp","tif","tiff","ico","cur","ani","icl","icns","svg","svgz","heic","heif","hif","avif","jxl","jxr","wdp","hdp","raw","dng","cr2","cr3","crw","nef","nrw","arw","sr2","orf","rw2","raf","pef","srw","3fr","erf","x3f","psb","tga","exr","hdr","dds","jp2","j2k","pcx","pbm","pgm","ppm","pnm","wmf","emf","qoi"}},
             {"design", new[] {"psd","ai","eps","fig","sketch","xd","indd","cdr","afdesign","afphoto"}},
             {"data", new[] {"db","sqlite","mdb","accdb","parquet","bak","dump"}},
             {"font", new[] {"ttf","otf","woff","woff2"}},
