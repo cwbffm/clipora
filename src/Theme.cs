@@ -709,7 +709,8 @@ namespace ClclModerno
                 case "\uE74D": glyph = "trash"; break;
                 case "\uE8A7": glyph = "window"; break;
                 case "clock": case "folder": case "emoji": case "symbols": case "appearance":
-                case "menu": case "privacy": case "camera": case "notes": case "info": case "settings": case "gear": break;
+                case "menu": case "privacy": case "camera": case "notes": case "info": case "settings": case "gear":
+                case "history": case "templates": case "palette": case "capture-settings": break;
                 default: return false;
             }
 
@@ -731,6 +732,38 @@ namespace ClclModerno
                             g.DrawEllipse(pen, 2, 2, 16, 16);
                             g.DrawArc(pen, 6, 8, 8, 6, 20, 140);
                             g.DrawLine(pen, 7, 7, 7, 7.6f); g.DrawLine(pen, 13, 7, 13, 7.6f); break;
+                        case "history":
+                            g.DrawArc(pen, 2.4f, 2.4f, 15.2f, 15.2f, 199, 307);
+                            g.DrawLines(pen, new[] { new PointF(2, 4), new PointF(2, 8), new PointF(6, 8) });
+                            g.DrawLines(pen, new[] { new PointF(10, 5.4f), new PointF(10, 10), new PointF(13.3f, 12) });
+                            break;
+                        case "templates":
+                            g.DrawLines(pen, new[] { new Point(6, 3), new Point(16, 3), new Point(18, 5), new Point(18, 14) });
+                            g.DrawRectangle(pen, 2.5f, 6, 12.5f, 11.5f);
+                            g.DrawLine(pen, 5.2f, 10, 12, 10);
+                            g.DrawLine(pen, 5.2f, 13.5f, 9.5f, 13.5f);
+                            break;
+                        case "palette":
+                            using (var outline = new GraphicsPath())
+                            {
+                                outline.AddBezier(9, 2, 2, 2, 0, 10, 4, 15);
+                                outline.AddBezier(4, 15, 7, 19, 13, 18, 12, 14);
+                                outline.AddBezier(12, 14, 11, 11, 17, 13, 18, 9);
+                                outline.AddBezier(18, 9, 19, 5, 14, 2, 9, 2);
+                                outline.CloseFigure();
+                                g.DrawPath(pen, outline);
+                            }
+                            g.DrawEllipse(pen, 5, 6.5f, 1, 1);
+                            g.DrawEllipse(pen, 9, 4.5f, 1, 1);
+                            g.DrawEllipse(pen, 13, 6, 1, 1);
+                            break;
+                        case "capture-settings":
+                            g.DrawLines(pen, new[] { new Point(2, 7), new Point(2, 2), new Point(7, 2) });
+                            g.DrawLines(pen, new[] { new Point(13, 2), new Point(18, 2), new Point(18, 7) });
+                            g.DrawLines(pen, new[] { new Point(2, 13), new Point(2, 18), new Point(7, 18) });
+                            g.DrawLines(pen, new[] { new Point(13, 18), new Point(18, 18), new Point(18, 13) });
+                            g.DrawEllipse(pen, 6.5f, 6.5f, 7, 7);
+                            break;
                         case "clock":
                             g.DrawEllipse(pen, 2, 2, 16, 16);
                             g.DrawLines(pen, new[] { new Point(10,5), new Point(10,10), new Point(14,10) }); break;

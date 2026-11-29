@@ -413,8 +413,8 @@ namespace ClclModerno
             var settingsItems = SidebarLock.SettingsItems();
             settingsItems[5] = I18n.T("Opções de captura");
             _nav.Items = (_settingsExpanded ? items.Concat(settingsItems) : items).ToArray();
-            _nav.Glyphs = new[] { "clock", "folder", "emoji", "symbols", "gear",
-                "settings", "appearance", "menu", "privacy", "folder", "camera", "info" };
+            _nav.Glyphs = new[] { "history", "templates", "emoji", "symbols", "gear",
+                "settings", "palette", "menu", "privacy", "folder", "capture-settings", "info" };
             _nav.Groups = new[] { I18n.T("Área de trabalho").ToUpperInvariant() };
             _nav.ExpandableRow = SettingsRow;
             _nav.Expanded = _settingsExpanded;

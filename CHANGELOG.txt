@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.75
+-------------
+• Redesenha os ícones de navegação e adapta cor e fundo ao tema e à seleção.
+
 Versão 1.0.74
 -------------
 • Grava alterações das Configurações em segundo plano.
