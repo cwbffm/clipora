@@ -414,7 +414,7 @@ namespace ClclModerno
         {
             if (_embedded != null) return;
             _settings = f;
-            _header.Caption = "Configurações — Clipora";
+            _header.Caption = I18n.T("Configurações — Clipora");
             _header.Invalidate();
             f.DlgOwner = this;
             SuspendLayout();
@@ -540,6 +540,7 @@ namespace ClclModerno
         {
             if (IsDisposed) return;
             if (InvokeRequired) { BeginInvoke((Action)ApplyLanguage); return; }
+            if (_embedded != null) { _header.Caption = I18n.T("Configurações — Clipora"); _header.Invalidate(); }
             _tabs.Tabs = new[] { I18n.T("Histórico"), I18n.T("Modelos"), I18n.T("Emojis"), I18n.T("Símbolos") };
             _nav.Items = _tabs.Tabs;
             _histCrumb.RootName = I18n.T("Histórico");

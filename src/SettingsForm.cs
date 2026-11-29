@@ -15,6 +15,7 @@ namespace ClclModerno
         int _navSplitStartW;
         Panel _bar;
         readonly List<Panel> _pages = new List<Panel>();
+        readonly Dictionary<Control, Func<int, int>> _autoHeight = new Dictionary<Control, Func<int, int>>();
         readonly List<ThemedScrollHost> _pageHosts = new List<ThemedScrollHost>();
         readonly HotkeyBox _hotkey = new HotkeyBox();
         readonly NumericUpDown _age = new NumericUpDown();
@@ -813,6 +814,8 @@ namespace ClclModerno
             ResumeLayout(false);
             LayoutNav();
 
+            // páginas em fluxo vertical: largura e altura dos cartões seguem a janela e o idioma, sem buracos nem sobreposição
+            for (int i = 0; i < Math.Min(6, _pages.Count); i++) AttachFlow(i);
             KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape && !(ActiveControl is HotkeyBox)) { Complete(false); } };
         }
 
@@ -980,7 +983,7 @@ namespace ClclModerno
             };
             card.SizeChanged += (sender, e) => layout();
             layout();
-            _rebindLang.Add(AutoGrow(card, heightFor));
+            _autoHeight[card] = heightFor; // a página refaz a altura quando a largura ou o idioma mudam
             return card.Bottom + Theme.S(12);
         }
 
@@ -1007,7 +1010,7 @@ namespace ClclModerno
             };
             card.SizeChanged += (sender, e) => layout();
             layout();
-            _rebindLang.Add(AutoGrow(card, heightFor));
+            _autoHeight[card] = heightFor; // a página refaz a altura quando a largura ou o idioma mudam
             return card.Bottom + Theme.S(12);
         }
 
@@ -1136,6 +1139,83 @@ namespace ClclModerno
             }
         }
 
+        /// <summary>
+        /// Guarda a ordem e os espaços originais dos controles da página e, a cada mudança de largura ou idioma,
+        /// reposiciona tudo de cima para baixo: cartões esticados ocupam a largura toda, cartões com texto ganham
+        /// a altura do texto e cada linha mantém o mesmo espaço da anterior.
+        /// </summary>
+        void AttachFlow(int index)
+        {
+            var page = _pages[index];
+            var host = _pageHosts[index];
+            int pageW0 = page.Width;
+            var items = page.Controls.Cast<Control>().OrderBy(c => c.Top).ThenBy(c => c.Left).ToList();
+            if (items.Count == 0) return;
+            // linhas: controles lado a lado (mesma faixa vertical) andam juntos
+            var rows = new List<List<Control>>();
+            var gaps = new List<int>();
+            var offsets = new Dictionary<Control, int>();
+            var stretch = new Dictionary<Control, int>(); // margem direita original dos controles esticados
+            int rowTop = 0, rowBottom = int.MinValue, prevBottom = 0;
+            foreach (var c in items)
+            {
+                if (rows.Count == 0 || c.Top >= rowBottom)
+                {
+                    gaps.Add(rows.Count == 0 ? c.Top : c.Top - prevBottom);
+                    rows.Add(new List<Control>());
+                    rowTop = c.Top;
+                    if (rowBottom != int.MinValue) prevBottom = rowBottom;
+                    rowBottom = c.Bottom;
+                }
+                rows[rows.Count - 1].Add(c);
+                offsets[c] = c.Top - rowTop;
+                rowBottom = Math.Max(rowBottom, c.Bottom);
+                if ((c.Anchor & (AnchorStyles.Left | AnchorStyles.Right)) == (AnchorStyles.Left | AnchorStyles.Right))
+                    stretch[c] = pageW0 - c.Right;
+            }
+            // recalcula os espaços entre linhas com a base certa (fundo da linha anterior)
+            gaps.Clear();
+            int lastBottom = 0;
+            for (int r = 0; r < rows.Count; r++)
+            {
+                int top = rows[r].Min(c => c.Top);
+                gaps.Add(r == 0 ? top : top - lastBottom);
+                lastBottom = rows[r].Max(c => c.Bottom);
+            }
+            int lastWidth = -1;
+            bool busy = false;
+            Action flow = () =>
+            {
+                if (busy || page.Width < Theme.S(100)) return;
+                busy = true;
+                page.SuspendLayout();
+                try
+                {
+                    int y = 0;
+                    for (int r = 0; r < rows.Count; r++)
+                    {
+                        int top = (r == 0 ? 0 : y) + Math.Max(0, gaps[r]);
+                        int bottom = top;
+                        foreach (var c in rows[r])
+                        {
+                            int margin;
+                            if (stretch.TryGetValue(c, out margin)) c.Width = Math.Max(Theme.S(60), page.Width - c.Left - margin);
+                            Func<int, int> hf;
+                            if (_autoHeight.TryGetValue(c, out hf)) c.Height = hf(c.Width);
+                            c.Top = top + offsets[c];
+                            bottom = Math.Max(bottom, c.Bottom);
+                        }
+                        y = bottom;
+                    }
+                }
+                finally { page.ResumeLayout(false); busy = false; }
+                host.SyncContent();
+            };
+            page.SizeChanged += (sender, e) => { if (page.Width != lastWidth) { lastWidth = page.Width; flow(); } };
+            _rebindLang.Add(() => { lastWidth = -1; flow(); });
+            flow();
+        }
+
         /// <summary>Um cartão só para os itens do Alt+C: quantos na tela inicial e o total, lado a lado.</summary>
         int ItemsCard(Panel page, int y)
         {
@@ -1145,6 +1225,7 @@ namespace ClclModerno
             int descH = DescHeight(I18n.T(desc), cardW - pad * 2);
             int fieldsTop = Theme.S(12) + Theme.S(22) + Theme.S(2) + descH + Theme.S(12);
             var card = SettingsCard(page, y, fieldsTop + Theme.S(22) + Theme.S(36) + Theme.S(14));
+            _autoHeight[card] = cw => Theme.S(12) + Theme.S(22) + Theme.S(2) + DescHeight(I18n.T(desc), cw - pad * 2) + Theme.S(12) + Theme.S(22) + Theme.S(36) + Theme.S(14);
             var labels = AddSettingLabels(card, "Itens no Alt+C", desc, _mVisible);
             var visLabel = MakeLabel(I18n.T("Na tela inicial"), Theme.Small, "desktopCardSub");
             var maxLabel = MakeLabel(I18n.T("Máximo (1 a 50)"), Theme.Small, "desktopCardSub");

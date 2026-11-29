@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.61.0")]
-[assembly: AssemblyFileVersion("1.0.61.0")]
+[assembly: AssemblyVersion("1.0.62.0")]
+[assembly: AssemblyFileVersion("1.0.62.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -778,6 +778,19 @@ namespace ClclModerno
                 using (var crop = wall.Clone(new Rectangle(0, 0, Math.Min(1600, pe.Width), Math.Min(1000, pe.Height)), wall.PixelFormat)) pe.PreviewBackdrop(crop, 1);
                 Application.DoEvents();
                 Save(pe, Path.Combine(outDir, "janela_" + pw + ".png"));
+                if (pw == 1300)
+                {
+                    // Configurações pré-montadas em tamanho pequeno, embutidas numa janela larga, trocando o idioma ao vivo
+                    var warm = new SettingsForm(store); warm.CreateControl();
+                    pe.ShowEmbedded(warm); Application.DoEvents();
+                    var langBox = (ThemeChoice)typeof(SettingsForm).GetField("_lang", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(warm);
+                    langBox.SelectedIndex = 1; Application.DoEvents();
+                    Save(pe, Path.Combine(outDir, "larga_config_pt.png"));
+                    langBox.SelectedIndex = 3; Application.DoEvents();
+                    Save(pe, Path.Combine(outDir, "larga_config_en.png"));
+                    warm.Finish(false); Application.DoEvents(); Application.DoEvents();
+                    I18n.SetLang("auto");
+                }
                 if (pw == 1300)
                     for (int tab = 2; tab <= 3; tab++)
                     {
