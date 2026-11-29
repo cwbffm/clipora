@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.29
+-------------
+• Os seletores de idioma, versão e pasta seguem o mesmo estilo arredondado e as cores do tema.
+• O Print Screen prepara a captura em segundo plano e desenha a área realçada sem redesenhar a imagem nessa área.
+
 Versão 1.0.28
 -------------
 • O Alt+C respeita a posição escolhida em Geral e arrastar a janela completa preserva essa preferência.

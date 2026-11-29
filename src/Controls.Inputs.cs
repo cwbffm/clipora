@@ -326,20 +326,48 @@ namespace ClclModerno
         }
     }
 
-    internal sealed class LanguageChoice : PaintedControl
+    internal sealed class ThemeChoice : PaintedControl
     {
         readonly ContextMenuStrip _menu = new ContextMenuStrip { Renderer = new DarkMenuRenderer(), ShowImageMargin = false };
         public string[] Options = new string[0];
         public event EventHandler SelectedIndexChanged;
         int _selectedIndex = -1;
+        readonly TextBox _editor;
 
-        public LanguageChoice()
+        public ThemeChoice(bool editable = false)
         {
             SetStyle(ControlStyles.Selectable, true);
             TabStop = true;
             AccessibleRole = AccessibleRole.ComboBox;
             Height = Theme.S(34);
             Cursor = Cursors.Hand;
+            if (editable)
+            {
+                _editor = new TextBox { BorderStyle = BorderStyle.None, Font = Theme.Ui, BackColor = Theme.Surface, ForeColor = Theme.Text };
+                _editor.GotFocus += (sender, e) => Invalidate();
+                _editor.LostFocus += (sender, e) => Invalidate();
+                _editor.KeyDown += (sender, e) =>
+                {
+                    if (e.KeyCode != Keys.Down || !e.Alt) return;
+                    e.Handled = e.SuppressKeyPress = true;
+                    ShowOptions();
+                };
+                Controls.Add(_editor);
+            }
+        }
+
+        public override string Text
+        {
+            get { return _editor != null ? _editor.Text : SelectedIndex >= 0 ? Options[SelectedIndex] : ""; }
+            set { if (_editor != null) _editor.Text = value; }
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (_editor != null)
+                _editor.SetBounds(Theme.S(11), Math.Max(0, (Height - _editor.PreferredHeight) / 2),
+                    Math.Max(1, Width - Theme.S(40)), _editor.PreferredHeight);
         }
 
         public int SelectedIndex
@@ -347,7 +375,9 @@ namespace ClclModerno
             get { return _selectedIndex; }
             set
             {
-                if (value < 0 || value >= Options.Length || value == _selectedIndex) return;
+                if (value < 0 || value >= Options.Length) return;
+                if (_editor != null) _editor.Text = Options[value];
+                if (value == _selectedIndex) return;
                 _selectedIndex = value;
                 AccessibleDescription = Options[value];
                 Invalidate();
@@ -357,12 +387,12 @@ namespace ClclModerno
 
         void ShowOptions()
         {
-            Focus();
+            if (_editor != null) _editor.Focus(); else Focus();
             while (_menu.Items.Count > 0) _menu.Items[0].Dispose();
             for (int i = 0; i < Options.Length; i++)
             {
                 int index = i;
-                var option = new ToolStripMenuItem(Options[i]) { Checked = i == SelectedIndex, ForeColor = Theme.Text };
+                var option = new ToolStripMenuItem(Options[i]) { Checked = _editor != null ? string.Equals(_editor.Text, Options[i], StringComparison.OrdinalIgnoreCase) : i == SelectedIndex, ForeColor = Theme.Text };
                 option.Click += (sender, e) => SelectedIndex = index;
                 _menu.Items.Add(option);
             }
@@ -390,10 +420,11 @@ namespace ClclModerno
             var g = e.Graphics;
             g.Clear(Parent == null ? Theme.Bg : Parent.BackColor);
             Theme.Smooth(g);
-            Theme.FillAndDrawRound(g, Theme.Surface, Focused ? Theme.Accent : Theme.Border,
+            Theme.FillAndDrawRound(g, Theme.Surface, ContainsFocus ? Theme.Accent : Theme.Border,
                 new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), Theme.Sf(8));
-            Theme.Text1(g, SelectedIndex < 0 ? "" : Options[SelectedIndex], Theme.Ui, Theme.Text,
+            if (_editor == null) Theme.Text1(g, Text, Theme.Ui, Theme.Text,
                 new Rectangle(Theme.S(11), 0, Math.Max(1, Width - Theme.S(39)), Height));
+            if (_editor != null) { _editor.BackColor = Theme.Surface; _editor.ForeColor = Theme.Text; }
             Theme.Glyph(g, "", new Rectangle(Width - Theme.S(29), 0, Theme.S(24), Height), Theme.SubText);
         }
     }

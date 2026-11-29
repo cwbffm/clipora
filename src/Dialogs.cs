@@ -310,7 +310,7 @@ namespace ClclModerno
     {
         readonly TextBox _name = MakeText(false);
         readonly TextBox _text = MakeText(true);
-        readonly ComboBox _folder = new ComboBox();
+        readonly ThemeChoice _folder = new ThemeChoice(true);
         readonly TextBox _abbrev = MakeText(false);
         readonly HotkeyBox _hot = new HotkeyBox();
         readonly Store _store;
@@ -355,11 +355,8 @@ namespace ClclModerno
             var ok = new DarkButton { Text = I18n.T("Salvar"), Primary = true };
             var cancel = new DarkButton { Text = I18n.T("Cancelar") };
 
-            _folder.DropDownStyle = ComboBoxStyle.DropDown;
-            _folder.FlatStyle = FlatStyle.Flat;
-            _folder.Font = Theme.Ui;
-            _folder.Items.Add(RootLabel);
-            foreach (var f in store.Folders) _folder.Items.Add(f.Replace("/", " › "));
+            _folder.AccessibleName = I18n.T("Pasta");
+            _folder.Options = new[] { RootLabel }.Concat(store.Folders.Select(f => f.Replace("/", " › "))).ToArray();
             string cur = t != null ? t.Folder : (folder ?? "");
             _folder.Text = string.IsNullOrEmpty(cur) ? RootLabel : cur.Replace("/", " › ");
 
@@ -385,7 +382,7 @@ namespace ClclModerno
                 l1.SetBounds(m, m - Theme.S(4), w, Theme.S(20));
                 _name.SetBounds(m, l1.Bottom + Theme.S(2), w, _name.PreferredHeight);
                 lf.SetBounds(m, _name.Bottom + Theme.S(12), w, Theme.S(20));
-                _folder.SetBounds(m, lf.Bottom + Theme.S(2), w, _folder.PreferredHeight);
+                _folder.SetBounds(m, lf.Bottom + Theme.S(2), w, Theme.S(34));
                 int half = (w - Theme.S(16)) / 2;
                 la.SetBounds(m, _folder.Bottom + Theme.S(12), half + Theme.S(60), Theme.S(20));
                 lh.SetBounds(m + half + Theme.S(16), _folder.Bottom + Theme.S(12), half, Theme.S(20));

@@ -20,7 +20,7 @@ namespace ClclModerno
         readonly NumericUpDown _age = new NumericUpDown();
         readonly ToggleSwitch _autoPaste = new ToggleSwitch(), _images = new ToggleSwitch(), _startup = new ToggleSwitch(), _preview = new ToggleSwitch();
         readonly Segmented _theme = new Segmented(), _pos = new Segmented();
-        readonly LanguageChoice _lang = new LanguageChoice();
+        readonly ThemeChoice _lang = new ThemeChoice();
         readonly SwatchPicker _accent = new SwatchPicker(), _tone = new SwatchPicker();
         readonly TextBox _ignore = MakeText(true);
         readonly int _origTheme, _origAccent, _origPreset, _origCustomAccent;
@@ -560,18 +560,12 @@ namespace ClclModerno
                 "Histórico de novidades e melhorias de cada versão.", "v" + Updater.CurrentVersionText, out heroNotes);
             Panel notesPage = pg;
             int notesTop = y;
-            var versions = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
-                BackColor = Theme.Surface, ForeColor = Theme.Text, Font = Theme.Ui,
-                AccessibleName = I18n.T("Versão"), MaxDropDownItems = 12
-            };
-            versions.SetBounds(Theme.S(28), notesTop, Theme.S(170), Theme.S(30));
+            var versions = new ThemeChoice { AccessibleName = I18n.T("Versão") };
+            versions.SetBounds(Theme.S(28), notesTop, Theme.S(170), Theme.S(34));
             var entries = System.Text.RegularExpressions.Regex.Matches(ChangelogDialog.LoadChangelogText(),
                 @"(?ms)^Versão ([\d.]+)[ \t]*\r?\n-+[ \t]*\r?\n(.*?)(?=^Versão [\d.]+|\z)");
-            foreach (System.Text.RegularExpressions.Match entry in entries)
-                versions.Items.Add("v" + entry.Groups[1].Value);
-            if (versions.Items.Count > 0) versions.SelectedIndex = 0;
+            versions.Options = entries.Cast<System.Text.RegularExpressions.Match>().Select(entry => "v" + entry.Groups[1].Value).ToArray();
+            if (versions.Options.Length > 0) versions.SelectedIndex = 0;
             var note = new AboutCard("", "", "");
             notesPage.Controls.AddRange(new Control[] { versions, note });
             Action placeNote = () =>
@@ -581,7 +575,7 @@ namespace ClclModerno
                 int width = Math.Max(Theme.S(96), notesPage.ClientSize.Width - Theme.S(76));
                 int textHeight = TextRenderer.MeasureText(body, Theme.Ui, new Size(Math.Max(1, width - Theme.S(80)), int.MaxValue),
                     TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
-                note.Set(index >= 0 ? versions.Items[index].ToString() : I18n.T("Notas da versão"), body);
+                note.Set(index >= 0 ? versions.Options[index] : I18n.T("Notas da versão"), body);
                 note.SetBounds(Theme.S(28), versions.Bottom + Theme.S(10), width, Math.Max(Theme.S(70), textHeight + Theme.S(48)));
             };
             versions.SelectedIndexChanged += (sender, e) => placeNote();

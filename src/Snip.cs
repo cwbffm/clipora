@@ -480,17 +480,14 @@ namespace ClclModerno
         {
             var g = e.Graphics;
             g.DrawImage(_shot, e.ClipRectangle, e.ClipRectangle, GraphicsUnit.Pixel);
+            var hoveredWindow = _sel.IsEmpty && _drag == Drag.None ? WindowAt(_cur) : Rectangle.Empty;
+            var bright = !_sel.IsEmpty ? _sel : hoveredWindow;
+            var shade = g.Save();
+            if (!bright.IsEmpty) g.ExcludeClip(bright);
             g.FillRectangle(Theme.BrushOf(Color.FromArgb(130, 0, 0, 0)), e.ClipRectangle);
+            g.Restore(shade);
             Theme.Smooth(g);
             _btns.Clear();
-            var hoveredWindow = _sel.IsEmpty && _drag == Drag.None ? WindowAt(_cur) : Rectangle.Empty;
-            var bright = !_sel.IsEmpty ? _sel : (_drag == Drag.None ? hoveredWindow : Rectangle.Empty);
-            if (!bright.IsEmpty)
-            {
-                var vis = Rectangle.Intersect(bright, e.ClipRectangle);
-                if (vis.Width > 0 && vis.Height > 0)
-                    g.DrawImage(_shot, vis, vis, GraphicsUnit.Pixel);
-            }
 
             if (_sel.IsEmpty)
             {
@@ -784,6 +781,7 @@ namespace ClclModerno
         public void Begin(int delaySeconds = 0, Action afterSnapshot = null)
         {
             if (_busy) return;
+            _busy = true;
             if (delaySeconds > 0)
             {
                 Toast.Show(I18n.F("Capturando em {0} s…", delaySeconds), "");
@@ -795,19 +793,33 @@ namespace ClclModerno
             Run(afterSnapshot);
         }
 
-        void Run(Action afterSnapshot)
+        async void Run(Action afterSnapshot)
         {
-            _busy = true;
-            IntPtr prev = CapNative.EnterPerMonitor();
+            IntPtr prev = IntPtr.Zero;
             Bitmap result = null; string savedPath = null; bool saved = false, pin = false, ocr = false; Point pinAt = Point.Empty;
             try
             {
-                var vs = CapNative.VirtualScreen();
-                using (var shot = new Bitmap(vs.Width, vs.Height, PixelFormat.Format32bppArgb))
+                var snapshot = await System.Threading.Tasks.Task.Run(() =>
                 {
-                    using (var g = Graphics.FromImage(shot))
-                        CapNative.CopyScreen(g, vs);
-                    var windows = CapNative.VisibleWindows(IntPtr.Zero);
+                    var context = CapNative.EnterPerMonitor();
+                    try
+                    {
+                        var area = CapNative.VirtualScreen();
+                        var shot = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppArgb);
+                        try
+                        {
+                            using (var g = Graphics.FromImage(shot)) CapNative.CopyScreen(g, area);
+                            return Tuple.Create(shot, area, CapNative.VisibleWindows(IntPtr.Zero));
+                        }
+                        catch { shot.Dispose(); throw; }
+                    }
+                    finally { CapNative.Leave(context); }
+                });
+                prev = CapNative.EnterPerMonitor();
+                using (var shot = snapshot.Item1)
+                {
+                    var vs = snapshot.Item2;
+                    var windows = snapshot.Item3;
                     if (afterSnapshot != null) afterSnapshot();
                     using (var ov = new SnipOverlay(shot, vs, _store, windows))
                     {
