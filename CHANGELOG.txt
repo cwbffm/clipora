@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.63
+-------------
+• Configurações com o mesmo visual do Histórico, Modelos e Emojis: a lateral fica num cartão próprio com a cor do tema e o conteúdo em outro cartão, separados pela divisória.
+• A divisória das Configurações volta a arrastar a lateral (o mínimo continua sendo o que os nomes precisam no idioma escolhido).
+
 Versão 1.0.62
 -------------
 • Configurações: as páginas passam a se reorganizar sozinhas. Todos os cartões ocupam a largura toda da janela e ganham a altura do texto no idioma escolhido, sem cartões estreitos, buracos ou títulos colados.

@@ -230,7 +230,7 @@ namespace ClclModerno
         Bitmap _scene, _sceneBase;
         Size _sceneSize;
         int _sceneKey;
-        Rectangle _cardSide, _cardList, _cardPreview, _cardEmbed;
+        Rectangle _cardSide, _cardList, _cardPreview, _cardEmbed, _cardSettingsSide;
 
         int SceneKey()
         {
@@ -238,7 +238,7 @@ namespace ClclModerno
             {
                 int k = Theme.Bg.ToArgb() * 31 + Theme.Accent.ToArgb();
                 k = k * 31 + _cardSide.GetHashCode(); k = k * 31 + _cardList.GetHashCode(); k = k * 31 + _cardPreview.GetHashCode();
-                k = k * 31 + (_embedded != null ? _cardEmbed.GetHashCode() : 0) + (Theme.IsDark ? 7 : 0);
+                k = k * 31 + (_embedded != null ? _cardEmbed.GetHashCode() * 31 + _cardSettingsSide.GetHashCode() : 0) + (Theme.IsDark ? 7 : 0);
                 k = k * 31 + AcrylicLevel;
                 return k * 31 + (PreviewOn ? 1 : 0);
             }
@@ -260,7 +260,13 @@ namespace ClclModerno
                 else g.Clear(Theme.GlassBase);
                 // manchas de cor: com o desfoque da tela atrás elas ficam mais leves, para a tela aparecer
                 Theme.DrawMesh(g, new Rectangle(Point.Empty, size), behind ? 0.7f : 1f);
-                if (_embedded != null) Theme.DrawGlassCard(g, _cardEmbed, Theme.Bg, null); // Configurações: um cartão opaco só
+                if (_embedded != null)
+                {
+                    // Configurações: lateral com a mesma tinta da lateral do histórico + conteúdo sólido
+                    if (_cardSettingsSide.Width > 4)
+                        Theme.DrawGlassCard(g, _cardSettingsSide, Theme.Blend(Theme.Bg, Theme.Surface, 0.55f), Color.FromArgb(Theme.IsDark ? 30 : 18, 0x28, 0xC8, 0xAA), true);
+                    Theme.DrawGlassCard(g, _cardEmbed, Theme.Bg, null);
+                }
                 else
                 {
                     Theme.DrawGlassCard(g, _cardSide, Theme.Blend(Theme.Bg, Theme.Surface, 0.55f), Color.FromArgb(Theme.IsDark ? 30 : 18, 0x28, 0xC8, 0xAA), true);
@@ -430,7 +436,9 @@ namespace ClclModerno
                 _applyingSize = false;
             }
             // painel com o mesmo tamanho do formulário (para as âncoras funcionarem) e depois ajustado
-            var host = new EdgePanel { Tag = "opaque", BackColor = Theme.Bg, Size = f.ClientSize, Location = new Point(1, _header.Bottom) };
+            // no vidro o painel mostra o fundo (cartões desenhados pela janela); as páginas são sólidas por conta própria
+            var host = new EdgePanel { Tag = Theme.Glass ? null : "opaque", UseBackdrop = Theme.Glass, BackColor = Theme.Bg, Size = f.ClientSize, Location = new Point(1, _header.Bottom) };
+            f.NavResized += () => { if (IsHandleCreated) BeginInvoke((Action)(() => { if (_embedded != null) { PerformLayout(); Invalidate(true); } })); };
             var list = f.Controls.Cast<Control>().ToList();
             f.Controls.Clear();
             foreach (var c in list) host.Controls.Add(c);
@@ -811,10 +819,26 @@ namespace ClclModerno
 
             if (_embedded != null)
             {
-                // Configurações abertas: ocupam um cartão grande no lugar dos três
-                _cardEmbed = new Rectangle(pad, top, Math.Max(0, w - pad * 2), cardH);
-                _embedded.Bounds = Rectangle.Inflate(_cardEmbed, -inset, -inset);
+                // Configurações abertas: lateral num cartão com a cor do tema e o conteúdo noutro, como no histórico
                 _navSplit.Visible = false; _split.Visible = false;
+                if (_settings == null)
+                {
+                    _cardSettingsSide = Rectangle.Empty;
+                    _cardEmbed = new Rectangle(pad, top, Math.Max(0, w - pad * 2), cardH);
+                    _embedded.Bounds = Rectangle.Inflate(_cardEmbed, -inset, -inset);
+                }
+                else
+                {
+                    _settings.ContentGap = gap + inset * 2;
+                    for (int pass = 0; pass < 2; pass++) // a largura da lateral depende da largura disponível
+                    {
+                        int sideW = _settings.NavWidthPx + inset * 2;
+                        _cardSettingsSide = new Rectangle(pad, top, sideW, cardH);
+                        int cl = _cardSettingsSide.Right + gap;
+                        _cardEmbed = new Rectangle(cl, top, Math.Max(0, w - pad - cl), cardH);
+                        _embedded.Bounds = new Rectangle(_cardSettingsSide.X + inset, top + inset, Math.Max(0, _cardEmbed.Right - inset - (_cardSettingsSide.X + inset)), Math.Max(0, cardH - inset * 2));
+                    }
+                }
                 Invalidate(false);
                 return;
             }

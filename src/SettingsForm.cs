@@ -108,6 +108,7 @@ namespace ClclModerno
                 {
                     Bounds = new Rectangle(cx, 0, cw, ClientSize.Height - Theme.S(66)),
                     Visible = i == 0,
+                    Tag = "opaque", // as páginas ficam sólidas dentro do cartão de conteúdo
                     Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
                 };
                 host.Body.Width = Math.Max(1, cw - Theme.S(14));
@@ -775,7 +776,7 @@ namespace ClclModerno
             layoutAbout();
 
             // ---------- Botões ----------
-            _bar = new Panel { Bounds = new Rectangle(cx, ClientSize.Height - Theme.S(66), cw, Theme.S(66)), Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
+            _bar = new Panel { Tag = "opaque", Bounds = new Rectangle(cx, ClientSize.Height - Theme.S(66), cw, Theme.S(66)), Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
             _bar.Paint += (o, e) => e.Graphics.DrawLine(Theme.PenOf(Theme.Border), 0, 0, _bar.Width, 0);
             var ok = new DarkButton { Text = I18n.T("Salvar"), Primary = true };
             var cancel = new DarkButton { Text = I18n.T("Cancelar") };
@@ -830,10 +831,18 @@ namespace ClclModerno
                 var host = _nav.Parent ?? (Control)this;
                 int textMin = MinNavTextWidth;
                 int maxN = Math.Max(textMin, Math.Min(Theme.S(320), host.ClientSize.Width - Theme.S(360)));
-                int pref = Math.Max(textMin, Theme.S(226));
+                int pref = _store.Settings.SidebarW > 0 ? _store.Settings.SidebarW : Theme.S(226);
                 return Math.Max(textMin, Math.Min(maxN, pref));
             }
         }
+
+        /// <summary>Largura atual da lateral (a janela principal desenha o cartão dela por trás).</summary>
+        internal int NavWidthPx { get { return NavWidth; } }
+        /// <summary>Espaço entre a lateral e o conteúdo quando embutidas na janela de vidro (dois cartões).</summary>
+        internal int ContentGap;
+        /// <summary>A lateral mudou de largura (a janela principal refaz os cartões).</summary>
+        internal event Action NavResized;
+        int _lastNavW;
 
         internal void LayoutNav()
         {
@@ -846,17 +855,21 @@ namespace ClclModerno
             if (_nav.CompactIcons != slim) { _nav.CompactIcons = slim; _nav.Invalidate(); }
             _nav.CanToggle = CanExpandNav;
             _nav.SetBounds(0, 0, navW, hostH);
-            _navSplit.Visible = false; // largura fixa pelo idioma
-            _navSplit.SetBounds(navW - Theme.S(3), 0, _navSplit.Width, hostH);
+            // como no histórico: a divisória arrasta a lateral (o mínimo continua sendo o que os nomes precisam)
+            _navSplit.Visible = true;
+            int splitX = ContentGap > 0 ? navW + ContentGap / 2 - _navSplit.Width / 2 : navW - Theme.S(3);
+            _navSplit.SetBounds(splitX, 0, _navSplit.Width, hostH);
             _navSplit.BringToFront();
-            int cw = Math.Max(1, hostW - navW);
+            int cx = navW + ContentGap;
+            int cw = Math.Max(1, hostW - cx);
             int ph = Math.Max(1, hostH - Theme.S(66));
             for (int i = 0; i < _pageHosts.Count; i++)
             {
-                _pageHosts[i].SetBounds(navW, 0, cw, ph);
+                _pageHosts[i].SetBounds(cx, 0, cw, ph);
                 _pageHosts[i].SyncContent();
             }
-            _bar.SetBounds(navW, ph, cw, Theme.S(66));
+            _bar.SetBounds(cx, ph, cw, Theme.S(66));
+            if (navW != _lastNavW) { _lastNavW = navW; if (NavResized != null) NavResized(); }
         }
 
         string HotkeyConflict(int mods, int key)
