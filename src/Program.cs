@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.41.0")]
-[assembly: AssemblyFileVersion("1.0.41.0")]
+[assembly: AssemblyVersion("1.0.42.0")]
+[assembly: AssemblyFileVersion("1.0.42.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -615,7 +615,7 @@ namespace ClclModerno
                 pp.Hide();
             }
             foreach (var mode in new[] { ThemeMode.Dark, ThemeMode.Light })
-                for (int level = 0; level <= 2; level++)
+                for (int level = 0; level <= 3; level++)
                 {
                     Theme.Mode = mode; Theme.Preset = 0; Theme.AccentChoice = 0; Theme.Apply();
                     var pa = new PopupForm(store);
@@ -625,7 +625,8 @@ namespace ClclModerno
                     Save(pa, Path.Combine(outDir, "acrilico_" + (mode == ThemeMode.Dark ? "escuro" : "claro") + "_" + level + ".png"));
                     pa.Hide();
                 }
-            Theme.Preset = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply(); store.Settings.Acrylic = 1;
+            Theme.Preset = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply();
+            store.Settings.Acrylic = Environment.GetEnvironmentVariable("PREVIEW_ACRYLIC") == "3" ? 3 : 1; Theme.AcrylicLevel = store.Settings.Acrylic;
             QuickMenuShots(store, outDir);
             // painel de emojis/símbolos do Alt+C: modo Símbolos com a coluna de categorias estreita e larga
             foreach (int cw in new[] { 46, 200 })

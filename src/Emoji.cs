@@ -821,19 +821,18 @@ namespace ClclModerno
             return Math.Max(named, Math.Min(requested, maximum));
         }
 
-        int VerticalRowHeight { get { return Theme.S(ShowNames ? 44 : 34); } }
-        const int CompactCell = 34;
-        /// <summary>Recolhida, a barra vira uma grade de ícones (uma ou mais colunas) para caberem todas as categorias.</summary>
-        int Columns { get { return Vertical && !ShowNames ? Math.Max(1, (Width - GripWidth) / Theme.S(CompactCell)) : 1; } }
+        int VerticalRowHeight { get { return Theme.S(ShowNames ? 44 : Columns > 1 ? 28 : 34); } }
+        const int CompactCell = 34, MaxCompactColumns = 2;
+        /// <summary>Recolhida, a barra vira uma grade de ícones (no máximo 2 colunas) para caberem as categorias.</summary>
+        int Columns { get { return Vertical && !ShowNames ? Math.Max(1, Math.Min(MaxCompactColumns, (Width - GripWidth) / Theme.S(CompactCell))) : 1; } }
 
-        /// <summary>Largura recolhida que mostra todas as categorias sem rolar, na altura dada.</summary>
+        /// <summary>Largura recolhida: 1 coluna quando cabe tudo, senão 2 colunas.</summary>
         public int CompactWidthFor(int height, bool resizable)
         {
-            int rows = Math.Max(1, (height - Theme.S(12)) / VerticalRowHeightCompact);
-            int cols = Math.Max(1, (Icons.Count + rows - 1) / rows);
+            int rows = Math.Max(1, (height - Theme.S(12)) / Theme.S(34));
+            int cols = Icons.Count > rows ? MaxCompactColumns : 1;
             return Math.Max(Theme.S(46), cols * Theme.S(CompactCell) + Theme.S(6) + (resizable ? Theme.S(7) : 0));
         }
-        static int VerticalRowHeightCompact { get { return Theme.S(34); } }
 
         IEnumerable<int> Rows()
         {

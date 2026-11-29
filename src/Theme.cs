@@ -322,14 +322,61 @@ namespace ClclModerno
         public static int AcrylicLevel = 1;
         /// <summary>Material translúcido ligado (Vidro suave ou Acrílico). Desligado: tudo sólido, sem manchas nem granulado.</summary>
         public static bool AcrylicOn { get { return Glass && AcrylicLevel > 0; } }
+        /// <summary>Vidro líquido: transparente, sem granulado, com reflexos fortes e borda que pega luz dos dois lados.</summary>
+        public static bool Liquid { get { return Glass && AcrylicLevel >= 3; } }
+
+        /// <summary>
+        /// Reflexos do vidro líquido dentro de uma forma: brilho diagonal vindo de cima à esquerda, luz refletida
+        /// embaixo e uma faixa clara rente à borda (a "espessura" do vidro curvando a luz).
+        /// </summary>
+        static void DrawLiquidLight(Graphics g, GraphicsPath path, Rectangle r)
+        {
+            var st = g.Save();
+            g.SetClip(path, CombineMode.Intersect);
+            // brilho diagonal
+            using (var lg = new LinearGradientBrush(new Rectangle(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2), Color.White, Color.White, 35f))
+            {
+                lg.InterpolationColors = new ColorBlend
+                {
+                    Colors = new[] { Color.FromArgb(IsDark ? 34 : 120, 255, 255, 255), Color.FromArgb(IsDark ? 8 : 34, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), Color.FromArgb(0, 255, 255, 255) },
+                    Positions = new[] { 0f, 0.22f, 0.45f, 1f }
+                };
+                g.FillRectangle(lg, r);
+            }
+            // luz refletida na base
+            int bh = Math.Max(2, Math.Min(r.Height / 4, S(90)));
+            using (var lg = new LinearGradientBrush(new Rectangle(r.X, r.Bottom - bh - 1, r.Width, bh + 2), Color.FromArgb(0, 255, 255, 255), Color.FromArgb(IsDark ? 14 : 50, 255, 255, 255), 90f))
+                g.FillRectangle(lg, r.X, r.Bottom - bh, r.Width, bh);
+            // espessura: faixa clara por dentro da borda
+            using (var edge = new Pen(Color.FromArgb(IsDark ? 12 : 40, 255, 255, 255), Sf(7))) g.DrawPath(edge, path);
+            using (var edge = new Pen(Color.FromArgb(IsDark ? 14 : 46, 255, 255, 255), Sf(2.5f))) g.DrawPath(edge, path);
+            g.Restore(st);
+        }
+
+        /// <summary>Borda do vidro líquido: clara em cima à esquerda e embaixo à direita, como luz contornando a peça.</summary>
+        static void DrawLiquidRim(Graphics g, GraphicsPath path, Rectangle r)
+        {
+            using (var rim = new LinearGradientBrush(new Rectangle(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2), Color.White, Color.White, 45f))
+            {
+                rim.InterpolationColors = new ColorBlend
+                {
+                    Colors = IsDark
+                        ? new[] { Color.FromArgb(120, 255, 255, 255), Color.FromArgb(18, 255, 255, 255), Color.FromArgb(18, 255, 255, 255), Color.FromArgb(70, 255, 255, 255) }
+                        : new[] { Color.FromArgb(255, 255, 255, 255), Color.FromArgb(90, 255, 255, 255), Color.FromArgb(70, 40, 50, 80), Color.FromArgb(200, 255, 255, 255) },
+                    Positions = new[] { 0f, 0.4f, 0.65f, 1f }
+                };
+                using (var pen = new Pen(rim, Sf(1.3f))) g.DrawPath(pen, path);
+            }
+        }
 
         /// <summary>Opacidade dos cartões de vidro: quanto maior o nível, mais do fundo aparece.</summary>
         public static int GlassCardAlpha
         {
             get
             {
-                int lv = Math.Max(0, Math.Min(2, AcrylicLevel));
+                int lv = Math.Max(0, Math.Min(3, AcrylicLevel));
                 if (lv == 0) return 255; // material desligado: cartões sólidos
+                if (lv == 3) return IsDark ? 108 : 118; // vidro líquido: o mais transparente
                 if (IsDark) return lv == 2 ? 150 : 182;
                 return lv == 2 ? 158 : 188;
             }
@@ -359,6 +406,11 @@ namespace ClclModerno
         {
             if (r.Width < 2 || r.Height < 2) return;
             using (var b = new SolidBrush(Color.FromArgb(GlassCardAlpha, fill))) g.FillRectangle(b, r);
+            if (Liquid)
+            {
+                using (var path = new GraphicsPath()) { path.AddRectangle(r); DrawLiquidLight(g, path, r); }
+                return;
+            }
             using (var tb = new TextureBrush(Grain, WrapMode.Tile)) g.FillRectangle(tb, r);
             int h = Math.Max(2, Math.Min(r.Height / 3, S(160)));
             using (var lg = new LinearGradientBrush(new Rectangle(r.X, r.Y - 1, r.Width, h + 2), Color.FromArgb(IsDark ? 16 : 60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
@@ -369,6 +421,7 @@ namespace ClclModerno
         public static void DrawAcrylicRim(Graphics g, Rectangle r)
         {
             if (r.Width < 2 || r.Height < 2) return;
+            if (Liquid) { using (var path = new GraphicsPath()) { path.AddRectangle(r); DrawLiquidRim(g, path, r); } return; }
             using (var rim = new LinearGradientBrush(new Rectangle(r.X, r.Y - 1, r.Width, r.Height + 2), Color.White, Color.White, 90f))
             {
                 rim.InterpolationColors = new ColorBlend
@@ -418,7 +471,12 @@ namespace ClclModerno
                         lg.InterpolationColors = new ColorBlend { Colors = new[] { top, Color.FromArgb(0, top), Color.FromArgb(0, bottomTint.Value), bottomTint.Value }, Positions = new[] { 0f, 0.42f, 0.6f, 1f } };
                         g.FillPath(lg, path);
                     }
-                if (acrylic)
+                if (acrylic && Liquid)
+                {
+                    DrawLiquidLight(g, path, r);
+                    DrawLiquidRim(g, path, r);
+                }
+                else if (acrylic)
                 {
                     using (var tb = new TextureBrush(Grain, WrapMode.Tile)) g.FillPath(tb, path);
                     // brilho difuso no terço de cima, como luz batendo no acrílico

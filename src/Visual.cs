@@ -72,9 +72,9 @@ namespace ClclModerno
                 g.DrawImageUnscaled(blurred, 0, 0);
                 // aumenta um pouco a saturação/escurece levemente o que está atrás
                 int alpha = Theme.IsDark ? (level >= 2 ? 186 : 218) : (level >= 2 ? 180 : 210);
-                if (Theme.Glass) alpha = Theme.IsDark ? (level >= 2 ? 120 : 150) : (level >= 2 ? 120 : 150); // no vidro os cartões já dão a tinta: deixa a tela aparecer mais
+                if (Theme.Glass) alpha = level >= 3 ? (Theme.IsDark ? 92 : 78) : level >= 2 ? 120 : 150; // no vidro os cartões já dão a tinta: deixa a tela aparecer mais
                 using (var tint = new SolidBrush(Color.FromArgb(alpha, Theme.Bg))) g.FillRectangle(tint, 0, 0, b.Width, b.Height);
-                using (var tb = new TextureBrush(Noise, WrapMode.Tile)) g.FillRectangle(tb, 0, 0, b.Width, b.Height);
+                if (level < 3) using (var tb = new TextureBrush(Noise, WrapMode.Tile)) g.FillRectangle(tb, 0, 0, b.Width, b.Height); // vidro líquido: liso, sem granulado
                 if (Theme.IsDark)
                     using (var lg = new LinearGradientBrush(new Rectangle(0, 0, b.Width, Math.Max(2, b.Height / 3)), Color.FromArgb(level >= 2 ? 12 : 7, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
                         g.FillRectangle(lg, 0, 0, b.Width, Math.Max(2, b.Height / 3));
@@ -164,7 +164,7 @@ namespace ClclModerno
                 if (behind)
                 {
                     g.DrawImageUnscaled(_blur, 0, 0);
-                    using (var tint = new SolidBrush(Color.FromArgb(Theme.IsDark ? 120 : 110, Theme.GlassBase))) g.FillRectangle(tint, all);
+                    using (var tint = new SolidBrush(Color.FromArgb(Theme.Liquid ? (Theme.IsDark ? 90 : 70) : (Theme.IsDark ? 120 : 110), Theme.GlassBase))) g.FillRectangle(tint, all);
                 }
                 else g.Clear(Theme.GlassBase);
                 Theme.DrawMesh(g, all, behind ? 0.7f : 1f);

@@ -292,7 +292,7 @@ namespace ClclModerno
 
             _density.Options = I18n.TA(new[] { "Cartões", "Lista compacta" });
             _density.Selected = s.Compact ? 1 : 0;
-            _acrylic.Options = I18n.TA(new[] { "Desligado", "Vidro suave", "Acrílico" });
+            _acrylic.Options = I18n.TA(new[] { "Desligado", "Vidro suave", "Acrílico", "Vidro líquido" });
             _acrylic.Selected = s.Acrylic;
             _anims.Checked = s.Animations;
             _preview.Checked = s.ShowPreview;

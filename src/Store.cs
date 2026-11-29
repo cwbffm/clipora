@@ -286,7 +286,7 @@ namespace ClclModerno
         public bool CloseToTray = true;   // o X manda para a bandeja (senão, encerra o programa)
         public bool AlwaysOnTop = false;
         public bool AutoUpdate;
-        public int Acrylic = 1;        // 0 desligado, 1 suave, 2 forte
+        public int Acrylic = 1;        // 0 desligado, 1 vidro suave, 2 acrílico, 3 vidro líquido
         public int ThemePreset = Theme.DefaultPreset;
         public int TextSize = 1;       // 0 pequeno, 1 normal, 2 grande
         public bool Compact = true;
@@ -492,7 +492,7 @@ namespace ClclModerno
                     case "CloseToTray": s.CloseToTray = v == "1"; break;
                     case "AlwaysOnTop": s.AlwaysOnTop = v == "1"; break;
                     case "AutoUpdate": s.AutoUpdate = v == "1"; break;
-                    case "Acrylic": s.Acrylic = Math.Max(0, Math.Min(2, iv)); break;
+                    case "Acrylic": s.Acrylic = Math.Max(0, Math.Min(3, iv)); break;
                     case "ThemePreset": rawPreset = iv; s.ThemePreset = Math.Max(0, Math.Min(Theme.PresetNames.Length - 1, iv)); break;
                     case "TextSize": s.TextSize = Math.Max(0, Math.Min(2, iv)); break;
                     case "Compact": s.Compact = v == "1"; break;

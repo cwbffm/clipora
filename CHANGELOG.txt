@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.42
+-------------
+• Novo material da janela: Vidro líquido. Mais transparente que o Acrílico, sem granulado, com brilho diagonal, luz refletida na base e borda que pega luz dos dois lados. Vale para a janela, o Alt+C e os painéis.
+• Barra de categorias de Símbolos recolhida em exatamente 2 colunas, no Alt+C e na janela principal, com todas as categorias à vista.
+
 Versão 1.0.41
 -------------
 • Símbolos sem grupos recolhíveis: todas as categorias ficam sempre à vista, sem as setas de "Decoração e formas", "Escrita e idiomas" etc.

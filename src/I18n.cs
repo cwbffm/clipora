@@ -499,6 +499,9 @@ namespace ClclModerno
             A("Estilo do histórico", null, "History style", "Estilo del historial", "Style de l'historique", "Verlaufsstil", "Stile cronologia", "历史记录样式", "履歴のスタイル", "Стиль истории");
             A("Cards ricos mostram miniatura de imagem, swatch de cor, etiqueta de tipo e origem.", null, "Rich cards show image thumbnails, color swatches, type badges and source app.", "Las tarjetas muestran miniaturas, muestras de color, etiqueta y origen.", "Les cartes affichent miniatures, nuances, badges de type et source.", "Rich Cards zeigen Vorschaubilder, Farbfelder, Typ-Badges und Quelle.", "Le schede mostrano miniature, campioni colore, badge tipo e origine.", "富卡片显示图片缩略图、色块、类型标签和来源应用。", "リッチカードはサムネイル・色見本・種類・コピー元を表示します。", "Карточки показывают миниатюры, цвета, метки типа и источник.");
             A("Desligado", null, "Off", "Desactivado", "Désactivé", "Aus", "Spento", "关闭", "オフ", "Выкл.");
+            A("Vidro suave", null, "Soft glass", "Vidrio suave", "Verre doux", "Sanftes Glas", "Vetro morbido", "柔和玻璃", "ソフトガラス", "Мягкое стекло");
+            A("Acrílico", null, "Acrylic", "Acrílico", "Acrylique", "Acryl", "Acrilico", "亚克力", "アクリル", "Акрил");
+            A("Vidro líquido", null, "Liquid glass", "Vidrio líquido", "Verre liquide", "Flüssiges Glas", "Vetro liquido", "液态玻璃", "リキッドガラス", "Жидкое стекло");
             A("Suave", null, "Soft", "Suave", "Doux", "Sanft", "Leggero", "柔和", "弱", "Мягкий");
             A("Forte", null, "Strong", "Fuerte", "Fort", "Stark", "Forte", "强烈", "強", "Сильный");
             A("Fundo translúcido (acrílico)", null, "Translucent background (acrylic)", "Fondo translúcido (acrílico)", "Fond translucide (acrylique)", "Transparenter Hintergrund (Acryl)", "Sfondo traslucido (acrilico)", "半透明毛玻璃背景", "半透明背景（アクリル）", "Полупрозрачный фон (акрил)");
