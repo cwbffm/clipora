@@ -29,8 +29,7 @@ namespace ClclModerno
                 return Theme.S(8) + Theme.S(12) + n * Theme.S(30) + Math.Max(0, n - 1) * Theme.S(4);
             }
         }
-        public bool IconOnly, KeepNames;
-        bool _scrollable;
+        public bool IconOnly;
         Rectangle _toggleRect;
         public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; _layoutDirty = true; EnsureVisible(value); Invalidate(); if (Changed != null) Changed(value); } } }
         public void SetSelectedSilently(int i) { if (_sel != i) { _sel = i; _layoutDirty = true; } }
@@ -69,25 +68,24 @@ namespace ClclModerno
             _r.Clear();
             int padL = Theme.S(8), padR = Theme.S(12), gap = Theme.S(4), h = Theme.S(26), y = (Height - h) / 2;
             int toggleW = Theme.S(26);
-            _toggleRect = KeepNames ? Rectangle.Empty : new Rectangle(Width - padR - toggleW, y, toggleW, h);
-            int areaW = KeepNames ? Width - padR : _toggleRect.Left - Theme.S(4);
-            int avail = Math.Max(Theme.S(30), areaW - padL - Theme.S(2));
+            _toggleRect = new Rectangle(Width - padR - toggleW, y, toggleW, h);
+            int avail = Math.Max(Theme.S(60), _toggleRect.Left - padL - Theme.S(6));
             _mode = IconOnly ? 2 : 0;
-            for (; !KeepNames && _mode < 3; _mode++)
+            for (; _mode < 3; _mode++)
             {
                 int total = 0;
                 for (int i = 0; i < Labels.Length; i++) total += ChipW(g, i, _mode);
                 total += gap * Math.Max(0, Labels.Length - 1);
                 if (total <= avail) break;
             }
-            bool scroll = _scrollable = _mode == 3 || (KeepNames && Labels.Select((label, i) => ChipW(g, i, 0) + gap).Sum() - gap > avail);
+            bool scroll = _mode == 3;
             int m = _mode;
             int arrow = scroll ? Theme.S(26) : 0;
             int n = Labels.Length;
             int sumNat = 0;
             var nat = new int[n];
             for (int i = 0; i < n; i++) { nat[i] = ChipW(g, i, m); sumNat += nat[i]; }
-            int extra = (!KeepNames && !scroll && n > 1) ? Math.Max(0, avail - sumNat - gap * (n - 1)) : 0;
+            int extra = (!scroll && n > 1) ? Math.Max(0, avail - sumNat - gap * (n - 1)) : 0;
             int per = n > 0 ? extra / n : 0;
             int rem = n > 0 ? extra - per * n : 0;
             int x = padL + arrow - (scroll ? _scroll : 0);
@@ -98,6 +96,7 @@ namespace ClclModerno
                 x += w + gap;
             }
             int content = x - gap + arrow + (scroll ? _scroll : 0);
+            int areaW = _toggleRect.Left - Theme.S(4);
             if (scroll)
             {
                 int max = Math.Max(0, content - areaW);
@@ -110,9 +109,9 @@ namespace ClclModerno
 
         void EnsureVisible(int i)
         {
-            if (i < 0 || i >= _r.Count || !_scrollable) return;
+            if (i < 0 || i >= _r.Count || _mode != 3) return;
             var r = _r[i];
-            int rightLimit = (KeepNames ? Width : _toggleRect.Left) - Theme.S(34);
+            int rightLimit = _toggleRect.Left - Theme.S(34);
             if (r.Left < Theme.S(30)) _scroll -= Theme.S(30) - r.Left;
             else if (r.Right > rightLimit) _scroll += r.Right - rightLimit;
             _scroll = Math.Max(0, _scroll);
@@ -121,7 +120,7 @@ namespace ClclModerno
         void ScrollBy(int d) { _scroll = Math.Max(0, _scroll + d); _layoutDirty = true; Invalidate(); }
 
         protected override void OnResize(EventArgs e) { base.OnResize(e); _layoutDirty = true; Invalidate(); }
-        protected override void OnMouseWheel(MouseEventArgs e) { if (_scrollable) ScrollBy(-e.Delta / 2); }
+        protected override void OnMouseWheel(MouseEventArgs e) { if (_mode == 3) ScrollBy(-e.Delta / 2); }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             int h = _toggleRect.Contains(e.Location) ? -4 : _left.Contains(e.Location) ? -2 : _right.Contains(e.Location) ? -3 : _r.FindIndex(r => r.Contains(e.Location));
@@ -173,7 +172,6 @@ namespace ClclModerno
                 {
                     Theme.FillRound(g, Theme.Hover, r, rad);
                 }
-                if (KeepNames) Theme.DrawRound(g, sel ? Theme.Accent : Theme.Border, r, Theme.Sf(13));
                 if (m >= 3)
                 {
                     string glyph = i < Glyphs.Length && !string.IsNullOrEmpty(Glyphs[i]) ? Glyphs[i] : "\uE8FD";

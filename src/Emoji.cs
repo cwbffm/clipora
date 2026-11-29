@@ -899,7 +899,8 @@ namespace ClclModerno
         /// <summary>Máximo de colunas quando recolhida (a lateral da janela usa mais colunas).</summary>
         public int MaxColumns = 2;
         /// <summary>Altura de cada linha em grade (0 = padrão).</summary>
-        public int GridRowHeight;
+        public int GridRowHeight = 28;
+        public int HorizontalRows = 1;
         /// <summary>Largura de cada ícone na grade.</summary>
         public int CellWidth = 34;
         public event Action<int> ResizeRequested;
@@ -1004,8 +1005,13 @@ namespace ClclModerno
                 }
                 return new Rectangle(0, Theme.S(6) + i * h - scroll, Width - GripWidth, h);
             }
-            float w = Math.Min(Theme.S(40), (float)(Width - Theme.S(16)) / Math.Max(1, Icons.Count));
-            return new Rectangle(Theme.S(8) + (int)(i * w), 0, (int)w, Height);
+            int rowCount = Math.Max(1, HorizontalRows);
+            int columns = Math.Max(1, (Icons.Count + rowCount - 1) / rowCount);
+            int row = i / columns, column = i % columns;
+            int padding = Theme.S(8);
+            float w = Math.Min(Theme.S(40), (float)Math.Max(0, Width - padding * 2) / columns);
+            int left = padding + (int)(column * w), top = row * Height / rowCount;
+            return Rectangle.FromLTRB(left, top, padding + (int)((column + 1) * w), (row + 1) * Height / rowCount);
         }
 
         int RowAt(Point point)
@@ -1109,7 +1115,7 @@ namespace ClclModerno
                             new Rectangle(arrow.Right, r.Y, Math.Max(1, r.Right - arrow.Right - Theme.S(4)), r.Height));
                     continue;
                 }
-                int bw = Vertical ? Math.Min(Theme.S(30), Math.Max(Theme.S(20), r.Width - Theme.S(10))) : Theme.S(32);
+                int bw = Vertical ? Math.Min(Theme.S(30), Math.Max(Theme.S(20), r.Width - Theme.S(10))) : Math.Max(1, Math.Min(Theme.S(32), r.Width - Theme.S(2)));
                 int bh = Vertical ? Theme.S(ShowNames ? 32 : 28) : Theme.S(31);
                 var box = new RectangleF(ShowNames ? r.X + Theme.S(8) : r.X + (r.Width - bw) / 2f,
                     r.Y + (r.Height - bh) / 2f, ShowNames ? Math.Max(1, r.Width - Theme.S(16)) : bw, bh);
@@ -1123,11 +1129,11 @@ namespace ClclModerno
                         TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
                 if (Icons[i] != null)
                 {
-                    int isz = Math.Min(icon, Math.Max(12, (int)Math.Min(bw, bh) - Theme.S(6)));
+                    int isz = Math.Min(icon, Math.Max(1, (int)Math.Min(bw, bh) - Theme.S(4)));
                     EmojiData.Draw(g, Icons[i], new RectangleF(iconBox.X + (iconBox.Width - isz) / 2f, iconBox.Y + (iconBox.Height - isz) / 2f, isz, isz));
                 }
                 else
-                    Theme.Glyph(g, Theme.GClock, Rectangle.Round(iconBox), i == _current ? Theme.AccentText : Theme.SubText);
+                    Theme.Glyph(g, Theme.GClock, Rectangle.Round(iconBox), i == _current ? Theme.AccentText : Theme.SubText, Theme.IconSmall);
             }
             if (ScrollLimit > 0) Theme.Scrollbar(g, new Size(Width - GripWidth, Height), Height + ScrollLimit, Math.Min(_scroll, ScrollLimit), false, false);
             if (GripWidth > 0)

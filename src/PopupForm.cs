@@ -48,7 +48,7 @@ namespace ClclModerno
         readonly Breadcrumb _crumb = new Breadcrumb();
         readonly ItemList _templates = new ItemList();
         readonly EdgePanel _emojiPanel = new EdgePanel();
-        readonly FilterChips _cats = new FilterChips { KeepNames = true };
+        readonly EmojiCategoryBar _cats = new EmojiCategoryBar { DrawEdge = false };
         readonly EmojiGrid _grid = new EmojiGrid();
         readonly PreviewPane _preview;
         readonly Footer _footer = new Footer();
@@ -154,7 +154,7 @@ namespace ClclModerno
             _grid.Dock = DockStyle.Fill;
             _emojiPanel.Controls.Add(_grid);
             _emojiPanel.Controls.Add(_cats);
-            _cats.Changed += SelectCategory;
+            _cats.Picked += SelectCategory;
             _grid.Chosen += e => ChooseEmoji(e, PasteMode.Auto);
             _grid.HoverChanged += e => { if (_tabs.Selected >= TabEmoji) { _preview.Item = e; _footer.Emoji = e; _footer.Invalidate(); } };
             _grid.VariantsRequested += ShowVariants;
@@ -343,7 +343,7 @@ namespace ClclModerno
             _columns.Visible = Theme.Compact;
             _header.Height = Theme.S(36); _tabs.Height = Theme.S(40); _search.Height = Theme.S(SearchBox.PanelHeight);
             _search.Box.Font = Theme.Ui;
-            _cats.UpdateHeight(); _crumb.Height = Theme.S(36); _split.Width = Theme.S(10); _navSplit.Width = Theme.S(10);
+            _cats.Height = Theme.S(36) * _cats.HorizontalRows; _crumb.Height = Theme.S(36); _split.Width = Theme.S(10); _navSplit.Width = Theme.S(10);
             _menu.Font = Theme.Ui;
             _preview.Rescale();
             MinimumSize = new Size(MinW, MinH);
@@ -1119,10 +1119,14 @@ namespace ClclModerno
             _catalogSections = sections;
             int index = symbols ? _symbolCategory : _emojiCategory;
             if (index < 0 || index >= sections.Count) index = Math.Min(symbols ? 1 : 2, sections.Count - 1);
-            _cats.Labels = sections.Select(section => section.Title).ToArray();
-            _cats.Glyphs = sections.Select((section, i) => i == 0 ? Theme.GClock : !symbols && i == 1 ? "\uE734" : null).ToArray();
-            _cats.SetSelectedSilently(index);
-            _cats.UpdateHeight();
+            _cats.Names = sections.Select(section => section.Title).ToList();
+            _cats.Icons = sections.Select((section, i) => i == 0 ? null :
+                symbols ? SymbolData.CategoryIcon(section) :
+                i == 1 ? new EmojiEntry { Char = "★", IsText = true } : section.Items.FirstOrDefault()).ToList();
+            _cats.HorizontalRows = symbols ? 2 : 1;
+            _cats.Height = Theme.S(36) * _cats.HorizontalRows;
+            _cats.Current = index;
+            _cats.Invalidate();
             RenderCategory(index, keep);
         }
 

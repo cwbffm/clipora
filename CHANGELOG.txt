@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.69
+-------------
+• Categorias por ícone no topo: uma linha em Emojis e duas em Símbolos.
+
 Versão 1.0.68
 -------------
 • Emojis e Símbolos exibem categorias nomeadas no topo, com mais espaço para a grade.
