@@ -42,7 +42,7 @@ namespace ClclModerno
         public event Action CloseRequested;
         public event Action ToneChanged;
 
-        public EmojiPanel(Store store, float sc, int filter)
+        public EmojiPanel(Store store, float sc, int filter, Size workingSize)
         {
             _store = store;
             _filter = filter == 2 ? 1 : 0;
@@ -52,9 +52,8 @@ namespace ClclModerno
             sc = Math.Max(0.85f, Math.Min(1.15f, sc));
             Func<float, int> px = v => Theme.S((int)Math.Round(v * sc));
 
-            var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
-            int panelW = Math.Max(Theme.S(390), Math.Min(px(450), (int)(wa.Width * 0.36)));
-            int panelH = Math.Max(Theme.S(360), Math.Min(px(475), (int)(wa.Height * 0.68)));
+            int panelW = Math.Max(Theme.S(390), Math.Min(px(450), (int)(workingSize.Width * 0.36)));
+            int panelH = Math.Max(Theme.S(360), Math.Min(px(475), (int)(workingSize.Height * 0.68)));
             Size = new Size(panelW, panelH);
 
             _grid.CellLogical = panelW < Theme.S(410) ? 38 : 42;

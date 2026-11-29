@@ -750,6 +750,15 @@ namespace ClclModerno
         Size _panelScreen;
         int _emojiFilter;
 
+        static Point EmojiPopupPosition(Rectangle menu, int rowTop, Size popup, Rectangle area)
+        {
+            int rightRoom = area.Right - menu.Right;
+            int leftRoom = menu.Left - area.Left;
+            bool useRight = rightRoom >= popup.Width || (leftRoom < popup.Width && rightRoom >= leftRoom);
+            int x = useRight ? menu.Right : menu.Left - popup.Width;
+            return FitPosition(new Point(x, rowTop), popup, area);
+        }
+
         ToolStripMenuItem EmojiMenu(string glyph)
         {
             var root = (MenuRow)Sub(I18n.T("Emojis e símbolos"), glyph);
@@ -773,13 +782,13 @@ namespace ClclModerno
             root.DropDownOpening += (s, e) =>
             {
                 int themeKey = Theme.Bg.ToArgb() ^ (Theme.Surface.ToArgb() * 17) ^ (Theme.Selected.ToArgb() * 23) ^ (Theme.Accent.ToArgb() * 31) ^ (Theme.IsDark ? 1 : 0);
-                var screenSz = Screen.FromPoint(_at).WorkingArea.Size;
+                var screenSz = Screen.FromRectangle(root.Owner.Bounds).WorkingArea.Size;
                 bool needNew = _panel == null || _panel.IsDisposed || Math.Abs(_panelSc - Sc) > 0.01f || _panelThemeKey != themeKey || _panelLang != I18n.ActiveLang || _panelScreen != screenSz;
                 if (needNew)
                 {
                     if (_panelHost != null) { if (_panelHost.Owner != null) _panelHost.Owner.Items.Remove(_panelHost); _panelHost.Dispose(); _panelHost = null; }
                     if (_panel != null && !_panel.IsDisposed) _panel.Dispose();
-                    _panel = new EmojiPanel(_store, Sc, _emojiFilter);
+                    _panel = new EmojiPanel(_store, Sc, _emojiFilter, screenSz);
                     _panelSc = Sc;
                     _panelThemeKey = themeKey;
                     _panelLang = I18n.ActiveLang;
@@ -809,7 +818,15 @@ namespace ClclModerno
                 }
                 dd.AutoSize = true;
             };
-            root.DropDown.Opened += (s, e) => { if (_panel != null) _host.BeginInvoke((Action)(() => { if (_panel != null) _panel.FocusSearch(); })); };
+            dd.Opened += (s, e) =>
+            {
+                var owner = root.Owner;
+                if (owner == null) return;
+                var menuBounds = owner.Bounds;
+                var area = Screen.FromRectangle(menuBounds).WorkingArea;
+                dd.Location = EmojiPopupPosition(menuBounds, owner.PointToScreen(root.Bounds.Location).Y, dd.Size, area);
+                _host.BeginInvoke((Action)(() => { if (dd.Visible && _panel != null) _panel.FocusSearch(); }));
+            };
             return root;
         }
 

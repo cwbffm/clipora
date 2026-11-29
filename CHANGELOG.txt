@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.27
+-------------
+• O seletor de Emojis e símbolos abre ao lado do Alt+C, alinhado à linha de origem. Se faltar espaço à direita, ele abre à esquerda quando couber.
+
 Versão 1.0.26
 -------------
 • O seletor do Alt+C prepara a imagem dos emojis em segundo plano e usa a fonte do Windows enquanto ela carrega.
