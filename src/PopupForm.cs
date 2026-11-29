@@ -1,0 +1,1126 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace ClclModerno
+{
+    internal enum PasteMode { Auto, CopyOnly }
+
+    /// <summary>Janela rápida (Alt+C): Histórico, Modelos (com pastas), Emojis e Símbolos.</summary>
+    internal partial class PopupForm : Form, IResizableBorderless, IBackdropHost
+    {
+        public event Action<ClipItem, PasteMode> PasteClip;
+        public event Action<string, PasteMode> PasteText;
+        public event Action<string, PasteMode, int> PasteTextWithCursor;
+        public event Action OpenSettings;
+        public event Action CaptureRequested;
+        public event Action DataChanged;
+        public Func<string> CurrentClipboardText = () => "";
+
+        const int TabHistory = 0, TabTemplates = 1, TabEmoji = 2, TabSymbols = 3;
+
+        readonly Store _store;
+        readonly Label _searchCue = new Label { Tag = "searchCue" };
+        readonly SearchBox _search = new SearchBox(true);
+        readonly PopupHeader _header = new PopupHeader();
+        Point _shownAt;
+        Size _shownSize;
+        readonly TabStrip _tabs = new TabStrip();
+        readonly EdgePanel _sidebar = new EdgePanel { Tag = "surface" };
+        readonly SideNav _nav = new SideNav { ShowBrand = false };
+        readonly DarkButton _captureNav = new DarkButton { Text = "Captura de tela", Glyph = "\uE722", Tag = "surface" };
+        readonly DarkButton _settingsNav = new DarkButton { Text = "Configurações", Glyph = Theme.GSettings, Tag = "surface" };
+        readonly ToolTip _navTip = new ToolTip();
+        readonly ItemList _history = new ItemList();
+        readonly EdgePanel _histPanel = new EdgePanel();
+        readonly EdgePanel _columns = new EdgePanel();
+        readonly DarkButton _optionsButton = new DarkButton();
+        readonly ContextMenuStrip _windowOptions = new ContextMenuStrip();
+        readonly FilterChips _chips = new FilterChips();
+        readonly Breadcrumb _histCrumb = new Breadcrumb { RootName = "Histórico", Dock = DockStyle.Top, Visible = false };
+        readonly List<KeyValuePair<string, string>> _histStack = new List<KeyValuePair<string, string>>();
+        ClipItem _histBrowseClip;
+        bool IsBrowsingHistoryFolder { get { return _histStack.Count > 0; } }
+        string _filterKey = ""; // "" = Tudo
+        List<string> _chipKeys = new List<string> { "" };
+
+        readonly EdgePanel _tplPanel = new EdgePanel();
+        readonly Breadcrumb _crumb = new Breadcrumb();
+        readonly ItemList _templates = new ItemList();
+        readonly EdgePanel _emojiPanel = new EdgePanel();
+        readonly EmojiCategoryBar _cats = new EmojiCategoryBar();
+        readonly EmojiGrid _grid = new EmojiGrid();
+        readonly PreviewPane _preview;
+        readonly Footer _footer = new Footer();
+        readonly ContextMenuStrip _menu = new ContextMenuStrip();
+        bool _suspendHide;
+        string _folder = "";
+
+        public PopupForm(Store store)
+        {
+            _store = store;
+            _preview = new PreviewPane(store);
+            DoubleBuffered = true;
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = store.Settings.AlwaysOnTop;
+            StartPosition = FormStartPosition.Manual;
+            KeyPreview = true;
+            AutoScaleMode = AutoScaleMode.None;
+            Text = "Clipora";
+            _folder = store.Settings.LastFolder ?? "";
+
+            _search.Placeholder = "Buscar…";
+            _search.ShowShortcutBadge = true;
+            _search.SuppressNativeCue = true;
+            _search.GhostBorder = true;
+            _searchCue.AutoEllipsis = true;
+            _searchCue.TextAlign = ContentAlignment.MiddleLeft;
+            _searchCue.Font = Theme.Ui;
+            _searchCue.Click += (sender, e) => _search.Box.Focus();
+            _search.Controls.Add(_searchCue);
+            _searchCue.BringToFront();
+            _search.Resize += (sender, e) => _searchCue.Bounds = _search.Box.Bounds;
+            _search.Box.SizeChanged += (sender, e) => _searchCue.Bounds = _search.Box.Bounds;
+            _search.Box.LocationChanged += (sender, e) => _searchCue.Bounds = _search.Box.Bounds;
+            _search.Box.GotFocus += (sender, e) => _searchCue.Visible = false;
+            _search.Box.LostFocus += (sender, e) => _searchCue.Visible = _search.Box.TextLength == 0;
+            _search.Box.TextChanged += (sender, e) => _searchCue.Visible = !_search.Box.Focused && _search.Box.TextLength == 0;
+            _tabs.Tabs = new[] { I18n.T("Histórico"), I18n.T("Modelos"), I18n.T("Emojis"), I18n.T("Símbolos") };
+            _nav.Items = _tabs.Tabs;
+            _nav.Glyphs = new[] { Theme.GClock, Theme.GFolder, "", "" };
+            _nav.Changed += index => _tabs.Selected = index;
+            _captureNav.Text = I18n.T("Captura de tela");
+            _settingsNav.Text = I18n.T("Configurações");
+            _captureNav.Click += (sender, e) => OnFooterButton("capture");
+            _settingsNav.Click += (sender, e) => OnFooterButton("settings");
+            I18n.Changed += ApplyLanguage;
+            _sidebar.Controls.AddRange(new Control[] { _nav, _captureNav, _settingsNav });
+            Controls.Add(_sidebar);
+
+            _history.ItemHeight = Theme.S(Theme.Compact ? 36 : 58);
+            _history.EmptyTitle = "Nada copiado ainda";
+            _history.EmptyText = I18n.T("Tudo o que você copiar (Ctrl+C) aparece aqui.");
+            _history.DrawItem = DrawHistoryItem;
+            _history.Activated += i => Choose(PasteMode.Auto);
+            _history.Clicked += i => EnsurePreview();
+            _history.AllowMulti = true;
+            _history.MultiChanged += () => { if (_history.Multi.Count > 1 && !PreviewOn) TogglePreview(); SyncPreview(); };
+            _history.RightClicked += (i, p) => ShowHistoryMenu(_history.PointToScreen(p));
+            _history.SelectionChanged += SyncPreview;
+            _chips.Labels = new[] { "Tudo" };
+            _chips.Colors = new[] { Color.Empty };
+            _chips.Dock = DockStyle.Top;
+            _chips.Visible = true;
+            _chips.Changed += i => { _filterKey = i >= 0 && i < _chipKeys.Count ? _chipKeys[i] : ""; Refilter(); };
+            _history.Dock = DockStyle.Fill;
+            _histPanel.Controls.Add(_history);
+            _columns.Dock = DockStyle.Top;
+            _columns.Height = Theme.S(24);
+            _columns.Visible = Theme.Compact;
+            _columns.Paint += (sender, ev) => {
+                Fill.Bg(_columns, ev.Graphics, Theme.Bg);
+                var row = new Rectangle(Theme.S(8), 0, Math.Max(1, _columns.Width - Theme.S(20)), _columns.Height - 1);
+                HistoryColumns(ev.Graphics, row, null);
+                ev.Graphics.DrawLine(Theme.PenOf(Theme.Blend(Theme.Bg, Theme.Border, Theme.IsDark ? 0.65f : 0.75f)), row.Left, _columns.Height - 1, row.Right, _columns.Height - 1);
+            };
+            _columns.Resize += (sender, ev) => _columns.Invalidate();
+            _histPanel.Controls.Add(_columns);
+            _optionsButton.TabStop = false;
+            _optionsButton.Ghost = true;
+            _optionsButton.Text = "⋮";
+            _optionsButton.AccessibleName = I18n.T("Opções da janela");
+            Controls.Add(_optionsButton);
+            _windowOptions.Renderer = new DarkMenuRenderer();
+            _windowOptions.ShowImageMargin = false;
+            _windowOptions.Padding = new Padding(Theme.S(4));
+            _windowOptions.Font = Theme.Ui;
+            _windowOptions.HandleCreated += (s, e) => Native.ApplyFrame(_windowOptions.Handle, Theme.IsDark, true);
+            _windowOptions.Items.Add(I18n.T("Mostrar ou ocultar prévia"), null, (o,e) => TogglePreview());
+            _optionsButton.Click += (sender, ev) => _windowOptions.Show(_optionsButton, new Point(0, _optionsButton.Height));
+            _histCrumb.Navigate += NavigateHistoryBreadcrumb;
+            _histPanel.Controls.Add(_histCrumb);
+            _histPanel.Controls.Add(_chips);
+
+            _templates.ItemHeight = Theme.S(Theme.Compact ? 36 : 44);
+            _templates.DrawItem = DrawTemplateItem;
+            _templates.Activated += i => Choose(PasteMode.Auto);
+            _templates.Clicked += i => EnsurePreview();
+            _templates.DropHint = I18n.T("Mover para cá");
+            _templates.CanDrop = (src, dst) =>
+            {
+                var target = _templates.Items[dst] as FolderRef;
+                if (target == null) return false;
+                var sf = _templates.Items[src] as FolderRef;
+                return sf == null || !Store.IsInside(target.Path, sf.Path);
+            };
+            _templates.DroppedOnItem += (src, dst) => MoveTo(_templates.Items[src], ((FolderRef)_templates.Items[dst]).Path);
+            _templates.DroppedOutside += (src, pt) => { var p = _crumb.PathAt(pt); if (p != null) MoveTo(_templates.Items[src], p); };
+            _templates.DragMoving += pt => _crumb.SetDropHover(pt);
+            _templates.RightClicked += (i, p) => ShowTemplateMenu(_templates.PointToScreen(p));
+            _templates.SelectionChanged += SyncPreview;
+            _crumb.Dock = DockStyle.Top;
+            _crumb.Navigate += p => OpenFolder(p);
+            _templates.Dock = DockStyle.Fill;
+            _tplPanel.Controls.Add(_templates);
+            _tplPanel.Controls.Add(_crumb);
+
+            _cats.Dock = DockStyle.Top;
+            _grid.Dock = DockStyle.Fill;
+            _emojiPanel.Controls.Add(_grid);
+            _emojiPanel.Controls.Add(_cats);
+            _cats.Picked += i => _grid.ScrollToSection(i);
+            _grid.SectionChanged += i => _cats.Current = i;
+            _grid.Chosen += e => ChooseEmoji(e, PasteMode.Auto);
+            _grid.HoverChanged += e => { if (_tabs.Selected >= TabEmoji) { _preview.Item = e; _footer.Emoji = e; _footer.Invalidate(); } };
+            _grid.VariantsRequested += ShowVariants;
+
+            _preview.ToneChanged += t => { _store.Settings.SkinTone = t; Changed(); };
+            _preview.ActionClicked += OnPreviewAction;
+            _preview.SeparatorChanged += () => { if (DataChanged != null) DataChanged(); };
+            _preview.ImageOpen += it => RunModal(() => { using (var v = new ImageViewer(it)) v.ShowDialog(this); return 0; });
+            _header.CloseClicked += () => { if (CloseRequested != null) CloseRequested(); else HidePopup(); };
+            _header.MinimizeClicked += HidePopup;
+            _split.Dragged += dx => { if (_splitStartW == 0) _splitStartW = PreviewWidth; int maxP = MaxPreviewWidth; _store.Settings.PreviewW = Math.Max(MinPreviewWidth, Math.Min(maxP, _splitStartW - dx)); PerformLayout(); Update(); };
+            _split.DragEnded += () => { _splitStartW = 0; if (DataChanged != null) DataChanged(); };
+            _split.Reset += () => { _store.Settings.PreviewW = 0; PerformLayout(); Invalidate(true); if (DataChanged != null) DataChanged(); };
+            _navSplit.Dragged += dx => { if (_navSplitStartW == 0) _navSplitStartW = NavWidth; int maxN = MaxNavWidth; _store.Settings.SidebarW = Math.Max(MinNavWidth, Math.Min(maxN, _navSplitStartW + dx)); PerformLayout(); Update(); };
+            _navSplit.DragEnded += () => { _navSplitStartW = 0; if (DataChanged != null) DataChanged(); };
+            _navSplit.Reset += () => { _store.Settings.SidebarW = 0; PerformLayout(); Invalidate(true); if (DataChanged != null) DataChanged(); };
+            _header.MaximizeClicked += ToggleMaximize;
+            _header.DragStarting += RestoreForDrag;
+
+            _footer.Clicked += OnFooterButton;
+
+            Controls.Add(_histPanel);
+            Controls.Add(_tplPanel);
+            Controls.Add(_emojiPanel);
+            Controls.Add(_navSplit);
+            Controls.Add(_split);
+            Controls.Add(_preview);
+            Controls.Add(_footer);
+            _tabs.Visible = false;
+            Controls.Add(_tabs);
+            Controls.Add(_search);
+            Controls.Add(_header);
+
+            _search.Box.TextChanged += (s, e) => Refilter();
+            _tabs.TabChanged += i => { _store.Settings.LastTab = i; ShowTab(); };
+
+            _menu.Renderer = new DarkMenuRenderer();
+            _menu.ShowImageMargin = false;
+            _menu.Padding = new Padding(Theme.S(4));
+            _menu.Font = Theme.Ui;
+            _menu.HandleCreated += (s, e) => Native.ApplyFrame(_menu.Handle, Theme.IsDark, true);
+            _menu.Opening += (s, e) => { if (_menu.IsHandleCreated) Native.ApplyFrame(_menu.Handle, Theme.IsDark, true); };
+            _menu.Closed += (s, e) => _search.Box.Focus();
+
+            Deactivate += (s, e) => { if (CanAutoHide) BeginInvoke((Action)(() => ClickedOutside(Native.GetForegroundWindow()))); };
+            Disposed += (sender, e) => { I18n.Changed -= ApplyLanguage; Theme.Changed -= OnThemeChanged; _windowOptions.Dispose(); if (_animTimer != null) _animTimer.Dispose(); };
+            Theme.Changed += OnThemeChanged;
+            ApplySize();
+            Theme.Restyle(this);
+        }
+
+        // ---------------- Fundo acrílico ----------------
+        Bitmap _blur, _backdrop;
+        public Bitmap Backdrop { get { return _backdrop; } }
+        int AcrylicLevel { get { return _store.Settings.Acrylic; } }
+        DateTime _lastBackdrop;
+
+        /// <summary>Lê o que está atrás da janela, desfoca e monta o fundo.</summary>
+        void CaptureBackdrop()
+        {
+            if (AcrylicLevel == 0 || !Native.IsWindows || Width < 10 || Height < 10) { DropBackdrop(); return; }
+            bool visible = Visible && IsHandleCreated;
+            if (visible && !Native.ExcludeFromCapture(Handle, true)) return; // Windows antigo: mantém o fundo atual
+            Bitmap raw = null;
+            try
+            {
+                raw = new Bitmap(Width, Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                using (var g = Graphics.FromImage(raw)) CapNative.CopyScreen(g, Bounds);
+            }
+            catch { if (raw != null) { raw.Dispose(); raw = null; } }
+            finally { if (visible) Native.ExcludeFromCapture(Handle, false); }
+            _lastBackdrop = DateTime.Now;
+            if (raw == null) return;
+            if (!visible) DropBackdrop(); // fundo antigo é de outro lugar da tela: começa liso e o acrílico entra em seguida
+            // o desfoque é pesado: faz em segundo plano e a janela aparece na hora (o fundo entra logo em seguida)
+            int ticket = ++_backdropTicket;
+            int level = AcrylicLevel;
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Bitmap nb = null, comp = null;
+                try { nb = Acrylic.Blur(raw); comp = Acrylic.Compose(nb, level); }
+                catch { }
+                finally { raw.Dispose(); }
+                if (nb == null || comp == null) { if (nb != null) nb.Dispose(); if (comp != null) comp.Dispose(); return; }
+                try
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        if (ticket != _backdropTicket || IsDisposed) { nb.Dispose(); comp.Dispose(); return; }
+                        if (_blur != null) _blur.Dispose();
+                        if (_backdrop != null) _backdrop.Dispose();
+                        _blur = nb; _backdrop = comp;
+                        Invalidate(true);
+                    }));
+                }
+                catch { nb.Dispose(); comp.Dispose(); }
+            });
+        }
+        int _backdropTicket;
+
+        /// <summary>Só para a prévia: usa uma imagem como "o que está atrás".</summary>
+        internal void PreviewBackdrop(Bitmap behind, int level)
+        {
+            _store.Settings.Acrylic = level;
+            if (_blur != null) _blur.Dispose();
+            _blur = Acrylic.Blur(behind);
+            ComposeBackdrop();
+        }
+
+        void ComposeBackdrop()
+        {
+            if (_blur == null || AcrylicLevel == 0) { DropBackdrop(); return; }
+            var old = _backdrop;
+            _backdrop = Acrylic.Compose(_blur, AcrylicLevel);
+            if (old != null) old.Dispose();
+            Invalidate(true);
+        }
+
+        void DropBackdrop()
+        {
+            if (_backdrop != null) { _backdrop.Dispose(); _backdrop = null; }
+            if (_blur != null) { _blur.Dispose(); _blur = null; }
+        }
+
+        // ---------------- Escala por monitor (nitidez) ----------------
+        /// <summary>Reaplica tamanhos e fontes depois de mudar a escala (DPI) ou o tamanho do texto.</summary>
+        public void Rescale()
+        {
+            _history.ItemHeight = Theme.S(Theme.Compact ? 36 : 58);
+            _templates.ItemHeight = Theme.S(Theme.Compact ? 36 : 44);
+            _columns.Visible = Theme.Compact;
+            _header.Height = Theme.S(36); _tabs.Height = Theme.S(40); _search.Height = Theme.S(SearchBox.PanelHeight);
+            _search.Box.Font = Theme.Ui;
+            _cats.Height = Theme.S(40); _crumb.Height = Theme.S(36); _split.Width = Theme.S(8);
+            _menu.Font = Theme.Ui;
+            _preview.Rescale();
+            MinimumSize = new Size(MinW, MinH);
+            _chips.UpdateHeight();
+            PerformLayout();
+            Invalidate(true);
+        }
+
+        /// <summary>Depois de mudar aparência nas Configurações (acrílico etc.).</summary>
+        public void AfterLook()
+        {
+            if (Visible) CaptureBackdrop(); else DropBackdrop();
+            Theme.Restyle(this);
+            Invalidate(true);
+        }
+
+        void OnThemeChanged()
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke((Action)OnThemeChanged); return; }
+            Theme.Restyle(this);
+            _menu.Invalidate();
+            ComposeBackdrop();
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ClassStyle |= Native.CS_DROPSHADOW;
+                cp.ExStyle |= Native.WS_EX_TOOLWINDOW;
+                return cp;
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Native.ApplyFrame(Handle, Theme.IsDark, true);
+        }
+
+        bool PreviewOn { get { return _store.Settings.ShowPreview; } }
+        public bool CanResize { get { return !_store.Settings.PopupMaximized; } }
+        bool Maximized { get { return _store.Settings.PopupMaximized; } }
+        public bool IsMaximized { get { return Maximized; } }
+
+        // ---------------- Configurações embutidas ----------------
+        // Os controles das Configurações são colocados num painel DENTRO desta janela
+        // (sem formulário-filho), o que evita piscadas e problemas de foco.
+        EdgePanel _embedded;
+        SettingsForm _settings;
+        Rectangle? _boundsBeforeEmbed;
+        public bool HasEmbedded { get { return _embedded != null; } }
+
+        public void ShowEmbedded(SettingsForm f)
+        {
+            if (_embedded != null) return;
+            _settings = f;
+            _header.Caption = "Configurações — Clipora";
+            _header.Invalidate();
+            f.DlgOwner = this;
+            SuspendLayout();
+            if (_animTimer != null) { _animTimer.Stop(); }
+            if (Opacity < 1) Opacity = 1;
+            var wa = Screen.FromControl(this).WorkingArea;
+            if (!Maximized && (Width < Theme.S(860) || Height < Theme.S(600)))
+            {
+                _boundsBeforeEmbed = Bounds;
+                _applyingSize = true;
+                int w = Math.Min(wa.Width - 16, Math.Max(Width, Theme.S(880))), h = Math.Min(wa.Height - 16, Math.Max(Height, Theme.S(640)));
+                Bounds = new Rectangle(Math.Max(wa.Left + 8, Math.Min(Left, wa.Right - w - 8)), Math.Max(wa.Top + 8, Math.Min(Top, wa.Bottom - h - 8)), w, h);
+                _applyingSize = false;
+            }
+            // painel com o mesmo tamanho do formulário (para as âncoras funcionarem) e depois ajustado
+            var host = new EdgePanel { Tag = "opaque", BackColor = Theme.Bg, Size = f.ClientSize, Location = new Point(1, _header.Bottom) };
+            var list = f.Controls.Cast<Control>().ToList();
+            f.Controls.Clear();
+            foreach (var c in list) host.Controls.Add(c);
+            host.Resize += (s, e) => f.LayoutNav();
+            f.LayoutNav();
+            foreach (Control c in new Control[] { _search, _sidebar, _navSplit, _optionsButton, _histPanel, _tplPanel, _emojiPanel, _preview, _split, _footer }) c.Visible = false;
+            _embedded = host;
+            Controls.Add(host);
+            host.BringToFront();
+            Theme.Restyle(host);
+            host.BackColor = Theme.Bg;
+            f.Done += ok => CloseEmbedded();
+            ResumeLayout(true);
+            PerformLayout();
+            Invalidate(true);
+            host.SelectNextControl(host, true, true, true, true);
+        }
+
+        void CloseEmbedded()
+        {
+            if (_embedded == null) return;
+            var host = _embedded; var f = _settings;
+            SuspendLayout();
+            Controls.Remove(host);
+            _embedded = null; _settings = null;
+            _header.Caption = "Clipora";
+            _header.Invalidate();
+            foreach (Control c in new Control[] { _search, _sidebar, _navSplit, _optionsButton, _footer }) c.Visible = true;
+            _preview.Visible = PreviewOn; _split.Visible = PreviewOn;
+            if (_boundsBeforeEmbed.HasValue && !Maximized) { _applyingSize = true; Bounds = _boundsBeforeEmbed.Value; _applyingSize = false; }
+            _boundsBeforeEmbed = null;
+            ResumeLayout(true);
+            ShowTab();
+            PerformLayout();
+            Invalidate(true);
+            if (Visible) { Activate(); _search.Box.Focus(); }
+            if (SettingsClosed != null) SettingsClosed(f);
+            BeginInvoke((Action)(() => { host.Dispose(); f.Dispose(); }));
+        }
+
+        public event Action<SettingsForm> SettingsClosed;
+
+        static Control FindFocused(Control c)
+        {
+            foreach (Control ch in c.Controls) { if (ch.Focused) return ch; var f = FindFocused(ch); if (f != null) return f; }
+            return null;
+        }
+
+        public void SuspendHide(bool on) { _suspendHide = on; if (!on && Visible) { Activate(); _search.Box.Focus(); } }
+
+        /// <summary>Depois das Configurações: mantém tamanho/posição, só reorganiza o conteúdo.</summary>
+        public void AfterSettings(bool previewChanged)
+        {
+            if (!Visible) return;
+            if (previewChanged && !Maximized) ApplySize();
+            _preview.Visible = PreviewOn;
+            PerformLayout();
+            UpdateFooter();
+            Refilter(true);
+            Invalidate(true);
+        }
+
+        /// <summary>Maximiza ocupando a tela inteira (área de trabalho) ou restaura.</summary>
+        public void ToggleMaximize()
+        {
+            var st = _store.Settings;
+            if (_animTimer != null) { _animTimer.Stop(); }
+            if (Opacity < 1) Opacity = 1;
+            var wa = Screen.FromControl(this).WorkingArea;
+            SuspendLayout();
+            _applyingSize = true;
+            if (!st.PopupMaximized)
+            {
+                st.PopupMaximized = true;
+                MaximumSize = Size.Empty;
+                Bounds = wa;
+            }
+            else
+            {
+                st.PopupMaximized = false;
+                int w = st.PopupW > 0 ? Math.Min(st.PopupW, wa.Width - 16) : Theme.S(770);
+                int h = st.PopupH > 0 ? Math.Min(st.PopupH, wa.Height - 16) : Theme.S(640);
+                int x = st.PopupX != int.MinValue ? st.PopupX : wa.Left + (wa.Width - w) / 2;
+                int y = st.PopupX != int.MinValue ? st.PopupY : wa.Top + (wa.Height - h) / 2;
+                if (!wa.IntersectsWith(new Rectangle(x, y, w, h))) { x = wa.Left + (wa.Width - w) / 2; y = wa.Top + (wa.Height - h) / 2; }
+                Bounds = new Rectangle(x, y, w, h);
+            }
+            _applyingSize = false;
+            _header.Maximized = st.PopupMaximized;
+            _header.Invalidate();
+            Native.SetCorners(Handle, !st.PopupMaximized);
+            ResumeLayout(true);
+            CaptureBackdrop();
+            if (DataChanged != null) DataChanged();
+        }
+
+        /// <summary>Arrastar a barra com a janela maximizada: restaura e segue o mouse (como no Windows).</summary>
+        void RestoreForDrag()
+        {
+            if (!Maximized) return;
+            var cur = Cursor.Position;
+            float rel = (float)(cur.X - Left) / Math.Max(1, Width);
+            ToggleMaximize();
+            Location = new Point(cur.X - (int)(Width * rel), cur.Y - _header.Height / 2);
+        }
+
+        public void ApplyLanguage()
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke((Action)ApplyLanguage); return; }
+            _tabs.Tabs = new[] { I18n.T("Histórico"), I18n.T("Modelos"), I18n.T("Emojis"), I18n.T("Símbolos") };
+            _nav.Items = _tabs.Tabs;
+            _histCrumb.RootName = I18n.T("Histórico");
+            _crumb.RootName = I18n.T("Modelos");
+            if (!_nav.CompactIcons)
+            {
+                _captureNav.Text = I18n.T("Captura de tela");
+                _settingsNav.Text = I18n.T("Configurações");
+            }
+            else
+            {
+                _navTip.SetToolTip(_captureNav, I18n.T("Captura de tela"));
+                _navTip.SetToolTip(_settingsNav, I18n.T("Configurações"));
+            }
+            int t = _tabs.Selected;
+            _search.Placeholder = I18n.T(t == TabHistory ? "Buscar no histórico…" : t == TabTemplates ? "Buscar em todos os modelos…" : t == TabEmoji ? "Buscar emoji (ex.: coração, risada, festa)…" : "Buscar símbolo (ex.: seta, grau, euro)…");
+            _searchCue.Text = _search.Placeholder;
+            MinimumSize = new Size(MinW, MinH);
+            Refilter(true);
+            _preview.Rescale();
+            PerformLayout();
+            Invalidate(true);
+        }
+
+        int SlimNavWidth { get { return Theme.S(58); } }
+        int MinNavTextWidth
+        {
+            get
+            {
+                int need = Theme.S(156);
+                foreach (var s in _nav.Items)
+                    need = Math.Max(need, TextRenderer.MeasureText(s, Theme.UiBold, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(66));
+                need = Math.Max(need, TextRenderer.MeasureText(I18n.T("Captura de tela"), Theme.Ui, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(60));
+                need = Math.Max(need, TextRenderer.MeasureText(I18n.T("Configurações"), Theme.Ui, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(60));
+                return need;
+            }
+        }
+        int MinNavWidth { get { return SlimNavWidth; } }
+        int MinListWidth { get { return Math.Max(Theme.S(260), (_chips != null ? _chips.MinIconWidth : 0) + Theme.S(16)); } }
+        int MinPreviewWidth { get { return Theme.S(250); } }
+        int MaxPreviewWidth { get { return Math.Max(MinPreviewWidth, Math.Min(Theme.S(Maximized ? 680 : 560), ClientSize.Width - NavWidth - MinListWidth - Theme.S(16))); } }
+        int MaxNavWidth { get { return Math.Max(MinNavTextWidth, Math.Min(Theme.S(300), ClientSize.Width - PreviewWidth - MinListWidth - Theme.S(16))); } }
+        int MinW { get { return SlimNavWidth + MinListWidth + (PreviewOn ? MinPreviewWidth : 0) + Theme.S(24); } }
+        int MinH { get { return Theme.S(420); } }
+        int PreviewWidth
+        {
+            get
+            {
+                if (!PreviewOn) return 0;
+                int max = Math.Max(MinPreviewWidth, ClientSize.Width - MinNavWidth - MinListWidth - Theme.S(16));
+                int w = _store.Settings.PreviewW > 0 ? _store.Settings.PreviewW
+                    : (int)(ClientSize.Width * (Maximized ? 0.33 : 0.26));
+                if (_store.Settings.PreviewW <= 0) w = Math.Min(Theme.S(Maximized ? 680 : 560), w);
+                return Math.Max(MinPreviewWidth, Math.Min(max, w));
+            }
+        }
+        readonly SplitterBar _split = new SplitterBar();
+        readonly SplitterBar _navSplit = new SplitterBar();
+        int _splitStartW, _navSplitStartW;
+        int NavWidth
+        {
+            get
+            {
+                int w = ClientSize.Width;
+                int slim = SlimNavWidth, textMin = MinNavTextWidth;
+                int maxN = Math.Max(slim, Math.Min(Theme.S(300), w - PreviewWidth - MinListWidth - Theme.S(16)));
+                if (maxN < textMin) return slim;
+                int pref = _store.Settings.SidebarW > 0 ? _store.Settings.SidebarW : Math.Max(textMin, (int)(w * .17));
+                if (pref < (slim + textMin) / 2) return slim;
+                return Math.Max(textMin, Math.Min(maxN, pref));
+            }
+        }
+        int ListWidth { get { return ClientSize.Width - PreviewWidth; } }
+        bool _applyingSize;
+
+        void ApplySize()
+        {
+            if (Maximized && Visible) { _preview.Visible = PreviewOn; PerformLayout(); return; }
+            _applyingSize = true;
+            var s = _store.Settings;
+            int w = s.PopupW > 0 ? s.PopupW : Theme.S(660) + (PreviewOn ? Theme.S(280) : 0);
+            int h = s.PopupH > 0 ? s.PopupH : Theme.S(640);
+            MinimumSize = new Size(MinW, MinH);
+            var wa = Screen.FromPoint(Location).WorkingArea;
+            Size = new Size(Math.Max(MinW, Math.Min(w, wa.Width - 16)), Math.Max(MinH, Math.Min(h, wa.Height - 16)));
+            _shownSize = Size;
+            _preview.Visible = PreviewOn;
+            _applyingSize = false;
+            PerformLayout();
+            Invalidate(true);
+        }
+        int PreviewWidthFor(int w) { return Math.Max(Theme.S(240), Math.Min(Theme.S(560), (int)(w * 0.42))); }
+
+        Point _moveStartLoc;
+        Size _moveStartSize;
+
+        protected override void WndProc(ref Message m)
+        {
+            // Bloqueia ativação de menu do sistema ao pressionar Alt sozinho (SC_KEYMENU), evitando travamento/foco perdido
+            if (m.Msg == 0x0112 && ((int)m.WParam.ToInt64() & 0xFFF0) == 0xF100) { m.Result = IntPtr.Zero; return; }
+            if (CanResize && ResizeEdge.Handle(this, ref m)) return;
+            if (m.Msg == 0x0231) { _moveStartLoc = Location; _moveStartSize = Size; }      // WM_ENTERSIZEMOVE
+            if (m.Msg == 0x02E0)                                                          // WM_DPICHANGED: foi para outro monitor
+            {
+                int dpi = (int)(m.WParam.ToInt64() & 0xFFFF);
+                var rc = (Native.RECT)System.Runtime.InteropServices.Marshal.PtrToStructure(m.LParam, typeof(Native.RECT));
+                Theme.SetScale(dpi / 96f);
+                _applyingSize = true;
+                Bounds = Rectangle.FromLTRB(rc.Left, rc.Top, rc.Right, rc.Bottom);
+                _applyingSize = false;
+                Rescale();
+                m.Result = IntPtr.Zero;
+                return;
+            }
+            base.WndProc(ref m);
+            if (m.Msg == 0x0232) { RememberBounds(); CaptureBackdrop(); }                // WM_EXITSIZEMOVE
+            else if (m.Msg == 0x0003 && Visible && _backdrop != null && (_animTimer == null || !_animTimer.Enabled)
+                     && (DateTime.Now - _lastBackdrop).TotalMilliseconds > 90) CaptureBackdrop(); // WM_MOVE (arrastando)
+        }
+
+        /// <summary>Guarda tamanho e posição escolhidos pelo usuário (arrastar/redimensionar).</summary>
+        void RememberBounds()
+        {
+            if (_applyingSize || !Visible || Maximized) return;
+            var st = _store.Settings;
+            if (Size != _moveStartSize) { st.PopupW = Width; st.PopupH = Height; }
+            if (Location != _moveStartLoc)
+            {
+                st.PopupX = Left; st.PopupY = Top;
+                if (Size == _moveStartSize) st.PopupPos = 3; // arrastou: passa a abrir onde deixou
+            }
+            if (st.PopupPos == 3) { st.PopupX = Left; st.PopupY = Top; }
+            _shownSize = Size; _shownAt = Location;
+            if (DataChanged != null) DataChanged();
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            Invalidate();
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            int gap = Theme.S(8), edge = 1, w = ClientSize.Width, lw = ListWidth;
+            int navWidth = NavWidth;
+            int listLeft = navWidth + gap;
+            _header.SetBounds(edge, edge, w - edge * 2, Theme.S(34));
+
+            int bodyTop = _header.Bottom + Theme.S(6);
+            int contentW = Math.Max(0, lw - listLeft - gap);
+            int searchLeft = listLeft + Theme.S(8);
+            int searchW = Math.Max(Theme.S(80), contentW - Theme.S(20));
+            int searchH = Theme.S(SearchBox.PanelHeight);
+            _search.SetBounds(searchLeft, bodyTop, searchW, searchH);
+            _optionsButton.SetBounds(_header.Right - Theme.S(136), _header.Top + Theme.S(3), Theme.S(28), Theme.S(28));
+            _optionsButton.BringToFront();
+
+            int top = _search.Bottom + Theme.S(6);
+            bool slimNav = navWidth <= SlimNavWidth + Theme.S(4);
+            _sidebar.SetBounds(edge, _header.Bottom, navWidth - edge, Math.Max(0, ClientSize.Height - _header.Bottom - edge));
+            int buttonHeight = Theme.S(34), navPad = slimNav ? Theme.S(8) : Theme.S(10);
+            int bottom = _sidebar.Height - navPad;
+            string wantCap = slimNav ? "" : I18n.T("Captura de tela");
+            string wantCfg = slimNav ? "" : I18n.T("Configurações");
+            if (_nav.CompactIcons != slimNav || _captureNav.Text != wantCap || _settingsNav.Text != wantCfg)
+            {
+                _nav.CompactIcons = slimNav;
+                _captureNav.Text = wantCap;
+                _settingsNav.Text = wantCfg;
+                _navTip.SetToolTip(_captureNav, slimNav ? I18n.T("Captura de tela") : "");
+                _navTip.SetToolTip(_settingsNav, slimNav ? I18n.T("Configurações") : "");
+                _nav.Invalidate();
+            }
+            _settingsNav.SetBounds(navPad, bottom - buttonHeight, _sidebar.Width - navPad * 2, buttonHeight);
+            _captureNav.SetBounds(navPad, _settingsNav.Top - buttonHeight - Theme.S(6), _settingsNav.Width, buttonHeight);
+            _nav.SetBounds(0, 0, _sidebar.Width, Math.Max(0, _captureNav.Top - Theme.S(8)));
+
+            _navSplit.Visible = _embedded == null;
+            _navSplit.SetBounds(navWidth - Theme.S(3), _header.Bottom, _navSplit.Width, Math.Max(0, ClientSize.Height - _header.Bottom - edge));
+            _navSplit.BringToFront();
+
+            int fh = _tabs.Selected == TabHistory ? 0 : Theme.S(42);
+            _footer.SetBounds(listLeft, ClientSize.Height - fh - edge, Math.Max(0, w - listLeft - edge), fh);
+            var content = new Rectangle(listLeft, top, contentW, Math.Max(0, _footer.Top - top));
+            _histPanel.Bounds = content; _tplPanel.Bounds = content; _emojiPanel.Bounds = content;
+            _preview.SetBounds(lw, bodyTop, Math.Max(0, w - lw - edge), Math.Max(0, _footer.Top - bodyTop));
+            if (_embedded != null) _embedded.SetBounds(edge, _header.Bottom, w - edge * 2, ClientSize.Height - _header.Bottom - edge);
+            _split.Visible = PreviewOn && _embedded == null;
+            _split.SetBounds(lw - Theme.S(4), bodyTop, _split.Width, _preview.Height);
+            _split.BringToFront();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Fill.Bg(this, g, Theme.Bg);
+            g.DrawRectangle(Theme.PenOf(Theme.Border), 0, 0, Width - 1, Height - 1);
+            Theme.DrawTopAccentGlow(g, Width, 0);
+        }
+
+        // ---------------- Exibição ----------------
+        public void ShowAt(Point anchor, bool centered) { ShowAt(anchor, centered, true); }
+
+        public void ShowAt(Point anchor, bool centered, bool animate0)
+        {
+            var st = _store.Settings;
+            if (st.LastTab >= TabEmoji) { EmojiData.Load(); EmojiData.Touch(); }
+            else EmojiData.Preload();
+            SuspendLayout();
+            _search.Box.Text = "";
+            _histStack.Clear();
+            _histBrowseClip = null;
+            {
+                // nitidez: usa a escala do monitor onde a janela vai abrir
+                var probe = st.PopupPos == 3 && st.PopupX != int.MinValue ? new Point(st.PopupX + 40, st.PopupY + 20) : anchor;
+                float sc = Native.ScaleAt(probe);
+                if (Math.Abs(sc - Theme.Scale) > 0.01f) { Theme.SetScale(sc); Rescale(); }
+            }
+            if (st.PopupMaximized)
+            {
+                var swa = Screen.FromPoint(st.PopupX != int.MinValue && st.PopupPos == 3 ? new Point(st.PopupX + 20, st.PopupY + 20) : anchor).WorkingArea;
+                _applyingSize = true;
+                MaximumSize = Size.Empty;
+                MinimumSize = new Size(MinW, MinH);
+                _preview.Visible = PreviewOn;
+                Bounds = swa;
+                _applyingSize = false;
+            }
+            else
+            {
+                ApplySize();
+                var wa = Screen.FromPoint(anchor).WorkingArea;
+                if (_embedded != null)
+                {
+                    _applyingSize = true;
+                    int ew = Math.Min(wa.Width - 16, Math.Max(Width, Theme.S(880)));
+                    int eh = Math.Min(wa.Height - 16, Math.Max(Height, Theme.S(640)));
+                    Size = new Size(ew, eh);
+                    _applyingSize = false;
+                }
+                int x, y;
+                var saved = new Rectangle(st.PopupX, st.PopupY, Width, Height);
+                if (st.PopupPos == 3 && st.PopupX != int.MinValue && Screen.AllScreens.Any(sc => sc.WorkingArea.IntersectsWith(new Rectangle(saved.X + 40, saved.Y + 10, saved.Width - 80, 40))))
+                {
+                    x = saved.X; y = saved.Y;
+                }
+                else if (centered) { x = wa.Left + (wa.Width - Width) / 2; y = wa.Top + (wa.Height - Height) / 2; }
+                else
+                {
+                    x = Math.Max(wa.Left + 8, Math.Min(anchor.X - Theme.S(60), wa.Right - Width - 8));
+                    y = anchor.Y + 12;
+                    if (y + Height > wa.Bottom - 8) y = Math.Max(wa.Top + 8, anchor.Y - Height - 24);
+                }
+                Location = new Point(x, y);
+            }
+            if (_embedded == null)
+            {
+                if (!_store.Folders.Contains(_folder)) _folder = "";
+                _tabs.Selected = Math.Max(0, Math.Min(3, st.LastTab));
+                ShowTab();
+            }
+            _header.Maximized = st.PopupMaximized;
+            _shownAt = Location;
+            ResumeLayout(true);
+            if (!IsHandleCreated) CreateHandle();
+            if (_embedded == null) CaptureBackdrop(); // lê o fundo antes de aparecer
+            if (Opacity < 1) Opacity = 1;
+            Show();
+            Native.SetCorners(Handle, !st.PopupMaximized);
+            Activate();
+            if (Native.IsWindows) Native.ForceForeground(Handle);
+            if (_embedded != null) _embedded.SelectNextControl(_embedded, true, true, true, true);
+            else _search.Box.Focus();
+        }
+
+        public event Action CloseRequested;
+
+        int _noHideUntil;
+        bool _closeAfterEmojiCopy;
+        /// <summary>Evita esconder a janela quando é o próprio Clipora que passa o foco (ao colar).</summary>
+        public void SuppressClickOut(int ms) { _noHideUntil = Environment.TickCount + ms; }
+
+        /// <summary>Pode esconder sozinha agora? (opção ligada, sem Configurações abertas, sem menu/diálogo do Clipora)</summary>
+        public bool CanAutoHide
+        {
+            get
+            {
+                return Visible && (_store.Settings.HideOnClickOut || _closeAfterEmojiCopy) && !_suspendHide && !_menu.Visible && _embedded == null
+                    && unchecked(Environment.TickCount - _noHideUntil) > 0;
+            }
+        }
+
+        /// <summary>Clique/foco foi para outra janela: manda para a bandeja, a não ser que seja janela do próprio Clipora ou a bandeja.</summary>
+        public void ClickedOutside(IntPtr target)
+        {
+            if (!CanAutoHide || target == IntPtr.Zero) return;
+            var root = Native.RootOf(target);
+            uint pid; Native.GetWindowThreadProcessId(root, out pid);
+            if (pid == (uint)System.Diagnostics.Process.GetCurrentProcess().Id) return;
+            var cls = Native.ClassName(root);
+            if (cls == "Shell_TrayWnd" || cls == "NotifyIconOverflowWindow" || cls == "Shell_SecondaryTrayWnd" || cls == "TopLevelWindowForOverflowXamlIsland") return;
+            HidePopup();
+        }
+
+        /// <summary>Depois de escolher um item: só esconde se a opção "fechar ao clicar fora/escolher" estiver ligada.</summary>
+        void HideAfterPick() { if (_store.Settings.AutoHide) HidePopup(); }
+
+        public void BringToFrontNow()
+        {
+            if (!Visible) return;
+            Activate();
+            if (Native.IsWindows) Native.ForceForeground(Handle);
+            _search.Box.Focus();
+        }
+
+        public void HidePopupIfAuto() { if (_store.Settings.AutoHide) HidePopup(); else if (Visible) WindowState = FormWindowState.Normal; }
+
+        public void ApplyWindowOptions() { TopMost = _store.Settings.AlwaysOnTop; }
+
+        public void HidePopup()
+        {
+            _closeAfterEmojiCopy = false;
+            if (!Visible) return;
+            if (_settings != null) _settings.Finish(false);
+            Hide();
+            DropBackdrop();                 // o fundo acrílico é refeito ao abrir de novo
+            EmojiData.Touch();              // emojis saem da memória se a janela ficar fechada
+        }
+
+        System.Windows.Forms.Timer _animTimer;
+        /// <summary>Abre com esmaecer + leve deslize para cima (~140 ms).</summary>
+        void AnimateIn(int finalTop)
+        {
+            if (_animTimer != null) { _animTimer.Stop(); _animTimer.Dispose(); }
+            var start = DateTime.Now;
+            int fromTop = Top;
+            _animTimer = new System.Windows.Forms.Timer { Interval = 10 };
+            _animTimer.Tick += (s, e) =>
+            {
+                double t = Math.Min(1, (DateTime.Now - start).TotalMilliseconds / 140.0);
+                double ease = 1 - Math.Pow(1 - t, 3);
+                Opacity = ease;
+                Top = fromTop + (int)Math.Round((finalTop - fromTop) * ease);
+                if (t >= 1) { _animTimer.Stop(); Opacity = 1; Top = finalTop; _shownAt = Location; }
+            };
+            _animTimer.Start();
+        }
+
+        void ShowTab()
+        {
+            if (_embedded != null) return;
+            int t = _tabs.Selected;
+            if (t >= TabEmoji) { EmojiData.Load(); EmojiData.Touch(); }
+            _nav.Selected = t;
+            _footer.Visible = t != TabHistory;
+            PerformLayout();
+            _histPanel.Visible = t == TabHistory;
+            _tplPanel.Visible = t == TabTemplates;
+            _emojiPanel.Visible = t >= TabEmoji;
+            _search.Placeholder = I18n.T(t == TabHistory ? "Buscar no histórico…" : t == TabTemplates ? "Buscar em todos os modelos…" : t == TabEmoji ? "Buscar emoji (ex.: coração, risada, festa)…" : "Buscar símbolo (ex.: seta, grau, euro)…");
+            _searchCue.Text = _search.Placeholder; _searchCue.Bounds = _search.Box.Bounds;
+            _searchCue.BackColor = _search.Box.BackColor; _searchCue.ForeColor = Theme.SubText;
+            _searchCue.Visible = !_search.Box.Focused && _search.Box.TextLength == 0;
+            Refilter();
+            _search.Box.Focus();
+        }
+
+        public void RefreshData() { if (Visible) Refilter(true); else UpdateBadges(); }
+
+        void UpdateBadges()
+        {
+            _tabs.Badges = new string[0];
+            _tabs.Invalidate();
+        }
+
+        void Refilter(bool keep = false)
+        {
+            string q = _search.Box.Text.Trim();
+            var words = EmojiData.Normalize(q).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            Func<string, bool> match = s => { var n = EmojiData.Normalize(s ?? ""); return words.All(w => n.Contains(w)); };
+            int t = _tabs.Selected;
+
+            if (t == TabHistory)
+            {
+                if (IsBrowsingHistoryFolder)
+                {
+                    _chips.Visible = false;
+                    _histCrumb.Visible = true;
+                    _histCrumb.Path = string.Join("/", _histStack.Select(x => x.Key).ToArray());
+                    _histCrumb.Invalidate();
+                    var entries = GetHistoryFolderEntries(words);
+                    _history.EmptyTitle = words.Length > 0 ? "Nada encontrado nesta pasta" : "Pasta vazia";
+                    _history.EmptyText = words.Length > 0 ? "" : I18n.T("Pressione Backspace ou clique em “Histórico” para voltar.");
+                    _history.SetItems(entries, keep);
+                }
+                else
+                {
+                    _histCrumb.Visible = false;
+                    _chips.Visible = true;
+                    var all = _store.History.Where(h => h.Pinned).Concat(_store.History.Where(h => !h.Pinned))
+                        .Where(h => !h.IsEmojiOrSymbol)
+                        .Where(h => words.Length == 0 || words.All(w => h.SearchText.Contains(w))).ToList();
+                    // só mostra os filtros que têm itens (mais o "Tudo" e o filtro atual)
+                    var counts = all.GroupBy(h => h.Type.Filter).ToDictionary(gr => gr.Key, gr => gr.Count());
+                    _chipKeys = ClipTypes.Filters.Select(f => f[0]).Where(k => k == "" || k == _filterKey || counts.ContainsKey(k)).ToList();
+                    _chips.Labels = _chipKeys.Select(k => I18n.T(ClipTypes.Filters.First(f => f[0] == k)[1])).ToArray();
+                    _chips.Colors = _chipKeys.Select(ClipTypes.FilterColor).ToArray();
+                    _chips.Glyphs = _chipKeys.Select(ClipTypes.FilterGlyph).ToArray();
+                    _chips.Counts = _chipKeys.Select(k => k == "" ? all.Count : (counts.ContainsKey(k) ? counts[k] : 0)).ToArray();
+                    _chips.SetSelectedSilently(Math.Max(0, _chipKeys.IndexOf(_filterKey)));
+                    _chips.UpdateHeight();
+                    string fk = _filterKey;
+                    var hist = all.Where(h => fk == "" || h.Type.Filter == fk).Cast<object>().ToList();
+                    _history.EmptyTitle = words.Length > 0 || fk != "" ? "Nada encontrado" : "Nada copiado ainda";
+                    _history.EmptyText = words.Length > 0 || fk != "" ? "" : I18n.T("Tudo o que você copiar (Ctrl+C) aparece aqui.");
+                    _history.SetItems(hist, keep);
+                }
+            }
+            else if (t == TabTemplates)
+            {
+                List<object> items;
+                if (words.Length > 0)
+                {
+                    items = _store.Folders.Where(f => match(Store.LeafName(f))).Select(f => (object)new FolderRef(f))
+                        .Concat(_store.Templates.Where(x => words.All(w => x.SearchText.IndexOf(w, StringComparison.Ordinal) >= 0)).Cast<object>()).ToList();
+                    _crumb.Visible = false;
+                }
+                else
+                {
+                    items = _store.ChildFolders(_folder).Select(f => (object)new FolderRef(f))
+                        .Concat(_store.Templates.Where(x => (x.Folder ?? "") == _folder).Cast<object>()).ToList();
+                    _crumb.Visible = true;
+                    _crumb.Path = _folder;
+                    _crumb.Invalidate();
+                }
+                _templates.EmptyTitle = words.Length > 0 ? "Nada encontrado" : (_folder.Length > 0 ? "Pasta vazia" : "Nenhum modelo");
+                _templates.EmptyText = words.Length > 0 ? "" : I18n.T("Modelos são textos fixos que você cola com um clique. Use “+ Modelo” ou “+ Pasta” aqui embaixo.");
+                _templates.SetItems(items, keep);
+            }
+            else if (t == TabEmoji) BuildEmojiSections(q, keep);
+            else BuildSymbolSections(q, keep);
+
+            UpdateBadges();
+            UpdateFooter();
+            SyncPreview();
+        }
+
+        void BuildEmojiSections(string q, bool keep)
+        {
+            var sections = new List<EmojiSection>();
+            var icons = new List<EmojiEntry>();
+            var names = new List<string>();
+            int tone = _store.Settings.SkinTone;
+            if (q.Length > 0)
+            {
+                sections.Add(new EmojiSection { Title = "Resultados para “" + q + "”", Items = EmojiData.Search(q, tone) });
+                _cats.Visible = false;
+            }
+            else
+            {
+                _cats.Visible = true;
+                var favs = Recents(_store.Settings.FavEmojis, '|').Select(c => { EmojiEntry e; return EmojiData.ByChar.TryGetValue(c, out e) ? EmojiData.WithTone(e, tone) : null; }).Where(e => e != null).ToList();
+                if (favs.Count > 0) { sections.Add(new EmojiSection { Title = I18n.T("Favoritos"), Items = favs }); icons.Add(new EmojiEntry { Char = "★", IsText = true }); names.Add(I18n.T("Favoritos")); }
+                var recent = Recents(_store.Settings.RecentEmojis, '|').Select(c => { EmojiEntry e; return EmojiData.ByChar.TryGetValue(c, out e) ? e : null; }).Where(e => e != null).ToList();
+                if (recent.Count > 0) { sections.Add(new EmojiSection { Title = I18n.T("Recentes"), Items = recent }); icons.Add(null); names.Add(I18n.T("Recentes")); }
+                foreach (int gi in EmojiData.GroupOrder)
+                {
+                    var items = EmojiData.All.Where(e => e.Group == gi).Select(e => EmojiData.WithTone(e, tone)).ToList();
+                    if (items.Count == 0) continue;
+                    string gName = I18n.T(EmojiData.GroupNames[gi]);
+                    sections.Add(new EmojiSection { Title = gName, Items = items });
+                    icons.Add(gi == 1 ? EmojiData.WithTone(items[0], tone) : items[0]); names.Add(gName);
+                }
+            }
+            _cats.Icons = icons; _cats.Names = names; if (!keep) _cats.Current = 0; _cats.Invalidate();
+            _grid.EmptyText = I18n.T("Nada encontrado");
+            _grid.SetSections(sections, keep);
+        }
+
+        void BuildSymbolSections(string q, bool keep)
+        {
+            var sections = new List<EmojiSection>();
+            var icons = new List<EmojiEntry>();
+            var names = new List<string>();
+            if (q.Length > 0)
+            {
+                var hits = SymbolData.Search(q);
+                var plain = hits.Where(h => h.Char.Length <= 2).ToList();
+                var wide = hits.Where(h => h.Char.Length > 2).ToList();
+                if (plain.Count > 0) sections.Add(new EmojiSection { Title = I18n.T("Símbolos"), Items = plain });
+                if (wide.Count > 0) sections.Add(new EmojiSection { Title = "Kaomoji", Items = wide, Wide = true });
+                _cats.Visible = false;
+            }
+            else
+            {
+                _cats.Visible = true;
+                var recent = Recents(_store.Settings.RecentSymbols, '\u001F').Select(c => SymbolData.Find(c) ?? new EmojiEntry { Char = c, IsText = true, Label = I18n.T("Recentes") }).ToList();
+                var rs = recent.Where(r => r.Char.Length <= 2).ToList();
+                if (rs.Count > 0) { sections.Add(new EmojiSection { Title = I18n.T("Recentes"), Items = rs }); icons.Add(null); names.Add(I18n.T("Recentes")); }
+                foreach (var s in SymbolData.Sections)
+                {
+                    sections.Add(s);
+                    icons.Add(s.Wide ? new EmojiEntry { Char = "ツ", IsText = true } : s.Items[0]);
+                    names.Add(s.Title);
+                }
+            }
+            _cats.Icons = icons; _cats.Names = names; if (!keep) _cats.Current = 0; _cats.Invalidate();
+            _grid.EmptyText = "Nenhum símbolo encontrado";
+            _grid.SetSections(sections, keep);
+        }
+
+        static List<string> Recents(string raw, char sep)
+        {
+            return (raw ?? "").Split(new[] { sep }, StringSplitOptions.RemoveEmptyEntries).ToList();
+        }
+
+        void SyncPreview()
+        {
+            int t = _tabs.Selected;
+            object item = t == TabHistory ? (_history.Multi.Count > 1 ? new MultiSel(MultiItems()) : _history.SelectedItem) : t == TabTemplates ? _templates.SelectedItem : (object)_grid.SelectedEmoji;
+            _preview.Item = item;
+            if (t >= TabEmoji) { _footer.Emoji = _grid.SelectedEmoji; _footer.Invalidate(); }
+        }
+
+        void UpdateFooter()
+        {
+            int t = _tabs.Selected;
+            _footer.Emoji = t >= TabEmoji && !PreviewOn ? _grid.SelectedEmoji : null;
+            _footer.ShowEmojiName = !PreviewOn;
+            _footer.Buttons.Clear();
+            if (t == TabTemplates)
+            {
+                _footer.Buttons.Add(new FooterButton { Id = "newtpl", Text = "+ Modelo", Primary = true });
+                _footer.Buttons.Add(new FooterButton { Id = "newfolder", Text = "+ Pasta" });
+            }
+            _footer.Buttons.Add(new FooterButton { Id = "preview", Glyph = "", Tip = PreviewOn ? "Ocultar painel de prévia (Ctrl+I)" : "Mostrar painel de prévia (Ctrl+I)", Active = PreviewOn });
+            if (t == TabHistory) _footer.Hint = "Duplo clique/Enter colar · Ctrl+clique seleciona vários";
+            else if (t == TabTemplates) _footer.Hint = _search.Box.Text.Length > 0 ? "Duplo clique ou Enter: colar/abrir · Ctrl+M mover" : "Arraste um modelo para uma pasta · Ctrl+M mover · ⌫ voltar";
+            else if (t == TabEmoji) _footer.Hint = "Enter inserir · botão direito: tons de pele";
+            else _footer.Hint = "Enter inserir · Tab trocar aba";
+            _footer.Invalidate();
+        }
+
+        void OnFooterButton(string id)
+        {
+            if (id == "settings") { if (OpenSettings != null) OpenSettings(); }
+            else if (id == "preview") TogglePreview();
+            else if (id == "capture") { HidePopup(); if (CaptureRequested != null) CaptureRequested(); }
+            else if (id == "newtpl") EditTemplateDialog(null, null, _folder);
+            else if (id == "newfolder") NewFolder();
+        }
+
+        List<ClipItem> MultiItems() { return _history.Multi.OfType<ClipItem>().ToList(); }
+        bool HasMulti { get { return _tabs.Selected == TabHistory && _history.Multi.Count > 1; } }
+
+        /// <summary>Clique num item: garante que o painel lateral esteja aberto.</summary>
+        void EnsurePreview()
+        {
+            if (!PreviewOn) TogglePreview();
+            SyncPreview();
+            _search.Box.Focus();
+        }
+
+        void OnPreviewAction(string id)
+        {
+            switch (id)
+            {
+                case "paste": Choose(PasteMode.Auto); break;
+                case "copy": Choose(PasteMode.CopyOnly); break;
+                case "pin": TogglePin(); break;
+                case "fav":
+                {
+                    var em = _preview.Item as EmojiEntry;
+                    if (em != null && !em.IsText)
+                    {
+                        var key = (em.Parent ?? em).Char;
+                        var favs = Recents(_store.Settings.FavEmojis, '|');
+                        if (!favs.Remove(key)) favs.Insert(0, key);
+                        _store.Settings.FavEmojis = string.Join("|", favs.Take(24));
+                        if (DataChanged != null) DataChanged();
+                        Refilter(true);
+                        _preview.Item = em;
+                    }
+                    break;
+                }
+                case "clearsel": _history.ClearMulti(); break;
+                case "reveal": { var it = _history.SelectedItem as ClipItem; if (it != null) { it.Reveal = !it.Reveal; Refilter(true); } } break;
+                case "delete": DeleteSelected(); break;
+                case "edit": if (_tabs.Selected == TabHistory) EditHistoryText(); else EditSelectedTemplate(); break;
+                case "open": Choose(PasteMode.Auto); break;
+                case "move": MoveSelectedWithPicker(); break;
+                case "view": if (_history.SelectedItem is ClipItem) RunModal(() => { using (var v = new ImageViewer((ClipItem)_history.SelectedItem)) v.ShowDialog(this); return 0; }); break;
+                case "more":
+                    if (_tabs.Selected == TabHistory && _history.SelectedIndex >= 0) ShowHistoryMenu(Cursor.Position);
+                    else if (_tabs.Selected == TabTemplates && _templates.SelectedIndex >= 0) ShowTemplateMenu(Cursor.Position);
+                    break;
+            }
+            if (Visible) _search.Box.Focus();
+        }
+
+        void TogglePreview()
+        {
+            var st = _store.Settings;
+            int curW = Width;
+            if (Maximized)
+            {
+                st.ShowPreview = !st.ShowPreview;
+                _preview.Visible = PreviewOn; PerformLayout(); Invalidate(true);
+                UpdateFooter(); SyncPreview();
+                if (DataChanged != null) DataChanged();
+                return;
+            }
+            st.ShowPreview = !st.ShowPreview;
+            // ajusta a largura salva: abre/fecha o espaço do painel
+            st.PopupW = st.ShowPreview ? curW + PreviewWidthFor(curW + Theme.S(330)) : Math.Max(Theme.S(360), curW - PreviewWidthFor(curW));
+            ApplySize();
+            if (_animTimer != null) { _animTimer.Stop(); }
+            if (Opacity < 1) Opacity = 1;
+            var wa = Screen.FromControl(this).WorkingArea;
+            if (Right > wa.Right - 8) Left = Math.Max(wa.Left + 8, wa.Right - 8 - Width);
+            UpdateFooter();
+            SyncPreview();
+            if (DataChanged != null) DataChanged();
+        }
+
+    }
+}

@@ -1,0 +1,94 @@
+﻿using System.Collections.Generic;
+using System.Linq;
+
+namespace ClclModerno
+{
+    /// <summary>Símbolos de texto e kaomoji (aba "Símbolos").</summary>
+    internal static class SymbolData
+    {
+        static List<EmojiSection> _sections;
+
+        static readonly Dictionary<string, string> Names = new Dictionary<string, string>
+        {
+            {"°","grau degree"},{"©","copyright direitos autorais"},{"®","marca registrada registered r"},{"™","trademark marca tm"},{"€","euro"},{"£","libra pound"},
+            {"¥","iene yuan yen"},{"₿","bitcoin"},{"$","dólar cifrão dollar"},{"R$","real reais"},{"¢","centavo cent"},{"±","mais ou menos plus minus"},{"×","vezes multiplicação multiply times"},
+            {"÷","dividido divisão divide"},{"≠","diferente not equal"},{"≈","aproximadamente approx"},{"≤","menor ou igual less equal"},{"≥","maior ou igual greater equal"},{"√","raiz quadrada square root"},
+            {"∞","infinito infinity"},{"π","pi"},{"½","meio metade half"},{"¼","um quarto quarter"},{"¾","três quartos"},{"²","ao quadrado squared"},{"³","ao cubo cubed"},
+            {"—","travessão em dash"},{"–","meia-risca hífen en dash"},{"…","reticências ellipsis"},{"•","marcador bolinha bullet"},{"§","parágrafo seção section"},{"¶","parágrafo pilcrow paragraph"},
+            {"✓","visto check certo"},{"✔","visto check certo"},{"✗","xis errado cross"},{"✘","xis errado cross"},{"★","estrela star"},{"☆","estrela vazia star"},
+            {"♥","coração heart love"},{"♡","coração vazio heart"},{"№","número number"},{"℃","graus celsius"},{"℉","graus fahrenheit"},{"←","seta esquerda left arrow"},
+            {"→","seta direita right arrow"},{"↑","seta cima up arrow"},{"↓","seta baixo down arrow"},{"⇒","seta dupla implica arrow"},{"⇔","seta dupla equivale arrow"},{"«","aspas angulares quote"},
+            {"»","aspas angulares quote"},{"“","aspas curvas quote"},{"”","aspas curvas quote"},{"‘","aspas simples quote"},{"’","apóstrofo aspas simples quote"},{"µ","micro"},
+            {"‰","por mil"},{"∑","somatório sum"},{"∆","delta variação"},{"¿","interrogação invertida question"},{"¡","exclamação invertida exclamation"},{"♪","nota musical music"},
+            {"☎","telefone phone"},{"✉","envelope email mail"},{"⌘","command mac"},{"⏎","enter return"},{"ç","cedilha"},{"ã","til"},{"ß","eszett"}
+        };
+
+        static readonly string[][] Raw =
+        {
+            new[] {"Setas", "← ↑ → ↓ ↔ ↕ ↖ ↗ ↘ ↙ ⇐ ⇑ ⇒ ⇓ ⇔ ⇕ ⇄ ⇆ ↩ ↪ ↺ ↻ ➜ ➔ ➤ ⟵ ⟶ ⟷ ⟸ ⟹ ⤴ ⤵ ↯"},
+            new[] {"Matemática", "± × ÷ = ≠ ≈ ≡ ≅ < > ≤ ≥ ≪ ≫ √ ∛ ∜ ∞ ∑ ∏ ∫ ∬ ∮ ∂ ∆ ∇ π µ ∈ ∉ ∋ ∩ ∪ ⊂ ⊃ ⊆ ⊇ ∅ ∀ ∃ ∄ ¬ ∧ ∨ ⊕ ⊗ ‰ ‱ ° ′ ″ ∠ ⊥ ∥ ∝ ∴ ∵"},
+            new[] {"Frações, sobrescritos e subscritos", "½ ⅓ ⅔ ¼ ¾ ⅕ ⅖ ⅗ ⅘ ⅙ ⅚ ⅛ ⅜ ⅝ ⅞ ⁰ ¹ ² ³ ⁴ ⁵ ⁶ ⁷ ⁸ ⁹ ⁺ ⁻ ⁼ ⁽ ⁾ ⁿ ⁱ ₀ ₁ ₂ ₃ ₄ ₅ ₆ ₇ ₈ ₉ ₊ ₋ ₌ ₍ ₎"},
+            new[] {"Moedas", "R$ $ € £ ¥ ¢ ₿ ₹ ₩ ₽ ₺ ₱ ₫ ₪ ₦ ₴ ₸ ₡ ₲ ₵ ฿ ¤"},
+            new[] {"Pontuação e tipografia", "“ ” ‘ ’ « » ‹ › „ ‚ — – ‐ … • · ‣ ⁃ ¶ § † ‡ ¿ ¡ ‽ ⸘ ※ ‾ ¨ ´ ` ^ ~ ¦ ‖ ⁂ ⁎ ⁑"},
+            new[] {"Marcas e diversos", "© ® ™ ℠ № ℃ ℉ ℓ ℮ ✓ ✔ ✗ ✘ ★ ☆ ✦ ✧ ✪ ✰ ♠ ♣ ♥ ♦ ♤ ♧ ♡ ♢ ♪ ♫ ♬ ☀ ☁ ☂ ☃ ☎ ✉ ✂ ✎ ✏ ✒ ⌘ ⌥ ⇧ ⌫ ⌦ ⏎ ⌨ ⚐ ⚑ ☐ ☑ ☒ ♀ ♂ ⚥ ☯ ☮ ✝ ☪ ✡ ☸ ⚕ ⚖ ⚙ ⚛ ☢ ☣ ⚠"},
+            new[] {"Formas e caixas", "■ □ ▪ ▫ ▬ ▭ ● ○ ◆ ◇ ◈ ◉ ◎ ◐ ◑ ▲ △ ▼ ▽ ◀ ◁ ▶ ▷ ◢ ◣ ◤ ◥ ░ ▒ ▓ █ ▀ ▄ ▌ ▐ ─ │ ┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼ ═ ║ ╔ ╗ ╚ ╝ ╠ ╣ ╦ ╩ ╬ ╭ ╮ ╯ ╰"},
+            new[] {"Letras gregas", "α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ ς τ υ φ χ ψ ω Α Β Γ Δ Ε Ζ Η Θ Ι Κ Λ Μ Ν Ξ Ο Π Ρ Σ Τ Υ Φ Χ Ψ Ω"},
+            new[] {"Letras com acento", "á à â ã ä å ç é è ê ë í ì î ï ñ ó ò ô õ ö ø ú ù û ü ý ÿ Á À Â Ã Ä Å Ç É È Ê Ë Í Ì Î Ï Ñ Ó Ò Ô Õ Ö Ø Ú Ù Û Ü Ý ß æ Æ œ Œ ð þ ł ª º"},
+            new[] {"Números circulados e romanos", "① ② ③ ④ ⑤ ⑥ ⑦ ⑧ ⑨ ⑩ ⑪ ⑫ ⑬ ⑭ ⑮ ⑯ ⑰ ⑱ ⑲ ⑳ ❶ ❷ ❸ ❹ ❺ ❻ ❼ ❽ ❾ ❿ Ⅰ Ⅱ Ⅲ Ⅳ Ⅴ Ⅵ Ⅶ Ⅷ Ⅸ Ⅹ Ⅺ Ⅻ Ⅼ Ⅽ Ⅾ Ⅿ"},
+            new[] {"Teclas e atalhos", "⌘ ⌥ ⌃ ⇧ ⏎ ⌫ ⌦ ⇥ ⎋ ⇪ ␣ ⏏ ⏻ ⌨ ⇞ ⇟ ↖ ↘ ↵ ↹"},
+            new[] {"Música, clima, xadrez e zodíaco", "♩ ♪ ♫ ♬ ♭ ♮ ♯ ☀ ☁ ☂ ☃ ☄ ★ ☆ ☽ ☾ ♔ ♕ ♖ ♗ ♘ ♙ ♚ ♛ ♜ ♝ ♞ ♟ ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓"},
+        };
+
+        static readonly string[] Kaomoji =
+        {
+            "(｡◕‿◕｡)", "( ͡° ͜ʖ ͡°)", "¯\\_(ツ)_/¯", "(╯°□°)╯︵ ┻━┻", "┬─┬ノ( º _ ºノ)", "ʕ•ᴥ•ʔ", "(づ｡◕‿‿◕｡)づ",
+            "(ಥ﹏ಥ)", "(≧◡≦)", "(^_^)", "(^_~)", "(>_<)", "(T_T)", "(o_O)", "(¬_¬)", "(☞ﾟヮﾟ)☞", "٩(◕‿◕)۶", "(✿◠‿◠)",
+            "ヽ(•‿•)ノ", "(⌐■_■)", "(；一_一)", "(ノ◕ヮ◕)ノ*:･ﾟ✧", "ಠ_ಠ", "(•_•)", "( •_•)>⌐■-■", "ᕕ( ᐛ )ᕗ", "(｡•́︿•̀｡)",
+            "(✧ω✧)", "＼(＾▽＾)／", "(￣ー￣)", "(￣▽￣)ノ", "( ˘▽˘)っ♨", "(ᵔᴥᵔ)", "┐(￣ヘ￣)┌", "(๑˃ᴗ˂)ﻭ", "(〃＾▽＾〃)",
+            "(っ˘ڡ˘ς)", "(⊙_⊙)", "(°ロ°)", "(ﾉ´ヮ`)ﾉ*: ･ﾟ", "(｡♥‿♥｡)", "(*^‿^*)", "(╥_╥)", "(ᗒᗣᗕ)՞", "(ง •̀_•́)ง", "(￢‿￢ )",
+            "<3", ":)", ":D", ";)", ":P", "xD", ":(", ":O", "^^", "o/"
+        };
+
+        static string _secLang;
+        public static List<EmojiSection> Sections
+        {
+            get
+            {
+                if (_sections != null && _secLang == I18n.ActiveLang) return _sections;
+                _secLang = I18n.ActiveLang;
+                _sections = new List<EmojiSection>();
+                foreach (var r in Raw)
+                {
+                    string title = I18n.T(r[0]);
+                    var items = r[1].Split(' ').Where(x => x.Length > 0).Select(c => Make(c, title)).ToList();
+                    _sections.Add(new EmojiSection { Title = title, Items = items });
+                }
+                _sections.Add(new EmojiSection { Title = "Kaomoji", Wide = true, Items = Kaomoji.Select(k => Make(k, "Kaomoji carinha face")).ToList() });
+                return _sections;
+            }
+        }
+
+        static EmojiEntry Make(string c, string section)
+        {
+            string name;
+            Names.TryGetValue(c, out name);
+            var e = new EmojiEntry { Char = c, IsText = true, Label = name != null ? Capital(name.Split(' ')[0]) + " · " + section : section };
+            e.Search = EmojiData.Normalize((name ?? "") + " " + section + " " + c);
+            return e;
+        }
+
+        static string Capital(string s) { return s.Length == 0 ? s : char.ToUpper(s[0]) + s.Substring(1); }
+
+        public static EmojiEntry Find(string c)
+        {
+            foreach (var s in Sections) foreach (var e in s.Items) if (e.Char == c) return e;
+            return null;
+        }
+
+        public static List<EmojiEntry> Search(string q)
+        {
+            var words = EmojiData.Normalize(q).Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
+            return Sections.SelectMany(s => s.Items).Where(e => words.All(w => e.Search.Contains(w)) || e.Char == q.Trim()).Take(400).ToList();
+        }
+    }
+}

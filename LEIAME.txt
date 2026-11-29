@@ -1,0 +1,109 @@
+﻿Clipora 1.0.0
+=============
+
+Gerenciador de área de transferência + captura de tela para Windows 10 e 11
+(.NET Framework 4.8, 100% local, offline e sem dependências externas).
+
+Fork moderno que combina o fluxo ágil de área de transferência do CLCL (Nakka)
+com a captura de tela e anotações instantâneas no estilo Lightshot.
+
+NOVIDADES DA VERSÃO 1.0
+-----------------------
+
+- 4 temas padronizados aplicados em todo o aplicativo:
+  Verde Menta (adaptativo), Cinza Fosco (adaptativo), Preto (escuro fixo)
+  e Branco (claro fixo), além de seletor de cor RGB moderno personalizado.
+- 10 idiomas + modo Automático (Windows): Português (Brasil), Português
+  (Portugal), English, Español, Français, Deutsch, Italiano, 中文 (简体),
+  日本語 e Русский — configurável ao vivo em Configurações > Geral > Idioma.
+- Menu rápido (Alt+C) com escolha de atalho (com detecção de conflitos),
+  10 ou 20 itens visíveis na tela inicial e submenu lateral "Mais histórico ›".
+- Janela completa responsiva com barra lateral ajustável que recolhe para
+  ícones modernos (sincronizada entre Histórico e Configurações), filtros
+  proporcionais à barra de busca, filete colorido por categoria e navegação
+  dentro de pastas copiadas (com Ctrl+C).
+- Captura de tela (Lightshot) com grade lateral compacta de 2 colunas
+  (10 ferramentas, cor RGB, desfazer/refazer), barra de ações em cápsula
+  (Copiar, Salvar, OCR, Fixar) e atalhos 1 a 0.
+- OCR 100% offline (nativo do Windows 10/11): extraia texto de capturas de
+  tela (botão OCR ou tecla O) e de imagens do Histórico / Alt+C (botão direito
+  > Extrair texto (OCR)).
+- Backup completo em arquivo único (.clipora): exporte e restaure todas as
+  configurações, temas, cor RGB, idioma, atalhos, favoritos, pastas e modelos
+  em Configurações > Geral > Backup completo.
+- Painel de Emojis e Símbolos com Trilho Direito Inteligente (tons de pele
+  diretos em 1 clique, favoritos ★, 13 categorias de símbolos) e busca em
+  português e inglês.
+
+PRIMEIRO USO
+------------
+
+1. Extraia o pacote em uma pasta fixa.
+2. Se você já usa o Clipora, encerre a versão antiga pelo ícone perto
+   do relógio e escolha Sair.
+3. Abra Clipora.exe. O ícone aparece na bandeja do Windows.
+4. Copie um item e pressione Alt+C para abrir o menu compacto no cursor.
+   Use Alt+Shift+C para abrir a janela completa.
+
+O executável é distribuído sem assinatura digital. O Windows pode mostrar
+um aviso ao abrir. O pacote também inclui o código-fonte para compilação local.
+
+HISTÓRICO, MODELOS E CAPTURA
+----------------------------
+
+- O histórico reúne textos, imagens e referências a arquivos/pastas copiados.
+  Digite para buscar, use as setas para navegar e Enter para colar.
+- Pastas copiadas exibem › no histórico: dê duplo clique ou Enter para abrir
+  o conteúdo interno da pasta (Backspace/Esc volta) ou Ctrl+C para copiar a
+  pasta inteira.
+- Na janela completa, Del exclui o item selecionado e Ctrl+Z desfaz a
+  exclusão recente (inclusive após limpar o histórico).
+- No menu compacto, as teclas 1 a 9 e 0 colam o item correspondente.
+  Ctrl+M abre Modelos, Ctrl+E abre Emojis e Ctrl+S abre Símbolos.
+- Na aba Modelos, crie textos reutilizáveis em pastas e subpastas usando /
+  (ex.: Trabalho/E-mails). Variáveis disponíveis: {data}, {hora}, {datahora},
+  {diasemana}, {area} e {cursor} (ou {|}, que posiciona o cursor após colar).
+- O menu de contexto de um texto oferece 30 transformações em "Colar como".
+  O ícone da bandeja oferece Pausar captura e Modo acumular.
+- Print Screen abre a ferramenta de captura por padrão, com seleção de janela
+  por clique, arraste livre, grade de 10 ferramentas (teclas 1–0), conta-gotas
+  (C), desfazer (Ctrl+Z), refazer (Ctrl+Y) e fixar na tela (P).
+
+MENU RÁPIDO (Alt+C)
+-------------------
+
+- Abre no cursor em 1 linha limpa com filete lateral colorido por categoria,
+  miniatura de imagem e swatch de cor.
+- Mostra 10 ou 20 itens na tela inicial (configurável em Configurações >
+  Menu rápido) e move automaticamente os itens extras para "Mais histórico ›".
+- Digite para buscar em TODO o histórico e nos modelos; digite ":" e o nome
+  (":cora", ":heart", ":seta") para buscar emojis e símbolos direto na lista.
+- Botão direito num item abre: Colar texto simples, Colar como… (30 opções),
+  Fixar/Desafixar, Mostrar/Ocultar segredo, Salvar em Modelos, Abrir link/pasta
+  e Excluir.
+
+ATUALIZAÇÃO, PRIVACIDADE E RECUPERAÇÃO
+--------------------------------------
+
+- Os dados ficam em %AppData%\Clipora.
+- O histórico é criptografado localmente com a conta do Windows via DPAPI.
+- Itens sensíveis (senhas, tokens, chaves, códigos 2FA) ficam ocultos, não são
+  gravados em disco e expiram automaticamente.
+- Se o histórico não puder ser aberto (arquivo danificado ou copiado de outra
+  conta do Windows), o Clipora renomeia o arquivo para
+  historico-danificado-DATA.dat, avisa na bandeja e inicia um histórico novo
+  sem apagar o antigo.
+
+COMPILAR NO WINDOWS
+-------------------
+
+Na pasta do pacote, execute .\build.ps1 no PowerShell (usa o compilador C# 5
+do .NET Framework 4.8 sem baixar dependências).
+Para executar os testes internos: .\Clipora.exe --selftest
+
+CRÉDITOS
+--------
+
+Inspirado no CLCL (Tomoaki Nakashima / Nakka) e no Lightshot.
+Imagens de emoji: Twemoji (Twitter/X, CC BY 4.0).
+Nomes de emoji: Emojibase (MIT).

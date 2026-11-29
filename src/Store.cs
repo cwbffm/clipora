@@ -1,0 +1,1178 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace ClclModerno
+{
+    internal enum ClipKind : byte { Text = 0, Image = 1, Files = 2 }
+
+    internal class ClipItem
+    {
+        public ClipKind Kind;
+        public string Text = "";          // texto, ou caminhos separados por \n
+        public byte[] ImagePng;           // só para imagens
+        public int ImageW, ImageH;
+        public DateTime Time = DateTime.Now;
+        public bool Pinned;
+        public string Source = "";        // título da janela de origem
+
+        static readonly Lazy<int> LongestEmoji = new Lazy<int>(() =>
+        {
+            EmojiData.Load();
+            return EmojiData.ByChar.Keys.Max(key => key.Length);
+        });
+
+        static readonly Lazy<HashSet<string>> PickerSymbols = new Lazy<HashSet<string>>(() =>
+            new HashSet<string>(SymbolData.Sections.SelectMany(section => section.Items).Select(item => item.Char)));
+
+        string _classifiedText;
+        bool _emojiOrSymbol;
+        public bool IsEmojiOrSymbol
+        {
+            get
+            {
+                if (Kind != ClipKind.Text || string.IsNullOrWhiteSpace(Text)) return false;
+                if (_classifiedText != Text)
+                {
+                    _classifiedText = Text;
+                    _emojiOrSymbol = IsPickerText(Text.Trim());
+                }
+                return _emojiOrSymbol;
+            }
+        }
+
+        static bool IsPickerText(string text)
+        {
+            if (PickerSymbols.Value.Contains(text)) return true;
+            if (char.IsLetter(text[0]) || (text[0] < 128 && text.Length == 1)) return false;
+            if (text[0] < 128 && text.IndexOf('\uFE0F') < 0 && text.IndexOf('\u20E3') < 0) return false;
+
+            int longest = LongestEmoji.Value;
+            for (int offset = 0; offset < text.Length;)
+            {
+                if (char.IsWhiteSpace(text[offset])) { offset++; continue; }
+                int length = Math.Min(longest, text.Length - offset);
+                while (length > 0 && !EmojiData.ByChar.ContainsKey(text.Substring(offset, length))) length--;
+                if (length == 0) return false;
+                offset += length;
+            }
+            return true;
+        }
+
+        private Image _thumb;
+        public Image Thumb(int size)
+        {
+            if (Kind != ClipKind.Image || ImagePng == null) return null;
+            if (_thumb != null && _thumb.Height == size) return _thumb;
+            try
+            {
+                using (var ms = new MemoryStream(ImagePng))
+                using (var img = Image.FromStream(ms))
+                {
+                    float k = Math.Min((float)size / img.Width, (float)size / img.Height);
+                    int w = Math.Max(1, (int)(img.Width * k)), h = Math.Max(1, (int)(img.Height * k));
+                    var b = new Bitmap(size, size);
+                    using (var g = Graphics.FromImage(b))
+                    {
+                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                        g.DrawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+                    }
+                    if (_thumb != null) _thumb.Dispose();
+                    _thumb = b;
+                }
+            }
+            catch { }
+            return _thumb;
+        }
+
+        public Image FullImage()
+        {
+            if (ImagePng == null) return null;
+            using (var ms = new MemoryStream(ImagePng))
+            using (var img = Image.FromStream(ms))
+                return new Bitmap(img);
+        }
+
+        string _previewCache;
+        int _lineCount = -1;
+        string _searchCache;
+        string _searchCacheText;
+
+        public int LineCount
+        {
+            get
+            {
+                if (_lineCount >= 0) return _lineCount;
+                var t = Text;
+                if (string.IsNullOrEmpty(t)) return _lineCount = 1;
+                int n = 1;
+                for (int i = 0; i < t.Length; i++) if (t[i] == '\n') n++;
+                return _lineCount = n;
+            }
+        }
+
+        public string SearchText
+        {
+            get
+            {
+                string raw = (Kind == ClipKind.Image || Sensitive ? "" : (Text ?? "")) + " " + (Source ?? "") + " " + Type.Label;
+                if (_searchCache != null && _searchCacheText == Text) return _searchCache;
+                _searchCacheText = Text;
+                _searchCache = EmojiData.Normalize(raw.Length > 8192 ? raw.Substring(0, 8192) : raw);
+                return _searchCache;
+            }
+        }
+
+        public string Preview
+        {
+            get
+            {
+                if (Sensitive && !Reveal) return new string('•', Math.Min(12, Math.Max(6, (Text ?? "").Length))) + "   (oculto)";
+                if (_previewCache != null) return _previewCache;
+                if (Kind == ClipKind.Image) return _previewCache = "Imagem " + ImageW + " × " + ImageH;
+                if (Kind == ClipKind.Files)
+                {
+                    var parts = (Text ?? "").Split('\n');
+                    return _previewCache = parts.Length == 1 ? Path.GetFileName(parts[0]) : parts.Length + " arquivos: " + string.Join(", ", parts.Take(3).Select(Path.GetFileName));
+                }
+                var src = Text ?? "";
+                int take = Math.Min(src.Length, 400);
+                var t = src.Substring(0, take).Replace("\r", "").Replace('\t', ' ').Trim();
+                var nl = t.IndexOf('\n');
+                if (nl >= 0) t = t.Substring(0, nl).TrimEnd() + "  …";
+                else if (src.Length > take) t = t + "  …";
+                return _previewCache = (t.Length > 300 ? t.Substring(0, 300) : t);
+            }
+        }
+
+        public bool Sensitive;        // senha/token/código: some sozinho e não é gravado em disco
+        public DateTime Expires;
+        public bool Reveal;           // usuário pediu para mostrar
+
+        bool? _hasLocalDir;
+        public bool HasLocalDir
+        {
+            get
+            {
+                if (_hasLocalDir.HasValue) return _hasLocalDir.Value;
+                if (Kind != ClipKind.Files) return (_hasLocalDir = false).Value;
+                var paths = (Text ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                bool found = false;
+                for (int i = 0; i < paths.Length; i++)
+                {
+                    if (!paths[i].StartsWith(@"\\", StringComparison.Ordinal))
+                    {
+                        try { if (Directory.Exists(paths[i])) { found = true; break; } } catch { }
+                    }
+                }
+                _hasLocalDir = found;
+                return found;
+            }
+        }
+
+        public void SetText(string t) { Text = t; _key = null; _type = null; _previewCache = null; _lineCount = -1; _searchCache = null; _hasLocalDir = null; Time = DateTime.Now; }
+
+        private ClipType _type;
+        private string _typeLang;
+        public ClipType Type
+        {
+            get
+            {
+                if (_type == null || _typeLang != I18n.ActiveLang) { _typeLang = I18n.ActiveLang; _type = ClipTypes.Of(this); }
+                return _type;
+            }
+        }
+
+        private string _key;
+        /// <summary>Chave usada para detectar itens iguais (ignora diferenças invisíveis).</summary>
+        public string Key
+        {
+            get
+            {
+                if (_key != null) return _key;
+                if (Kind == ClipKind.Image) _key = ImageKey(ImagePng);
+                else if (Kind == ClipKind.Files) _key = "2:" + string.Join("\n", (Text ?? "").Split('\n').Select(f => f.Trim().TrimEnd('\\').ToLowerInvariant()).OrderBy(f => f));
+                else _key = TextKey(Text);
+                return _key;
+            }
+        }
+
+        public static string TextKey(string text)
+        {
+            var t = (text ?? "").Replace("\r\n", "\n").Replace('\r', '\n');
+            var lines = t.Split('\n').Select(l => l.TrimEnd(' ', '\t', '\u00A0'));
+            return "0:" + string.Join("\n", lines).Trim('\n', ' ', '\t', '\u00A0', '\uFEFF');
+        }
+
+        /// <summary>Hash rápido da imagem (tamanho + SHA-256 dos bytes PNG, compatível com FIPS, sem decodificar bitmap na UI).</summary>
+        public static string ImageKey(byte[] png)
+        {
+            var data = png ?? new byte[0];
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return "I:" + data.Length + ":" + Convert.ToBase64String(sha.ComputeHash(data));
+        }
+    }
+
+    internal class Template
+    {
+        public string Name = "";
+        public string Text = "";
+        public string Folder = ""; // caminho "Pasta/Subpasta"; "" = raiz
+        public string Abbrev = "";  // abreviação que expande sozinha (ex.: ;ass)
+        public int HotMods, HotKey;  // atalho global próprio (0 = nenhum)
+
+        string _searchCache, _cacheName, _cacheText, _cacheFolder;
+        public string SearchText
+        {
+            get
+            {
+                if (_searchCache != null && _cacheName == Name && _cacheText == Text && _cacheFolder == Folder)
+                    return _searchCache;
+                _cacheName = Name; _cacheText = Text; _cacheFolder = Folder;
+                string raw = (Name ?? "") + " " + (Text ?? "") + " " + (Folder ?? "");
+                _searchCache = EmojiData.Normalize(raw.Length > 4096 ? raw.Substring(0, 4096) : raw);
+                return _searchCache;
+            }
+        }
+    }
+
+    internal class Settings
+    {
+        public int HotkeyMods = Native.MOD_ALT;
+        public int HotkeyKey = 0x43; // C
+        public int MaxItems = 60;
+        public bool AutoPaste = true;
+        public bool SaveImages = true;
+        public bool StartWithWindows = false;
+        public bool Paused = false;
+        public bool FirstRun = true;
+        public int LastTab = 0;
+        public string RecentEmojis = "";
+        public string FavEmojis = "";
+        public string RecentSymbols = "";
+        public int ThemeMode = 0;      // 0 automático, 1 claro, 2 escuro
+        public string Language = "auto"; // auto, pt, en, es
+        public int AccentChoice = 0;
+        public int CustomAccent = unchecked((int)0xFF06B6D4); // cor RGB personalizada
+        public int SkinTone = 0;       // 0 padrão (amarelo), 1..5
+        public bool ShowPreview = true;
+        public string IgnoreApps = "KeePass;KeePassXC;1Password;Bitwarden";
+        public int MaxAgeDays = 0;     // 0 = nunca apagar
+        public int PopupPos = 0;       // 0 mouse, 1 cursor de texto, 2 centro da tela, 3 onde deixei
+        public string LastFolder = "";
+        public bool CleanLinks = true;
+        public int PlainMods = Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_SHIFT;
+        public int PlainKey = 0x56; // V
+        public int PopupW = 0, PopupH = 0; // tamanho da janela (0 = padrão)
+        public bool PopupMaximized = false;
+        public int PreviewW = 0;
+        public int SidebarW = 0;
+        public bool Abbreviations = true;
+        public bool AutoHide = false;
+        public bool QuickMenu = true;          // o atalho abre o menu compacto (como no CLCL)
+        public int MenuItems = 20;            // quantidade máxima de itens acessíveis no Alt+C (1..50)
+        public int MenuVisibleItems = 10;     // itens visíveis na tela inicial do Alt+C (10 ou 20)
+        public Point? MenuPosition;
+        public int MenuFontPx = 0, MenuWidthPx = 0, MenuHeightPx = 0; // menu compacto em pixels (0 = automático)
+        public bool HideOnClickOut = true; // clicar fora da janela completa manda para a bandeja
+        public int FullMods = Native.MOD_ALT | Native.MOD_SHIFT, FullKey = 0x43; // janela completa: Alt+Shift+C
+        public bool WinCHotkey = false; // atalho extra Win+C (desligado por padrão para não conflitar no Windows 11)
+        public bool WinPrtScnSaved = false; public int WinPrtScnPrev = -1;     // fechar a janela ao clicar fora / ao escolher um item
+        public bool CloseToTray = true;   // o X manda para a bandeja (senão, encerra o programa)
+        public bool AlwaysOnTop = false;
+        public int Acrylic = 0;        // 0 desligado, 1 suave, 2 forte
+        public int ThemePreset = 0; // Obsidian Mint (padrão)
+        public int TextSize = 1;       // 0 pequeno, 1 normal, 2 grande
+        public bool Compact = false;
+        public bool Animations = true;
+        public int SnipMods = 0, SnipKey = 0x2C; // Print Screen
+        public bool SnipAutoSave = false;
+        public int PrevMods = Native.MOD_ALT | Native.MOD_SHIFT;
+        public int PrevKey = 0x56; // V
+        public bool ProtectSecrets = true;
+        public int SecretMinutes = 5;
+        public string SyncFolder = "";
+        public long SyncStamp = 0;
+        public int JoinSep = 0; // 0 quebra de linha, 1 linha em branco, 2 espaço, 3 vírgula, 4 ponto e vírgula // largura do painel lateral (0 = automática)
+        public int SettingsW = 0, SettingsH = 0;
+        public bool SettingsMaximized = false;
+        public int PopupX = int.MinValue, PopupY = int.MinValue; // última posição onde o usuário deixou
+        public string CaptureFolder = "";
+
+        public string HotkeyText { get { return HotkeyToText(HotkeyMods, HotkeyKey); } }
+
+        public static string HotkeyToText(int mods, int key)
+        {
+            var parts = new List<string>();
+            if ((mods & Native.MOD_CONTROL) != 0) parts.Add("Ctrl");
+            if ((mods & Native.MOD_ALT) != 0) parts.Add("Alt");
+            if ((mods & Native.MOD_SHIFT) != 0) parts.Add("Shift");
+            if ((mods & Native.MOD_WIN) != 0) parts.Add("Win");
+            var k = (System.Windows.Forms.Keys)key;
+            string ks = k.ToString();
+            if (k >= System.Windows.Forms.Keys.D0 && k <= System.Windows.Forms.Keys.D9) ks = ks.Substring(1);
+            if (k == System.Windows.Forms.Keys.Oemtilde) ks = "'";
+            if (k == System.Windows.Forms.Keys.OemPeriod) ks = ".";
+            if (k == System.Windows.Forms.Keys.Oemcomma) ks = ",";
+            if (k == System.Windows.Forms.Keys.OemSemicolon) ks = "Ç";
+            if (k == System.Windows.Forms.Keys.PrintScreen) ks = "Print Screen";
+            if (key == 0) return "(nenhum)";
+            parts.Add(ks);
+            return string.Join(" + ", parts);
+        }
+    }
+
+    internal class Store
+    {
+        public readonly string Dir;
+        public List<ClipItem> History = new List<ClipItem>();
+        public List<Template> Templates = new List<Template>();
+        public List<string> Folders = new List<string>();
+        public Settings Settings = new Settings();
+        public bool HistoryReadFailed { get; private set; }
+        /// <summary>Quando o histórico não pôde ser lido: onde o arquivo original foi guardado.</summary>
+        public string HistoryQuarantine { get; private set; }
+
+        public static bool IsPortable { get; private set; }
+
+        public static string ResolveDefaultDir(string exeDir, out bool portable)
+        {
+            if (!string.IsNullOrEmpty(exeDir) &&
+                (File.Exists(Path.Combine(exeDir, "portable.flag")) || File.Exists(Path.Combine(exeDir, "Clipora.portable"))))
+            {
+                portable = true;
+                return Path.Combine(exeDir, "Dados");
+            }
+            portable = false;
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Clipora");
+        }
+
+        public Store(string dir = null)
+        {
+            if (dir != null)
+            {
+                Dir = dir;
+            }
+            else
+            {
+                bool p;
+                string exeDir = Path.GetDirectoryName(System.Windows.Forms.Application.ExecutablePath);
+                Dir = ResolveDefaultDir(exeDir, out p);
+                IsPortable = p;
+                if (!p) MigrateFromOldName();
+            }
+            Directory.CreateDirectory(Dir);
+        }
+
+        string P(string f) { return Path.Combine(Dir, f); }
+
+        /// <summary>O programa se chamava "CLCL Moderno": traz histórico, modelos e configurações da pasta antiga.</summary>
+        void MigrateFromOldName()
+        {
+            try
+            {
+                var old = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CLCL Moderno");
+                if (Directory.Exists(Dir) || !Directory.Exists(old)) return;
+                Directory.CreateDirectory(Dir);
+                foreach (var f in Directory.GetFiles(old)) File.Copy(f, Path.Combine(Dir, Path.GetFileName(f)), false);
+            }
+            catch { }
+        }
+
+        public void Load()
+        {
+            try { LoadSettings(); } catch { }
+            try { LoadHistory(); } catch
+            {
+                History.Clear();
+                // guarda o arquivo com outro nome (nada é apagado) e começa um histórico novo, que volta a ser salvo
+                try
+                {
+                    var bad = P("historico-danificado-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".dat");
+                    File.Move(P("historico.dat"), bad);
+                    HistoryQuarantine = bad;
+                }
+                catch { HistoryReadFailed = true; } // não deu para renomear: não sobrescreve o original
+            }
+            try { RemoveDuplicates(); } catch { }
+            try { LoadTemplates(); } catch { }
+            if (!File.Exists(P("modelos.dat")) && Templates.Count == 0)
+            {
+                EnsureFolder("Exemplos");
+                Templates.Add(new Template { Name = "Data de hoje", Text = "{data}", Folder = "Exemplos" });
+                Templates.Add(new Template { Name = "Assinatura", Text = "Atenciosamente,\r\nSeu nome", Folder = "Exemplos" });
+            }
+        }
+
+        // ---------- Configurações (INI simples) ----------
+        void LoadSettings()
+        {
+            if (!File.Exists(P("config.ini"))) return;
+            var s = Settings;
+            bool layoutSaved = false, menuScaleSaved = false, redesignSaved = false, themes4Saved = false, menuVisibleSaved = false;
+            int rawPreset = -1;
+            foreach (var line in File.ReadAllLines(P("config.ini"), Encoding.UTF8))
+            {
+                int eq = line.IndexOf('=');
+                if (eq <= 0) continue;
+                string k = line.Substring(0, eq).Trim(), v = line.Substring(eq + 1).Trim();
+                int iv; int.TryParse(v, out iv);
+                switch (k)
+                {
+                    case "Themes4": themes4Saved = v == "1"; break;
+                    case "Redesign5": redesignSaved = v == "1"; break;
+                    case "MenuScale2026": menuScaleSaved = v == "1"; break;
+                    case "MintLayout": layoutSaved = v == "1"; break;
+                    case "HotkeyMods": s.HotkeyMods = iv; break;
+                    case "HotkeyKey": if (iv > 0) s.HotkeyKey = iv; break;
+                    case "MaxItems": if (iv >= 5) s.MaxItems = iv; break;
+                    case "AutoPaste": s.AutoPaste = v == "1"; break;
+                    case "SaveImages": s.SaveImages = v == "1"; break;
+                    case "StartWithWindows": s.StartWithWindows = v == "1"; break;
+                    case "Paused": s.Paused = v == "1"; break;
+                    case "FirstRun": s.FirstRun = v == "1"; break;
+                    case "LastTab": s.LastTab = Math.Max(0, Math.Min(3, iv)); break;
+                    case "RecentEmojis": s.RecentEmojis = v; break;
+                    case "FavEmojis": s.FavEmojis = v; break;
+                    case "RecentSymbols": s.RecentSymbols = v; break;
+                    case "ThemeMode": s.ThemeMode = Math.Max(0, Math.Min(2, iv)); break;
+                    case "Language": if (v.Length > 0) s.Language = v; break;
+                    case "AccentChoice": s.AccentChoice = Math.Max(0, Math.Min(7, iv)); break;
+                    case "CustomAccent": if (iv != 0) s.CustomAccent = iv; break;
+                    case "SkinTone": s.SkinTone = Math.Max(0, Math.Min(5, iv)); break;
+                    case "ShowPreview": s.ShowPreview = v == "1"; break;
+                    case "IgnoreApps": s.IgnoreApps = v; break;
+                    case "MaxAgeDays": s.MaxAgeDays = Math.Max(0, iv); break;
+                    case "PopupPos": s.PopupPos = Math.Max(0, Math.Min(3, iv)); break;
+                    case "PopupX": if (v.Length > 0) s.PopupX = iv; break;
+                    case "PopupY": if (v.Length > 0) s.PopupY = iv; break;
+                    case "LastFolder": s.LastFolder = v; break;
+                    case "CleanLinks": s.CleanLinks = v == "1"; break;
+                    case "PlainMods": s.PlainMods = iv; break;
+                    case "PlainKey": s.PlainKey = iv; break;
+                    case "PopupW": s.PopupW = Math.Max(0, iv); break;
+                    case "PopupMaximized": s.PopupMaximized = v == "1"; break;
+                    case "PreviewW": s.PreviewW = Math.Max(0, iv); break;
+                    case "SidebarW": s.SidebarW = Math.Max(0, iv); break;
+                    case "JoinSep": s.JoinSep = Math.Max(0, Math.Min(4, iv)); break;
+                    case "Abbreviations": s.Abbreviations = v == "1"; break;
+                    case "AutoHide": s.AutoHide = v == "1"; break;
+                    case "QuickMenu": s.QuickMenu = v == "1"; break;
+                    case "MenuFontPx": s.MenuFontPx = Math.Max(0, Math.Min(64, iv)); break;
+                    case "MenuWidthPx": s.MenuWidthPx = Math.Max(0, Math.Min(4000, iv)); break;
+                    case "MenuPosition":
+                        var coordinates = v.Split(',');
+                        int mx, my;
+                        if (coordinates.Length == 2 && int.TryParse(coordinates[0], out mx) && int.TryParse(coordinates[1], out my))
+                            s.MenuPosition = new Point(mx, my);
+                        break;
+                    case "MenuHeightPx": s.MenuHeightPx = Math.Max(0, Math.Min(4000, iv)); break;
+                    case "HideOnClickOut": s.HideOnClickOut = v == "1"; break;
+                    case "MenuItems": s.MenuItems = Math.Max(1, Math.Min(50, iv)); break;
+                    case "MenuVisibleItems": menuVisibleSaved = true; s.MenuVisibleItems = iv >= 20 ? 20 : 10; break;
+                    case "FullMods": s.FullMods = iv; break;
+                    case "FullKey": s.FullKey = iv; break;
+                    case "WinCHotkey": s.WinCHotkey = v == "1"; break;
+                    case "WinPrtScnSaved": s.WinPrtScnSaved = v == "1"; break;
+                    case "WinPrtScnPrev": s.WinPrtScnPrev = iv; break;
+                    case "CloseToTray": s.CloseToTray = v == "1"; break;
+                    case "AlwaysOnTop": s.AlwaysOnTop = v == "1"; break;
+                    case "Acrylic": s.Acrylic = Math.Max(0, Math.Min(2, iv)); break;
+                    case "ThemePreset": rawPreset = iv; s.ThemePreset = Math.Max(0, Math.Min(Theme.PresetNames.Length - 1, iv)); break;
+                    case "TextSize": s.TextSize = Math.Max(0, Math.Min(2, iv)); break;
+                    case "Compact": s.Compact = v == "1"; break;
+                    case "Animations": s.Animations = v == "1"; break;
+                    case "SnipMods": s.SnipMods = iv; break;
+                    case "SnipKey": s.SnipKey = iv; break;
+                    case "SnipAutoSave": s.SnipAutoSave = v == "1"; break;
+                    case "PrevMods": s.PrevMods = iv; break;
+                    case "PrevKey": s.PrevKey = iv; break;
+                    case "ProtectSecrets": s.ProtectSecrets = v == "1"; break;
+                    case "SecretMinutes": s.SecretMinutes = Math.Max(1, iv); break;
+                    case "SyncFolder": s.SyncFolder = SafeLocalDir(v); break;
+                    case "SyncStamp": long ls; if (long.TryParse(v, out ls)) s.SyncStamp = ls; break;
+                    case "SettingsW": s.SettingsW = Math.Max(0, iv); break;
+                    case "SettingsH": s.SettingsH = Math.Max(0, iv); break;
+                    case "SettingsMaximized": s.SettingsMaximized = v == "1"; break;
+                    case "PopupH": s.PopupH = Math.Max(0, iv); break;
+                    case "CaptureFolder": s.CaptureFolder = SafeLocalDir(v); break;
+                }
+            }
+            if (!menuScaleSaved && s.MenuFontPx == 12) s.MenuFontPx = 0;
+            if (!layoutSaved) { s.ThemePreset = 0; s.AccentChoice = 0; s.Acrylic = 0; s.ShowPreview = true; s.PreviewW = 0; }
+            if (!redesignSaved) { s.ThemePreset = 0; s.AccentChoice = 0; s.Compact = false; s.ShowPreview = true; }
+            if (!menuVisibleSaved) s.MenuVisibleItems = s.MenuItems >= 20 ? 20 : 10;
+            if (!themes4Saved)
+            {
+                if (rawPreset == 3) s.ThemePreset = 1; // antigo Ember Slate -> Cinza Fosco com Laranja
+                else s.ThemePreset = 0; // Verde Menta (padrão)
+            }
+        }
+
+        public void SaveSettings()
+        {
+            var s = Settings;
+            var sb = new StringBuilder();
+            sb.AppendLine("; Clipora - configurações");
+            sb.AppendLine("HotkeyMods=" + s.HotkeyMods);
+            sb.AppendLine("HotkeyKey=" + s.HotkeyKey);
+            sb.AppendLine("MaxItems=" + s.MaxItems);
+            sb.AppendLine("AutoPaste=" + (s.AutoPaste ? 1 : 0));
+            sb.AppendLine("SaveImages=" + (s.SaveImages ? 1 : 0));
+            sb.AppendLine("StartWithWindows=" + (s.StartWithWindows ? 1 : 0));
+            sb.AppendLine("Paused=" + (s.Paused ? 1 : 0));
+            sb.AppendLine("FirstRun=" + (s.FirstRun ? 1 : 0));
+            sb.AppendLine("LastTab=" + s.LastTab);
+            sb.AppendLine("RecentEmojis=" + s.RecentEmojis);
+            sb.AppendLine("FavEmojis=" + s.FavEmojis);
+            sb.AppendLine("RecentSymbols=" + s.RecentSymbols);
+            sb.AppendLine("ThemeMode=" + s.ThemeMode);
+            sb.AppendLine("Language=" + (string.IsNullOrEmpty(s.Language) ? "auto" : s.Language));
+            sb.AppendLine("AccentChoice=" + s.AccentChoice);
+            sb.AppendLine("CustomAccent=" + s.CustomAccent);
+            sb.AppendLine("SkinTone=" + s.SkinTone);
+            sb.AppendLine("ShowPreview=" + (s.ShowPreview ? 1 : 0));
+            sb.AppendLine("IgnoreApps=" + (s.IgnoreApps ?? "").Replace("\r", "").Replace("\n", ";"));
+            sb.AppendLine("MaxAgeDays=" + s.MaxAgeDays);
+            sb.AppendLine("PopupPos=" + s.PopupPos);
+            if (s.PopupX != int.MinValue) { sb.AppendLine("PopupX=" + s.PopupX); sb.AppendLine("PopupY=" + s.PopupY); }
+            sb.AppendLine("LastFolder=" + s.LastFolder);
+            sb.AppendLine("CleanLinks=" + (s.CleanLinks ? 1 : 0));
+            sb.AppendLine("PlainMods=" + s.PlainMods);
+            sb.AppendLine("PlainKey=" + s.PlainKey);
+            sb.AppendLine("PopupW=" + s.PopupW);
+            sb.AppendLine("PopupMaximized=" + (s.PopupMaximized ? 1 : 0));
+            sb.AppendLine("PreviewW=" + s.PreviewW);
+            sb.AppendLine("SidebarW=" + s.SidebarW);
+            sb.AppendLine("JoinSep=" + s.JoinSep);
+            sb.AppendLine("Abbreviations=" + (s.Abbreviations ? 1 : 0));
+            sb.AppendLine("AutoHide=" + (s.AutoHide ? 1 : 0));
+            sb.AppendLine("QuickMenu=" + (s.QuickMenu ? 1 : 0));
+            sb.AppendLine("MenuScale2026=1");
+            sb.AppendLine("MenuFontPx=" + s.MenuFontPx);
+            sb.AppendLine("MenuWidthPx=" + s.MenuWidthPx);
+            if (s.MenuPosition.HasValue) sb.AppendLine("MenuPosition=" + s.MenuPosition.Value.X + "," + s.MenuPosition.Value.Y);
+            sb.AppendLine("MenuHeightPx=" + s.MenuHeightPx);
+            sb.AppendLine("HideOnClickOut=" + (s.HideOnClickOut ? 1 : 0));
+            sb.AppendLine("MenuItems=" + s.MenuItems);
+            sb.AppendLine("MenuVisibleItems=" + (s.MenuVisibleItems >= 20 ? 20 : 10));
+            sb.AppendLine("FullMods=" + s.FullMods);
+            sb.AppendLine("FullKey=" + s.FullKey);
+            sb.AppendLine("WinCHotkey=" + (s.WinCHotkey ? 1 : 0));
+            sb.AppendLine("WinPrtScnSaved=" + (s.WinPrtScnSaved ? 1 : 0));
+            sb.AppendLine("WinPrtScnPrev=" + s.WinPrtScnPrev);
+            sb.AppendLine("CloseToTray=" + (s.CloseToTray ? 1 : 0));
+            sb.AppendLine("AlwaysOnTop=" + (s.AlwaysOnTop ? 1 : 0));
+            sb.AppendLine("Acrylic=" + s.Acrylic);
+            sb.AppendLine("MintLayout=1");
+            sb.AppendLine("Redesign5=1");
+            sb.AppendLine("Themes4=1");
+            sb.AppendLine("ThemePreset=" + s.ThemePreset);
+            sb.AppendLine("TextSize=" + s.TextSize);
+            sb.AppendLine("Compact=" + (s.Compact ? 1 : 0));
+            sb.AppendLine("Animations=" + (s.Animations ? 1 : 0));
+            sb.AppendLine("SnipMods=" + s.SnipMods);
+            sb.AppendLine("SnipKey=" + s.SnipKey);
+            sb.AppendLine("SnipAutoSave=" + (s.SnipAutoSave ? 1 : 0));
+            sb.AppendLine("PrevMods=" + s.PrevMods);
+            sb.AppendLine("PrevKey=" + s.PrevKey);
+            sb.AppendLine("ProtectSecrets=" + (s.ProtectSecrets ? 1 : 0));
+            sb.AppendLine("SecretMinutes=" + s.SecretMinutes);
+            sb.AppendLine("SyncFolder=" + s.SyncFolder);
+            sb.AppendLine("SyncStamp=" + s.SyncStamp);
+            sb.AppendLine("SettingsW=" + s.SettingsW);
+            sb.AppendLine("SettingsH=" + s.SettingsH);
+            sb.AppendLine("SettingsMaximized=" + (s.SettingsMaximized ? 1 : 0));
+            sb.AppendLine("PopupH=" + s.PopupH);
+            sb.AppendLine("CaptureFolder=" + s.CaptureFolder);
+            SafeWrite(P("config.ini"), Encoding.UTF8.GetBytes(sb.ToString()));
+        }
+
+        // ---------- Histórico (binário) ----------
+        void LoadHistory()
+        {
+            if (!File.Exists(P("historico.dat"))) return;
+            byte[] raw = File.ReadAllBytes(P("historico.dat"));
+            if (raw.Length >= 4 && BitConverter.ToInt32(raw, 0) == MagicEncrypted)
+            {
+                var enc = new byte[raw.Length - 4];
+                Buffer.BlockCopy(raw, 4, enc, 0, enc.Length);
+                raw = System.Security.Cryptography.ProtectedData.Unprotect(enc, Entropy, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+            }
+            using (var r = new BinaryReader(new MemoryStream(raw), Encoding.UTF8))
+            {
+                if (r.ReadInt32() != 0x434C434D) throw new InvalidDataException("Formato de histórico inválido.");
+                if (r.ReadInt32() != 1) throw new InvalidDataException("Versão de histórico incompatível.");
+                int n = r.ReadInt32();
+                if (n < 0 || n > (r.BaseStream.Length - r.BaseStream.Position) / 24)
+                    throw new InvalidDataException("Contagem de itens inválida.");
+                for (int i = 0; i < n; i++)
+                {
+                    var it = new ClipItem();
+                    it.Kind = (ClipKind)r.ReadByte();
+                    it.Time = new DateTime(r.ReadInt64());
+                    it.Pinned = r.ReadBoolean();
+                    it.Text = r.ReadString();
+                    it.Source = r.ReadString();
+                    int len = r.ReadInt32();
+                    if (len < 0 || len > r.BaseStream.Length - r.BaseStream.Position - 8)
+                        throw new InvalidDataException("Tamanho de imagem inválido.");
+                    if (len > 0) it.ImagePng = r.ReadBytes(len);
+                    it.ImageW = r.ReadInt32();
+                    it.ImageH = r.ReadInt32();
+                    History.Add(it);
+                }
+            }
+        }
+
+        const int MagicEncrypted = 0x454C434D; // "MCLE"
+        static readonly byte[] Entropy = Encoding.UTF8.GetBytes("CLCL Moderno v1");
+
+        public Action PrepareHistorySave()
+        {
+            if (HistoryReadFailed) return delegate {};
+            var items = History.Where(h => (h.Kind != ClipKind.Image || Settings.SaveImages) && !h.Sensitive)
+                .Select(h => new ClipItem { Kind = h.Kind, Time = h.Time, Pinned = h.Pinned, Text = h.Text,
+                    Source = h.Source, ImagePng = h.ImagePng, ImageW = h.ImageW, ImageH = h.ImageH }).ToList();
+            return () => WriteHistory(items);
+        }
+
+        void WriteHistory(List<ClipItem> items)
+        {
+            using (var ms = new MemoryStream())
+            {
+                using (var w = new BinaryWriter(ms, Encoding.UTF8, true))
+                {
+                    w.Write(0x434C434D); w.Write(1); w.Write(items.Count);
+                    foreach (var it in items)
+                    {
+                        w.Write((byte)it.Kind); w.Write(it.Time.Ticks); w.Write(it.Pinned);
+                        w.Write(it.Text ?? ""); w.Write(it.Source ?? "");
+                        w.Write(it.ImagePng == null ? 0 : it.ImagePng.Length);
+                        if (it.ImagePng != null) w.Write(it.ImagePng);
+                        w.Write(it.ImageW); w.Write(it.ImageH);
+                    }
+                }
+                byte[] data = ms.ToArray();
+                if (Native.IsWindows)
+                {
+                    // Criptografa com a conta do Windows (DPAPI): só o seu usuário consegue ler
+                    var enc = System.Security.Cryptography.ProtectedData.Protect(data, Entropy, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+                    data = new byte[enc.Length + 4];
+                    Buffer.BlockCopy(BitConverter.GetBytes(MagicEncrypted), 0, data, 0, 4);
+                    Buffer.BlockCopy(enc, 0, data, 4, enc.Length);
+                }
+                SafeWrite(P("historico.dat"), data);
+            }
+        }
+
+        // ---------- Modelos ----------
+        const int MagicTemplates = 0x544C434D; // "MCLT"
+
+        void LoadTemplates()
+        {
+            if (!File.Exists(P("modelos.dat"))) return;
+            using (var r = new BinaryReader(File.OpenRead(P("modelos.dat")), Encoding.UTF8))
+            {
+                int first = r.ReadInt32();
+                if (first != MagicTemplates)
+                {
+                    for (int i = 0; i < first; i++) Templates.Add(new Template { Name = r.ReadString(), Text = r.ReadString() });
+                    return;
+                }
+                int ver = r.ReadInt32();
+                int nf = r.ReadInt32();
+                if (nf < 0 || nf > 50000) throw new InvalidDataException("Contagem de pastas inválida.");
+                for (int i = 0; i < nf; i++) EnsureFolder(r.ReadString());
+                int n = r.ReadInt32();
+                if (n < 0 || n > 100000) throw new InvalidDataException("Contagem de modelos inválida.");
+                for (int i = 0; i < n; i++)
+                {
+                    var t = new Template { Name = r.ReadString(), Text = r.ReadString(), Folder = r.ReadString() };
+                    if (ver >= 3) { t.Abbrev = r.ReadString(); t.HotMods = r.ReadInt32(); t.HotKey = r.ReadInt32(); }
+                    EnsureFolder(t.Folder);
+                    Templates.Add(t);
+                }
+            }
+        }
+
+        public void SaveTemplates()
+        {
+            PrepareTemplatesSave()();
+        }
+
+        public Action PrepareTemplatesSave()
+        {
+            var folders = new List<string>(Folders);
+            var templates = Templates.Select(t => new Template
+            {
+                Name = t.Name ?? "",
+                Text = t.Text ?? "",
+                Folder = t.Folder ?? "",
+                Abbrev = t.Abbrev ?? "",
+                HotMods = t.HotMods,
+                HotKey = t.HotKey
+            }).ToList();
+            string syncFolder = Settings.SyncFolder;
+            return () => WriteTemplatesSnapshot(folders, templates, syncFolder);
+        }
+
+        void WriteTemplatesSnapshot(List<string> folders, List<Template> templates, string syncFolder)
+        {
+            using (var ms = new MemoryStream())
+            {
+                using (var w = new BinaryWriter(ms, Encoding.UTF8, true))
+                {
+                    w.Write(MagicTemplates); w.Write(3);
+                    w.Write(folders.Count);
+                    foreach (var f in folders) w.Write(f);
+                    w.Write(templates.Count);
+                    foreach (var t in templates)
+                    {
+                        w.Write(t.Name); w.Write(t.Text); w.Write(t.Folder);
+                        w.Write(t.Abbrev); w.Write(t.HotMods); w.Write(t.HotKey);
+                    }
+                }
+                SafeWrite(P("modelos.dat"), ms.ToArray());
+            }
+            WriteSync(folders, templates, syncFolder);
+        }
+
+        // ---------- Sincronização dos modelos (pasta do OneDrive/Drive) ----------
+        public const string SyncFileName = "Clipora-modelos.xml";
+        public string SyncFile { get { return string.IsNullOrEmpty(Settings.SyncFolder) ? null : Path.Combine(Settings.SyncFolder, SyncFileName); } }
+
+        void WriteSync(List<string> folders, List<Template> templates, string syncFolder)
+        {
+            if (string.IsNullOrEmpty(syncFolder)) return;
+            var f = Path.Combine(syncFolder, SyncFileName);
+            try
+            {
+                Directory.CreateDirectory(syncFolder);
+                var tmp = f + ".tmp";
+                BuildTemplatesXml(folders, templates).Save(tmp);
+                if (File.Exists(f)) File.Replace(tmp, f, null);
+                else File.Move(tmp, f);
+                Settings.SyncStamp = File.GetLastWriteTimeUtc(f).Ticks;
+            }
+            catch { }
+        }
+
+        /// <summary>Se outro PC atualizou o arquivo da pasta de sincronização, carrega os modelos de lá.</summary>
+        public bool PullSync()
+        {
+            var f = SyncFile;
+            if (f == null) return false;
+            if (!File.Exists(f))
+            {
+                var oldF = Path.Combine(Settings.SyncFolder, "CLCL-Moderno-modelos.xml"); // nome antigo
+                try { if (File.Exists(oldF)) File.Copy(oldF, f); } catch { }
+                if (!File.Exists(f)) return false;
+            }
+            try
+            {
+                long stamp = File.GetLastWriteTimeUtc(f).Ticks;
+                if (stamp <= Settings.SyncStamp) return false;
+                var old = Templates; var oldF = Folders;
+                Templates = new List<Template>(); Folders = new List<string>();
+                try { ImportTemplates(f); }
+                catch { Templates = old; Folders = oldF; return false; }
+                Settings.SyncStamp = stamp;
+                return true;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>Ao ligar a sincronização: junta os modelos da pasta com os deste PC e grava.</summary>
+        public void StartSync()
+        {
+            var f = SyncFile;
+            if (f == null) return;
+            try { if (File.Exists(f)) ImportTemplates(f); } catch { }
+            SaveTemplates();
+        }
+
+        /// <summary>Exporta um arquivo único de backup completo (todas as configurações, temas, atalhos, favoritos, pastas e modelos).</summary>
+        public void ExportBackup(string file)
+        {
+            SaveSettings();
+            string cfgText = File.Exists(P("config.ini")) ? File.ReadAllText(P("config.ini"), Encoding.UTF8) : "";
+            string tplText;
+            using (var sw = new StringWriter())
+            {
+                BuildTemplatesXml(Folders, Templates).Save(sw);
+                tplText = sw.ToString();
+            }
+
+            var doc = new System.Xml.XmlDocument();
+            var root = doc.CreateElement("clipora-backup");
+            root.SetAttribute("version", "5");
+            root.SetAttribute("date", DateTime.Now.ToString("o"));
+            doc.AppendChild(root);
+
+            var cfgEl = doc.CreateElement("config");
+            cfgEl.InnerText = cfgText;
+            root.AppendChild(cfgEl);
+
+            var tplEl = doc.CreateElement("templates");
+            tplEl.InnerText = tplText;
+            root.AppendChild(tplEl);
+
+            using (var ms = new MemoryStream())
+            {
+                doc.Save(ms);
+                SafeWrite(file, ms.ToArray());
+            }
+        }
+
+        /// <summary>Valida um caminho de pasta local (rejeita UNC, caminhos relativos e traversal "..").</summary>
+        public static string SafeLocalDir(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return "";
+            string p = path.Trim();
+            if (p.Length < 3 || p.StartsWith(@"\\", StringComparison.Ordinal) || p.StartsWith("//", StringComparison.Ordinal)) return "";
+            if (!char.IsLetter(p[0]) || p[1] != ':' || (p[2] != '\\' && p[2] != '/')) return "";
+            if (p.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return "";
+            var segs = p.Split('\\', '/');
+            for (int i = 0; i < segs.Length; i++) if (segs[i] == "..") return "";
+            try { return Path.GetFullPath(p); }
+            catch { return ""; }
+        }
+
+        static System.Xml.XmlReaderSettings SafeXmlSettings()
+        {
+            return new System.Xml.XmlReaderSettings
+            {
+                DtdProcessing = System.Xml.DtdProcessing.Prohibit,
+                XmlResolver = null,
+                MaxCharactersInDocument = 10000000
+            };
+        }
+
+        /// <summary>Importa um arquivo único de backup completo, restaurando configurações, pastas e modelos com rollback em erro.</summary>
+        public int ImportBackup(string file)
+        {
+            var doc = new System.Xml.XmlDocument { XmlResolver = null };
+            using (var r = System.Xml.XmlReader.Create(file, SafeXmlSettings())) doc.Load(r);
+            if (doc.DocumentElement == null || doc.DocumentElement.Name != "clipora-backup")
+                throw new InvalidDataException("Arquivo de backup inválido.");
+
+            var cfgNode = doc.SelectSingleNode("/clipora-backup/config");
+            var tplNode = doc.SelectSingleNode("/clipora-backup/templates");
+
+            // Valida e lê os modelos em memória antes de alterar qualquer estado ou disco
+            int imported = 0;
+            var oldTemplates = Templates;
+            var oldFolders = Folders;
+            List<Template> newTemplates = null;
+            List<string> newFolders = null;
+            if (tplNode != null && !string.IsNullOrWhiteSpace(tplNode.InnerText))
+            {
+                Templates = new List<Template>();
+                Folders = new List<string>();
+                try
+                {
+                    imported = ImportTemplatesXml(tplNode.InnerText);
+                    newTemplates = Templates;
+                    newFolders = Folders;
+                }
+                catch
+                {
+                    Templates = oldTemplates;
+                    Folders = oldFolders;
+                    throw;
+                }
+            }
+
+            if (cfgNode != null && !string.IsNullOrWhiteSpace(cfgNode.InnerText))
+            {
+                Directory.CreateDirectory(Dir);
+                SafeWrite(P("config.ini"), Encoding.UTF8.GetBytes(cfgNode.InnerText));
+                LoadSettings();
+            }
+
+            if (newTemplates != null)
+            {
+                Templates = newTemplates;
+                Folders = newFolders;
+                SaveTemplates();
+            }
+            return imported;
+        }
+
+        // ---------- Pastas ----------
+        public static string CleanPath(string path)
+        {
+            var parts = (path ?? "").Replace('\\', '/').Split('/').Select(x => x.Trim()).Where(x => x.Length > 0);
+            return string.Join("/", parts);
+        }
+
+        public static string Parent(string path)
+        {
+            int i = path.LastIndexOf('/');
+            return i < 0 ? "" : path.Substring(0, i);
+        }
+
+        public static string LeafName(string path)
+        {
+            int i = path.LastIndexOf('/');
+            return i < 0 ? path : path.Substring(i + 1);
+        }
+
+        static bool IsUnder(string path, string folder)
+        {
+            return path == folder || path.StartsWith(folder + "/");
+        }
+
+        public void EnsureFolder(string path)
+        {
+            path = CleanPath(path);
+            while (path.Length > 0)
+            {
+                if (!Folders.Contains(path)) Folders.Add(path);
+                path = Parent(path);
+            }
+            Folders.Sort(StringComparer.CurrentCultureIgnoreCase);
+        }
+
+        public List<string> ChildFolders(string folder)
+        {
+            return Folders.Where(f => Parent(f) == folder).OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+
+        public int CountIn(string folder)
+        {
+            return Templates.Count(t => IsUnder(t.Folder ?? "", folder));
+        }
+
+        public void RenameFolder(string oldPath, string newPath)
+        {
+            newPath = CleanPath(newPath);
+            if (newPath.Length == 0 || oldPath == newPath) return;
+            for (int i = 0; i < Folders.Count; i++)
+                if (IsUnder(Folders[i], oldPath)) Folders[i] = newPath + Folders[i].Substring(oldPath.Length);
+            foreach (var t in Templates)
+                if (IsUnder(t.Folder ?? "", oldPath)) t.Folder = newPath + t.Folder.Substring(oldPath.Length);
+            Folders = Folders.Distinct().ToList();
+            EnsureFolder(newPath);
+        }
+
+        public static bool IsInside(string path, string folder) { return IsUnder(path, folder); }
+
+        /// <summary>Move uma pasta (com tudo dentro) para dentro de outra. Retorna o novo caminho, ou null se inválido.</summary>
+        public string MoveFolder(string path, string newParent)
+        {
+            newParent = CleanPath(newParent);
+            if (newParent == Parent(path)) return path;
+            if (newParent.Length > 0 && IsUnder(newParent, path)) return null; // não pode entrar em si mesma
+            string np = CleanPath(newParent.Length > 0 ? newParent + "/" + LeafName(path) : LeafName(path));
+            if (Folders.Contains(np)) return null;
+            RenameFolder(path, np);
+            Folders.Remove(path);
+            return np;
+        }
+
+        public void DeleteFolder(string path)
+        {
+            Folders.RemoveAll(f => IsUnder(f, path));
+            Templates.RemoveAll(t => IsUnder(t.Folder ?? "", path));
+        }
+
+        // ---------- Exportar / importar modelos ----------
+        static System.Xml.XmlDocument BuildTemplatesXml(List<string> folders, List<Template> templates)
+        {
+            var doc = new System.Xml.XmlDocument();
+            var root = doc.CreateElement("clipora");
+            root.SetAttribute("versao", "1");
+            doc.AppendChild(root);
+            foreach (var f in folders) { var e = doc.CreateElement("pasta"); e.SetAttribute("caminho", f); root.AppendChild(e); }
+            foreach (var t in templates)
+            {
+                var e = doc.CreateElement("modelo");
+                e.SetAttribute("nome", t.Name ?? ""); e.SetAttribute("pasta", t.Folder ?? "");
+                if (!string.IsNullOrEmpty(t.Abbrev)) e.SetAttribute("abreviacao", t.Abbrev);
+                if (t.HotKey != 0) { e.SetAttribute("atalhoMods", t.HotMods.ToString()); e.SetAttribute("atalhoTecla", t.HotKey.ToString()); }
+                e.InnerText = t.Text ?? "";
+                root.AppendChild(e);
+            }
+            return doc;
+        }
+
+        public void ExportTemplates(string file)
+        {
+            BuildTemplatesXml(Folders, Templates).Save(file);
+        }
+
+        public int ImportTemplates(string file)
+        {
+            var doc = new System.Xml.XmlDocument { XmlResolver = null };
+            using (var xr = System.Xml.XmlReader.Create(file, SafeXmlSettings())) doc.Load(xr);
+            return LoadTemplatesFromDoc(doc);
+        }
+
+        int ImportTemplatesXml(string xml)
+        {
+            var doc = new System.Xml.XmlDocument { XmlResolver = null };
+            using (var sr = new StringReader(xml))
+            using (var xr = System.Xml.XmlReader.Create(sr, SafeXmlSettings())) doc.Load(xr);
+            return LoadTemplatesFromDoc(doc);
+        }
+
+        int LoadTemplatesFromDoc(System.Xml.XmlDocument doc)
+        {
+            if (doc.DocumentElement == null) return 0;
+            int n = 0;
+            foreach (System.Xml.XmlElement e in doc.DocumentElement.ChildNodes.OfType<System.Xml.XmlElement>())
+            {
+                if (e.Name == "pasta") EnsureFolder(e.GetAttribute("caminho"));
+                else if (e.Name == "modelo")
+                {
+                    var t = new Template { Name = e.GetAttribute("nome"), Folder = CleanPath(e.GetAttribute("pasta")), Text = e.InnerText, Abbrev = e.GetAttribute("abreviacao") };
+                    int hm, hk;
+                    if (int.TryParse(e.GetAttribute("atalhoMods"), out hm) && int.TryParse(e.GetAttribute("atalhoTecla"), out hk)) { t.HotMods = hm; t.HotKey = hk; }
+                    if (Templates.Any(x => x.Name == t.Name && x.Folder == t.Folder && x.Text == t.Text)) continue;
+                    EnsureFolder(t.Folder);
+                    Templates.Add(t); n++;
+                }
+            }
+            return n;
+        }
+
+        static void SafeWrite(string path, byte[] data)
+        {
+            var tmp = path + ".tmp";
+            File.WriteAllBytes(tmp, data);
+            if (File.Exists(path)) File.Replace(tmp, path, null);
+            else File.Move(tmp, path);
+        }
+
+        // ---------- Operações ----------
+        /// <summary>Adiciona ao topo; se já existir, move para o topo. Retorna true se mudou algo.</summary>
+        public bool Add(ClipItem item)
+        {
+            bool changed = AddToHistory(item);
+            if (changed) Trim();
+            return changed;
+        }
+
+        public bool AddClipboardItem(ClipItem item)
+        {
+            if (item.Kind != ClipKind.Files || !item.Text.Contains("\n")) return Add(item);
+
+            var paths = item.Text.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            bool changed = false;
+            // Each insertion goes to the top, so insert in reverse to preserve the clipboard order.
+            for (int i = paths.Length - 1; i >= 0; i--)
+                changed |= AddToHistory(new ClipItem { Kind = ClipKind.Files, Text = paths[i], Source = item.Source, Time = item.Time });
+            if (changed) Trim();
+            return changed;
+        }
+
+        bool AddToHistory(ClipItem item)
+        {
+            string key = item.Key;
+            int idx = History.FindIndex(h => h.Key == key);
+            if (idx == 0) { History[0].Time = DateTime.Now; return true; }
+            if (idx > 0)
+            {
+                var old = History[idx];
+                History.RemoveAt(idx);
+                item.Pinned = old.Pinned;
+            }
+            History.Insert(0, item);
+            return true;
+        }
+
+        /// <summary>Remove itens sensíveis vencidos. Retorna os removidos.</summary>
+        public List<ClipItem> ExpireSecrets()
+        {
+            var now = DateTime.Now;
+            var gone = History.Where(h => h.Sensitive && !h.Pinned && h.Expires <= now).ToList();
+            foreach (var g in gone) History.Remove(g);
+            return gone;
+        }
+
+        /// <summary>Remove itens repetidos que já existam (mantém o mais recente; fixado vence).</summary>
+        public int RemoveDuplicates()
+        {
+            var seen = new Dictionary<string, ClipItem>();
+            var keep = new List<ClipItem>();
+            foreach (var h in History)
+            {
+                ClipItem first;
+                if (seen.TryGetValue(h.Key, out first)) { if (h.Pinned) first.Pinned = true; continue; }
+                seen[h.Key] = h; keep.Add(h);
+            }
+            int removed = History.Count - keep.Count;
+            History = keep;
+            return removed;
+        }
+
+        public void MoveToTop(ClipItem item)
+        {
+            if (History.Remove(item)) { item.Time = DateTime.Now; History.Insert(0, item); }
+        }
+
+        public void Trim()
+        {
+            if (Settings.MaxAgeDays > 0)
+            {
+                var limit = DateTime.Now.AddDays(-Settings.MaxAgeDays);
+                History.RemoveAll(h => !h.Pinned && h.Time < limit);
+            }
+            while (History.Count(h => !h.Pinned) > Settings.MaxItems)
+            {
+                int last = History.FindLastIndex(h => !h.Pinned);
+                if (last < 0) break;
+                History.RemoveAt(last);
+            }
+        }
+
+        public static readonly string[] JoinSeparators = { "\r\n", "\r\n\r\n", " ", ", ", "; " };
+        public static readonly string[] JoinNames = { "Linha", "Linha em branco", "Espaço", "Vírgula", "Ponto e vírgula" };
+
+        public string Join(IEnumerable<ClipItem> items)
+        {
+            var sep = JoinSeparators[Math.Max(0, Math.Min(4, Settings.JoinSep))];
+            return string.Join(sep, items.Where(i => i.Kind != ClipKind.Image).Select(i => (i.Text ?? "").Replace("\n", i.Kind == ClipKind.Files ? "\r\n" : "\n").TrimEnd('\r', '\n')));
+        }
+
+        public static string ExpandTemplate(string text, string clipboardText = "")
+        {
+            int unused;
+            return ExpandTemplate(text, clipboardText, out unused);
+        }
+
+        public static string ExpandTemplate(string text, string clipboardText, out int cursorBack)
+        {
+            cursorBack = 0;
+            if (string.IsNullOrEmpty(text)) return "";
+            var now = DateTime.Now;
+            string expanded = text.Replace("{area}", clipboardText ?? "")
+                       .Replace("{diasemana}", now.ToString("dddd", new System.Globalization.CultureInfo("pt-BR")))
+                       .Replace("{data}", now.ToString("dd/MM/yyyy"))
+                       .Replace("{hora}", now.ToString("HH:mm"))
+                       .Replace("{datahora}", now.ToString("dd/MM/yyyy HH:mm"));
+            string marker = "{cursor}";
+            int idx = expanded.IndexOf(marker, StringComparison.Ordinal);
+            if (idx < 0) { marker = "{|}"; idx = expanded.IndexOf(marker, StringComparison.Ordinal); }
+            if (idx >= 0)
+            {
+                string tail = expanded.Substring(idx + marker.Length);
+                cursorBack = tail.Replace("\r\n", "\n").Length;
+                expanded = expanded.Substring(0, idx) + tail;
+            }
+            return expanded;
+        }
+
+        public static byte[] ToPng(Image img)
+        {
+            using (var ms = new MemoryStream()) { img.Save(ms, ImageFormat.Png); return ms.ToArray(); }
+        }
+    }
+}

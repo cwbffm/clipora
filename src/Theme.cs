@@ -1,0 +1,491 @@
+﻿using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+using Microsoft.Win32;
+using System.Linq;
+
+namespace ClclModerno
+{
+    internal enum ThemeMode { Auto = 0, Light = 1, Dark = 2 }
+
+    /// <summary>Paleta dinâmica: segue o tema do Windows (claro/escuro) ou a escolha do usuário.</summary>
+    internal static class Theme
+    {
+        public static Color Bg, Surface, Surface2, Hover, Selected, Border, Accent, AccentDim, AccentText, Text, SubText, Faint, Pin, Danger, Scroll;
+        public static bool IsDark = true;
+        public static event Action Changed;
+
+        public static ThemeMode Mode = ThemeMode.Auto;
+        public static int AccentChoice = 0; // 0 do tema, 1 Windows, 2 verde menta, 3 laranja, 4 azul, 5 roxo, 6 rosa, 7 personalizada (RGB)
+        public static Color CustomAccent = Color.FromArgb(0x06, 0xB6, 0xD4);
+        public static readonly string[] AccentNames = { "Do tema (padrão)", "Cor do Windows", "Verde Menta", "Laranja", "Azul", "Roxo", "Rosa", "Personalizada (RGB)" };
+
+        // ---------- Temas padronizados (4 temas) ----------
+        public static int Preset = 0;
+        public static readonly string[] PresetNames =
+        {
+            "Verde Menta", "Cinza Fosco", "Preto", "Branco"
+        };
+        class Pal
+        {
+            public bool Dark;
+            public bool Adaptive;
+            public Color Bg, Surface, Surface2, Hover, Selected, Border, Text, Sub, Faint, Accent, AccentText, Pin, Danger;
+            public Pal LightAlt;
+        }
+        static Color H(int rgb) { return Color.FromArgb((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255); }
+        static readonly Pal[] Presets =
+        {
+            // 0: Verde Menta (padrão)
+            new Pal
+            {
+                Dark = true, Adaptive = true,
+                Bg = H(0x0E1014), Surface = H(0x14171F), Surface2 = H(0x1C202B), Hover = H(0x1F2533), Selected = H(0x162C27),
+                Border = H(0x252B38), Text = H(0xF2F4F8), Sub = H(0x98A2B3), Faint = H(0x626C7E),
+                Accent = H(0x34D399), AccentText = H(0x6EE7B7), Pin = H(0xFBBF24), Danger = H(0xF87171),
+                LightAlt = new Pal
+                {
+                    Dark = false, Bg = H(0xF4F6F8), Surface = H(0xFFFFFF), Surface2 = H(0xEAEFF4), Hover = H(0xEDF2F7), Selected = H(0xE2F7EF),
+                    Border = H(0xD7DFE8), Text = H(0x11161F), Sub = H(0x526071), Faint = H(0x8593A5),
+                    Accent = H(0x059669), AccentText = H(0x047857), Pin = H(0xD97706), Danger = H(0xDC2626)
+                }
+            },
+            // 1: Cinza Fosco (com laranja)
+            new Pal
+            {
+                Dark = true, Adaptive = true,
+                Bg = H(0x191A1D), Surface = H(0x222428), Surface2 = H(0x2C2F35), Hover = H(0x31353C), Selected = H(0x38271B),
+                Border = H(0x383C44), Text = H(0xF3F4F6), Sub = H(0xA4A9B3), Faint = H(0x717782),
+                Accent = H(0xF97316), AccentText = H(0xFDBA74), Pin = H(0xFBBF24), Danger = H(0xF87171),
+                LightAlt = new Pal
+                {
+                    Dark = false, Bg = H(0xECEEF1), Surface = H(0xF7F8FA), Surface2 = H(0xE1E4E8), Hover = H(0xE6E9EE), Selected = H(0xFFEDD5),
+                    Border = H(0xCFD4DC), Text = H(0x1D2025), Sub = H(0x5B616C), Faint = H(0x888F9B),
+                    Accent = H(0xEA580C), AccentText = H(0xC2410C), Pin = H(0xD97706), Danger = H(0xDC2626)
+                }
+            },
+            // 2: Preto (sempre escuro)
+            new Pal
+            {
+                Dark = true, Adaptive = false,
+                Bg = H(0x08080A), Surface = H(0x111114), Surface2 = H(0x1A1A1F), Hover = H(0x222229), Selected = H(0x23232B),
+                Border = H(0x292932), Text = H(0xF5F5F7), Sub = H(0xA1A1AA), Faint = H(0x696973),
+                Accent = H(0xE4E4E7), AccentText = H(0xFFFFFF), Pin = H(0xFBBF24), Danger = H(0xF87171)
+            },
+            // 3: Branco (sempre claro)
+            new Pal
+            {
+                Dark = false, Adaptive = false,
+                Bg = H(0xF4F6F9), Surface = H(0xFFFFFF), Surface2 = H(0xE9EDF2), Hover = H(0xEFF2F6), Selected = H(0xE0ECFF),
+                Border = H(0xD5DCE6), Text = H(0x11161F), Sub = H(0x526071), Faint = H(0x8593A5),
+                Accent = H(0x2563EB), AccentText = H(0x1D4ED8), Pin = H(0xD97706), Danger = H(0xDC2626)
+            },
+        };
+        static Pal ResolvePreset(int i)
+        {
+            if (i < 0 || i >= Presets.Length) return Presets[0];
+            var p = Presets[i];
+            if (p != null && p.Adaptive && !IsDarkMode() && p.LightAlt != null) return p.LightAlt;
+            return p;
+        }
+        public static bool PresetIsAdaptive(int i) { return i >= 0 && i < Presets.Length && Presets[i] != null && Presets[i].Adaptive; }
+        public static Color PresetPreviewBg(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x1A1A20) : H(0xF7F7FA)) : p.Bg; }
+        public static Color PresetPreviewSurface(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x23232B) : Color.White) : p.Surface; }
+        public static Color PresetPreviewBorder(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x363642) : H(0xD5DCE6)) : p.Border; }
+        public static Color PresetPreviewAccent(int i) { var p = ResolvePreset(i); return p == null ? H(0x7C6CF6) : p.Accent; }
+        public static Color PresetPreviewText(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0xEEEEF3) : H(0x1A1A22)) : p.Text; }
+        static bool IsDarkMode() { return Mode == ThemeMode.Dark || (Mode == ThemeMode.Auto && !(Native.IsWindows && WindowsUsesLight())); }
+
+        // ---------- Conforto ----------
+        public static int TextSize = 1;     // 0 pequeno, 1 normal, 2 grande
+        public static bool Compact;         // densidade da lista
+        public static bool Animations = true;
+        public static float FontScale { get { return TextSize == 0 ? 0.92f : TextSize == 2 ? 1.12f : 1f; } }
+        public static int RowH { get { return S(Compact ? 46 : 56); } }
+        public static event Action ScaleChanged;
+
+        /// <summary>Troca a escala (DPI do monitor ou tamanho do texto) e recria as fontes.</summary>
+        public static void SetScale(float scale)
+        {
+            if (scale < 1f) scale = 1f;
+            Scale = scale;
+            ResetFonts();
+            if (ScaleChanged != null) ScaleChanged();
+        }
+
+        public static void ResetFonts()
+        {
+            _ui = _uiBold = _small = _title = _icon = _iconSmall = _big = _mono = _badge = _smallBold = null;
+        }
+        static readonly Color[] AccentPresets =
+        {
+            Color.FromArgb(0x34, 0xD3, 0x99), Color.Empty,
+            Color.FromArgb(0x34, 0xD3, 0x99), Color.FromArgb(0xF9, 0x73, 0x16),
+            Color.FromArgb(0x3B, 0x82, 0xF6), Color.FromArgb(0x8B, 0x5C, 0xF6),
+            Color.FromArgb(0xEC, 0x48, 0x99), Color.FromArgb(0x06, 0xB6, 0xD4)
+        };
+
+        static Theme() { Apply(); }
+
+        public static float Scale = 1f;
+
+        public static void Init()
+        {
+            try { using (var g = Graphics.FromHwnd(IntPtr.Zero)) Scale = g.DpiX / 96f; }
+            catch { Scale = 1f; }
+            if (Scale < 1f) Scale = 1f;
+        }
+
+        public static int S(int v) { return (int)Math.Round(v * Scale); }
+        public static float Sf(float v) { return v * Scale; }
+
+        // ---------------- Detecção do Windows ----------------
+        public static bool WindowsUsesLight()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    var v = k == null ? null : k.GetValue("AppsUseLightTheme");
+                    if (v is int) return (int)v != 0;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        public static Color WindowsAccent()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\DWM"))
+                {
+                    var v = k == null ? null : k.GetValue("AccentColor");
+                    if (v is int)
+                    {
+                        uint abgr = unchecked((uint)(int)v);
+                        return Color.FromArgb((int)(abgr & 0xFF), (int)((abgr >> 8) & 0xFF), (int)((abgr >> 16) & 0xFF));
+                    }
+                }
+            }
+            catch { }
+            return AccentPresets[0];
+        }
+
+        /// <summary>Recalcula a paleta; dispara Changed se algo mudou.</summary>
+        public static void Apply()
+        {
+            bool dark = IsDarkMode();
+            var pal = ResolvePreset(Preset);
+            if (pal != null) dark = pal.Dark;
+            Color acc = AccentChoice == 1 ? WindowsAccent()
+                : AccentChoice == 7 ? (CustomAccent.IsEmpty ? AccentPresets[7] : CustomAccent)
+                : AccentChoice == 0 ? (pal != null ? pal.Accent : AccentPresets[0])
+                : AccentPresets[Math.Max(0, Math.Min(AccentPresets.Length - 1, AccentChoice))];
+            if (AccentChoice == 1 && acc.IsEmpty) acc = AccentPresets[0];
+
+            Color oldBg = Bg, oldSurf = Surface, oldSel = Selected, oldAcc = Accent, oldText = Text;
+            bool oldDark = IsDark;
+            IsDark = dark;
+            if (pal != null)
+            {
+                Bg = pal.Bg; Surface = pal.Surface; Surface2 = pal.Surface2; Hover = pal.Hover; Border = pal.Border;
+                Text = pal.Text; SubText = pal.Sub; Faint = pal.Faint; Pin = pal.Pin; Danger = pal.Danger;
+                Scroll = dark ? Color.FromArgb(80, 255, 255, 255) : Color.FromArgb(70, 0, 0, 0);
+                if (AccentChoice == 0 && !pal.Selected.IsEmpty)
+                {
+                    Accent = pal.Accent;
+                    AccentDim = pal.Accent;
+                    AccentText = pal.AccentText.IsEmpty ? pal.Accent : pal.AccentText;
+                    Selected = pal.Selected;
+                }
+                else if (dark) { Accent = Lighten(acc, 0.12f); AccentDim = acc; Selected = Blend(Bg, acc, 0.24f); AccentText = Lighten(acc, 0.38f); }
+                else { Accent = acc; AccentDim = Darken(acc, 0.08f); Selected = Blend(Bg, acc, 0.14f); AccentText = Darken(acc, 0.22f); }
+            }
+            else if (dark)
+            {
+                Bg = Color.FromArgb(0x1A, 0x1A, 0x20);
+                Surface = Color.FromArgb(0x23, 0x23, 0x2B);
+                Surface2 = Color.FromArgb(0x2D, 0x2D, 0x37);
+                Hover = Color.FromArgb(0x2A, 0x2A, 0x34);
+                Border = Color.FromArgb(0x36, 0x36, 0x42);
+                Text = Color.FromArgb(0xEE, 0xEE, 0xF3);
+                SubText = Color.FromArgb(0xA0, 0xA0, 0xAE);
+                Faint = Color.FromArgb(0x6E, 0x6E, 0x7C);
+                Pin = Color.FromArgb(0xFF, 0xC8, 0x57);
+                Danger = Color.FromArgb(0xF2, 0x6D, 0x6D);
+                Scroll = Color.FromArgb(80, 255, 255, 255);
+                Accent = Lighten(acc, 0.18f);
+                AccentDim = acc;
+                Selected = Blend(Bg, acc, 0.24f);
+                AccentText = Lighten(acc, 0.45f);
+            }
+            else
+            {
+                Bg = Color.FromArgb(0xF7, 0xF7, 0xFA);
+                Surface = Color.White;
+                Surface2 = Color.FromArgb(0xEC, 0xEC, 0xF2);
+                Hover = Color.FromArgb(0xEC, 0xEC, 0xF3);
+                Border = Color.FromArgb(0xDC, 0xDC, 0xE5);
+                Text = Color.FromArgb(0x1A, 0x1A, 0x22);
+                SubText = Color.FromArgb(0x5C, 0x5C, 0x6C);
+                Faint = Color.FromArgb(0x8E, 0x8E, 0x9C);
+                Pin = Color.FromArgb(0xD8, 0x95, 0x00);
+                Danger = Color.FromArgb(0xD0, 0x3E, 0x3E);
+                Scroll = Color.FromArgb(70, 0, 0, 0);
+                Accent = acc;
+                AccentDim = Darken(acc, 0.08f);
+                Selected = Blend(Bg, acc, 0.14f);
+                AccentText = Darken(acc, 0.25f);
+            }
+            if ((oldBg != Bg || oldSurf != Surface || oldSel != Selected || oldAcc != Accent || oldText != Text || oldDark != IsDark) && Changed != null) Changed();
+        }
+
+        /// <summary>Cor do texto sobre a cor de destaque (escuro em destaques claros/vibrantes como Verde Menta, amarelo e cinza claro).</summary>
+        public static Color OnAccent { get { var c = AccentDim; double l = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255; return l > 0.56 ? Color.FromArgb(0x0F, 0x12, 0x11) : Color.White; } }
+
+        public static Color Blend(Color a, Color b, float t)
+        {
+            return Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
+        }
+        static Color Lighten(Color c, float t) { return Blend(c, Color.White, t); }
+        static Color Darken(Color c, float t) { return Blend(c, Color.Black, t); }
+
+        /// <summary>Aplica cores do tema atual nos controles nativos (TextBox, Label...).</summary>
+        public static void Restyle(Control root)
+        {
+            foreach (Control c in root.Controls) Restyle(c);
+            string role = root.Tag as string;
+            if (root is TextBoxBase || root is NumericUpDown || root is ComboBox || root is ListBox)
+            {
+                root.BackColor = role == "searchInput" ? Surface2 : Surface; root.ForeColor = Text;
+            }
+            else if (root is Label)
+            {
+                root.BackColor = role == "searchCue" ? Surface2 : role == "surface" ? Surface : Bg;
+                root.ForeColor = role == "statusOk" ? AccentText : role == "statusErr" ? Danger : role == "sub" || role == "searchCue" ? SubText : role == "faint" ? Faint : Text;
+            }
+            else root.BackColor = role == "surface" ? Surface : Bg;
+            if (root is Form) { root.ForeColor = Text; Native.ApplyFrame(root.Handle, IsDark, root is PopupForm && !((PopupForm)root).IsMaximized); }
+            root.Invalidate(true);
+        }
+
+        // ---------------- Fontes ----------------
+        static Font _ui, _uiBold, _small, _title, _icon, _iconSmall, _big;
+        static string _fam, _famBold, _famTitle;
+        static void PickFamilies()
+        {
+            if (_fam != null) return;
+            var names = new System.Collections.Generic.HashSet<string>(FontFamily.Families.Select(f => f.Name));
+            // Windows 11: fonte "Segoe UI Variable" (mais fina e nítida)
+            if (names.Contains("Segoe UI Variable Text"))
+            {
+                _fam = "Segoe UI Variable Text";
+                _famBold = names.Contains("Segoe UI Variable Text Semibold") ? "Segoe UI Variable Text Semibold" : "Segoe UI Semibold";
+                _famTitle = names.Contains("Segoe UI Variable Display Semib") ? "Segoe UI Variable Display Semib" : (names.Contains("Segoe UI Variable Display") ? "Segoe UI Variable Display" : _famBold);
+            }
+            else { _fam = "Segoe UI"; _famBold = "Segoe UI Semibold"; _famTitle = "Segoe UI Semibold"; }
+        }
+        static Font F(string fam, float px, FontStyle st = FontStyle.Regular) { PickFamilies(); return new Font(fam, Sf(px * FontScale), st, GraphicsUnit.Pixel); }
+        public static Font Ui { get { PickFamilies(); return _ui ?? (_ui = F(_fam, 13.5f)); } }
+        public static Font UiBold { get { PickFamilies(); return _uiBold ?? (_uiBold = F(_famBold, 13.5f)); } }
+        public static Font Small { get { PickFamilies(); return _small ?? (_small = F(_fam, 11.5f)); } }
+        public static Font Title { get { PickFamilies(); return _title ?? (_title = F(_famTitle, 18f)); } }
+        public static Font Big { get { PickFamilies(); return _big ?? (_big = F(_fam, 22f)); } }
+        public static Font Mono { get { return _mono ?? (_mono = new Font(HasFont("Cascadia Mono") ? "Cascadia Mono" : "Consolas", Sf(12.5f * FontScale), FontStyle.Regular, GraphicsUnit.Pixel)); } }
+        static Font _mono, _badge, _smallBold;
+        public static Font SmallBold { get { PickFamilies(); return _smallBold ?? (_smallBold = F(_famBold, 11.5f)); } }
+        public static Font BadgeFont { get { return _badge ?? (_badge = new Font("Segoe UI", Sf(9.5f * FontScale), FontStyle.Bold, GraphicsUnit.Pixel)); } }
+        static bool HasFont(string n) { foreach (var f in FontFamily.Families) if (f.Name == n) return true; return false; }
+
+        static string IconFamily()
+        {
+            foreach (var f in FontFamily.Families)
+                if (f.Name == "Segoe Fluent Icons") return f.Name;
+            return "Segoe MDL2 Assets";
+        }
+        public static Font Icon { get { return _icon ?? (_icon = new Font(IconFamily(), Sf(14f), FontStyle.Regular, GraphicsUnit.Pixel)); } }
+        public static Font IconSmall { get { return _iconSmall ?? (_iconSmall = new Font(IconFamily(), Sf(11f), FontStyle.Regular, GraphicsUnit.Pixel)); } }
+
+        // Glifos (Segoe Fluent Icons / MDL2)
+        public const string GText = "", GLink = "", GFolder = "", GFolderOpen = "", GDoc = "",
+            GSettings = "", GPin = "", GClock = "", GUp = "", GChevron = "", GAdd = "",
+            GImage = "", GFiles = "", GHome = "", GPause = "", GSearch = "";
+
+        // ---------------- Desenho (com cache de Brush/Pen para zero gargalo no GDI+) ----------------
+        static readonly System.Collections.Generic.Dictionary<int, SolidBrush> _brushes = new System.Collections.Generic.Dictionary<int, SolidBrush>();
+        static readonly System.Collections.Generic.Dictionary<long, Pen> _pens = new System.Collections.Generic.Dictionary<long, Pen>();
+
+        public static SolidBrush BrushOf(Color c)
+        {
+            int key = c.ToArgb();
+            SolidBrush b;
+            if (!_brushes.TryGetValue(key, out b))
+            {
+                if (_brushes.Count >= 96) { foreach (var v in _brushes.Values) v.Dispose(); _brushes.Clear(); }
+                _brushes[key] = b = new SolidBrush(c);
+            }
+            return b;
+        }
+
+        public static Pen PenOf(Color c, float width = 1f)
+        {
+            long key = ((long)(uint)c.ToArgb() << 16) | (uint)Math.Max(1, (int)Math.Round(width * 10f));
+            Pen p;
+            if (!_pens.TryGetValue(key, out p))
+            {
+                if (_pens.Count >= 96) { foreach (var v in _pens.Values) v.Dispose(); _pens.Clear(); }
+                _pens[key] = p = new Pen(c, width);
+            }
+            return p;
+        }
+
+        public static GraphicsPath Round(RectangleF r, float radius)
+        {
+            var p = new GraphicsPath();
+            float d = radius * 2;
+            if (d <= 0 || r.Width <= 0 || r.Height <= 0) { p.AddRectangle(r); return p; }
+            d = Math.Min(d, Math.Min(r.Width, r.Height));
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+
+        public static void FillRound(Graphics g, Color c, RectangleF r, float radius)
+        {
+            using (var p = Round(r, radius)) g.FillPath(BrushOf(c), p);
+        }
+
+        public static void DrawRound(Graphics g, Color c, RectangleF r, float radius, float width = 1f)
+        {
+            using (var p = Round(r, radius)) g.DrawPath(PenOf(c, width), p);
+        }
+
+        public static void FillAndDrawRound(Graphics g, Color fill, Color border, RectangleF r, float radius, float width = 1f)
+        {
+            using (var p = Round(r, radius))
+            {
+                g.FillPath(BrushOf(fill), p);
+                g.DrawPath(PenOf(border, width), p);
+            }
+        }
+
+        /// <summary>Linha luminosa sutil no topo (estética Linear / Raycast no tema escuro).</summary>
+        public static void DrawTopAccentGlow(Graphics g, int width, int y = 0)
+        {
+            if (!IsDark || width < 40) return;
+            var r = new Rectangle(1, y, width - 2, Math.Max(1, S(2)));
+            using (var br = new LinearGradientBrush(r, Color.Transparent, Color.Transparent, 0f))
+            {
+                var cb = new ColorBlend(3);
+                cb.Colors = new[] { Color.FromArgb(0, Accent), Color.FromArgb(145, Accent), Color.FromArgb(0, Accent) };
+                cb.Positions = new[] { 0f, 0.5f, 1f };
+                br.InterpolationColors = cb;
+                g.FillRectangle(br, r);
+            }
+        }
+
+        public static void Text1(Graphics g, string s, Font f, Color c, Rectangle r, TextFormatFlags extra = 0)
+        {
+            TextRenderer.DrawText(g, s, f, r, c,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine |
+                TextFormatFlags.NoPrefix | TextFormatFlags.Left | extra);
+        }
+
+        public static void Glyph(Graphics g, string glyph, Rectangle r, Color c, Font f = null)
+        {
+            TextRenderer.DrawText(g, glyph, f ?? Icon, r, c, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
+
+        public static void Smooth(Graphics g)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+        }
+
+        public static RectangleF ScrollbarThumbRect(Size client, int content, int scroll, bool expanded)
+        {
+            if (content <= client.Height || client.Height <= S(16)) return RectangleF.Empty;
+            float pad = S(4);
+            float trackH = Math.Max(1f, client.Height - pad * 2f);
+            float thumbH = Math.Max(S(32), trackH * client.Height / content);
+            float maxScroll = Math.Max(1f, content - client.Height);
+            float ratio = Math.Max(0f, Math.Min(1f, scroll / maxScroll));
+            float y = pad + (trackH - thumbH) * ratio;
+            float w = expanded ? S(8) : S(6);
+            return new RectangleF(client.Width - w - S(3), y, w, thumbH);
+        }
+
+        public static void Scrollbar(Graphics g, Size client, int content, int scroll)
+        {
+            Scrollbar(g, client, content, scroll, false, false);
+        }
+
+        public static void Scrollbar(Graphics g, Size client, int content, int scroll, bool hover, bool dragging)
+        {
+            if (content <= client.Height || client.Height <= S(16)) return;
+            bool active = hover || dragging;
+            var thumb = ScrollbarThumbRect(client, content, scroll, active);
+            if (thumb.IsEmpty) return;
+            float pad = S(4);
+            float tw = active ? S(8) : S(6);
+            var track = new RectangleF(client.Width - tw - S(3), pad, tw, Math.Max(1f, client.Height - pad * 2f));
+            Color trackCol = Color.FromArgb(active ? (IsDark ? 55 : 42) : (IsDark ? 26 : 20), Blend(Border, Accent, 0.25f));
+            FillRound(g, trackCol, track, tw / 2f);
+            Color thumbCol = dragging ? Accent
+                : hover ? Color.FromArgb(225, Accent)
+                : Blend(Scroll, Accent, IsDark ? 0.48f : 0.40f);
+            FillRound(g, thumbCol, thumb, tw / 2f);
+        }
+
+        /// <summary>Ícone do app (desenhado em vetor, nítido em qualquer tamanho).</summary>
+        public static Bitmap AppBitmap(int size)
+        {
+            var bmp = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                Smooth(g);
+                bool tiny = size <= 20;
+                float s = size / 32f;
+                // quadrado arredondado com degradê diagonal
+                var tile = tiny ? new RectangleF(0.5f, 0.5f, size - 1f, size - 1f) : new RectangleF(1.5f * s, 1.5f * s, 29 * s, 29 * s);
+                using (var p = Round(tile, (tiny ? 4.5f : 7.5f) * s))
+                {
+                    using (var br = new LinearGradientBrush(tile, Color.FromArgb(0x9D, 0x8C, 0xFF), Color.FromArgb(0x55, 0x3F, 0xD9), 55f)) g.FillPath(br, p);
+                    if (!tiny)
+                    {
+                        var hi = new RectangleF(tile.X, tile.Y, tile.Width, tile.Height * 0.5f);
+                        using (var hb = new LinearGradientBrush(hi, Color.FromArgb(60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
+                        {
+                            var st = g.Save(); g.SetClip(p); g.FillRectangle(hb, hi); g.Restore(st);
+                        }
+                        using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255), Math.Max(1f, 0.8f * s))) g.DrawPath(pen, p);
+                    }
+                }
+                // folha branca (prancheta)
+                var sheet = tiny ? new RectangleF(size * 0.27f, size * 0.24f, size * 0.46f, size * 0.56f) : new RectangleF(9.5f * s, 8.5f * s, 13f * s, 16.5f * s);
+                using (var p = Round(sheet, (tiny ? 1.2f : 2.2f) * s)) using (var b = new SolidBrush(Color.FromArgb(250, 255, 255, 255))) g.FillPath(b, p);
+                // presilha
+                var clip = tiny ? new RectangleF(size * 0.38f, size * 0.17f, size * 0.24f, size * 0.13f) : new RectangleF(12.5f * s, 6.5f * s, 7f * s, 4f * s);
+                using (var p = Round(clip, (tiny ? 0.8f : 1.6f) * s)) using (var b = new SolidBrush(Color.FromArgb(0x3A, 0x2D, 0x9C))) g.FillPath(b, p);
+                // linhas de texto
+                using (var pen = new Pen(Color.FromArgb(0x6A, 0x58, 0xE8), (tiny ? 1.4f : 1.8f) * s) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                {
+                    float x1 = sheet.X + sheet.Width * 0.22f, x2 = sheet.Right - sheet.Width * 0.22f;
+                    float[] ys = tiny ? new[] { 0.42f, 0.66f } : new[] { 0.36f, 0.56f, 0.76f };
+                    for (int i = 0; i < ys.Length; i++)
+                    {
+                        float y = sheet.Y + sheet.Height * ys[i];
+                        g.DrawLine(pen, x1, y, i == ys.Length - 1 ? x1 + (x2 - x1) * 0.6f : x2, y);
+                    }
+                }
+            }
+            return bmp;
+        }
+    }
+}
