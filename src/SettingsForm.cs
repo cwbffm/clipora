@@ -558,13 +558,12 @@ namespace ClclModerno
             var currentNotes = ChangelogDialog.Entries().FirstOrDefault(entry => entry.Version == Updater.CurrentVersionText);
             if (currentNotes != null)
             {
-                var notesCard = SettingsCard(pg, y, Theme.S(158));
+                var notesCard = new RoundedSettingPanel(false, true);
+                notesCard.SetBounds(Theme.S(28), y, aw, Theme.S(158));
+                notesCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                pg.Controls.Add(notesCard);
                 var notesTitle = CardLabel(notesCard, "Novidades desta versão", 10);
-                var summary = MakeText(true);
-                summary.ReadOnly = true;
-                summary.ScrollBars = ScrollBars.Vertical;
-                summary.Text = currentNotes.Body;
-                summary.AccessibleName = notesTitle.Text;
+                var summary = MakeLabel(currentNotes.Body, Theme.Ui, "desktopCardSub");
                 summary.SetBounds(Theme.S(12), Theme.S(36), Math.Max(1, notesCard.Width - Theme.S(24)), Theme.S(72));
                 summary.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
                 var history = new DarkButton { Text = I18n.T("Ver histórico de versões"), Glyph = Theme.GClock };
@@ -899,13 +898,14 @@ namespace ClclModerno
                 new RectangleF(0.5f, 0.5f, bounds.Width - 1, bounds.Height - 1), Theme.Sf(radius));
         }
 
-        sealed class RoundedSettingPanel : Panel
+        internal sealed class RoundedSettingPanel : Panel
         {
-            readonly bool _field;
+            readonly bool _field, _material;
 
-            public RoundedSettingPanel(bool field)
+            public RoundedSettingPanel(bool field, bool material = false)
             {
                 _field = field;
+                _material = material;
                 Tag = field ? "surface" : "desktopCard";
                 BackColor = field ? Theme.Surface : Theme.DesktopCard;
                 SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
@@ -915,6 +915,11 @@ namespace ClclModerno
             protected override void OnPaintBackground(PaintEventArgs e)
             {
                 e.Graphics.Clear(Parent == null ? Theme.Bg : Parent.BackColor);
+                if (_material && Theme.AcrylicOn && Width > 2 && Height > 2)
+                {
+                    Theme.DrawGlassCard(e.Graphics, ClientRectangle, BackColor, Theme.Accent, true);
+                    return;
+                }
                 PaintSettingsSurface(e.Graphics, ClientRectangle, BackColor,
                     _field && ContainsFocus ? Theme.Accent : Theme.DesktopBorder, _field ? 9 : 14);
             }

@@ -932,7 +932,7 @@ namespace ClclModerno
             if (!RectangleToScreen(ClientRectangle).Contains(pt)) return false;
             var under = Control.FromHandle(m.HWnd);
             if (under != null && !IsInside(this, under)) return false;
-            if (under is TextBox && ((TextBox)under).Multiline) return false;
+            if (under is TextBox && ((TextBox)under).Multiline && ((TextBox)under).ScrollBars != ScrollBars.None) return false;
             if (under is ComboBox && ((ComboBox)under).DroppedDown) return false;
             int delta = (short)((m.WParam.ToInt64() >> 16) & 0xFFFF);
             ScrollBy(-delta * Theme.S(48) / 120);

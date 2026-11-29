@@ -526,7 +526,7 @@ namespace ClclModerno
             string role = root.Tag as string;
             if (root is TextBoxBase || root is NumericUpDown || root is ComboBox || root is ListBox)
             {
-                root.BackColor = role == "searchInput" ? Surface2 : Surface; root.ForeColor = Text;
+                root.BackColor = role == "searchInput" ? Surface2 : role == "desktopCardSub" ? DesktopCard : Surface; root.ForeColor = role == "desktopCardSub" ? SubText : Text;
             }
             else if (root is Label)
             {

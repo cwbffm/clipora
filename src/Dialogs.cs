@@ -1093,61 +1093,98 @@ namespace ClclModerno
             var entries = Entries();
             var search = new SearchBox { Placeholder = I18n.T("Buscar por versão…") };
             search.Box.AccessibleName = search.Placeholder;
-            var versions = new ListBox
+            var versions = new ItemList
             {
-                IntegralHeight = false, BorderStyle = BorderStyle.None, Font = Theme.Ui,
-                BackColor = Theme.Surface, ForeColor = Theme.Text, AccessibleName = I18n.T("Versões")
+                ItemHeight = Theme.S(34), ExtraRowGap = 2, Tag = "desktopCard",
+                AccessibleName = I18n.T("Versões"), AccessibleRole = AccessibleRole.List, TabStop = true
             };
+            versions.DrawItem = (g, value, bounds, selected, hovered, index) =>
+            {
+                Theme.DrawNavigationSelection(g, bounds, selected, hovered);
+                bounds.Inflate(-Theme.S(12), 0);
+                Theme.Text1(g, value.ToString(), selected ? Theme.UiBold : Theme.Ui,
+                    selected ? Theme.AccentText : hovered ? Theme.Text : Theme.SubText, bounds);
+            };
+            versions.KeyDown += (sender, e) =>
+            {
+                switch (e.KeyCode)
+                {
+                    case Keys.Up: versions.Step(-1); break;
+                    case Keys.Down: versions.Step(1); break;
+                    case Keys.PageUp: versions.PageMove(-1); break;
+                    case Keys.PageDown: versions.PageMove(1); break;
+                    case Keys.Home: versions.SelectedIndex = 0; break;
+                    case Keys.End: versions.SelectedIndex = versions.Items.Count - 1; break;
+                    default: return;
+                }
+                e.SuppressKeyPress = true;
+            };
+            var listCard = new SettingsForm.RoundedSettingPanel(false, true);
+            listCard.Controls.Add(versions);
+            var readCard = new SettingsForm.RoundedSettingPanel(false, true);
+            var heading = MakeLabel("", Theme.UiBold, "desktopCard");
+            var scroll = new ThemedScrollHost { Tag = "desktopCard" };
+            scroll.Body.Tag = "desktopCard";
             var reader = MakeText(true);
+            reader.BorderStyle = BorderStyle.None;
             reader.ReadOnly = true;
-            reader.ScrollBars = ScrollBars.Vertical;
+            reader.ScrollBars = ScrollBars.None;
+            reader.Tag = "desktopCardSub";
             reader.AccessibleName = I18n.T("Notas da versão");
+            scroll.Body.Controls.Add(reader);
+            readCard.Controls.AddRange(new Control[] { heading, scroll });
             var close = new DarkButton { Text = I18n.T("Fechar"), Primary = true };
             close.Click += (sender, e) => Close();
-            KeyPreview = true;
             KeyDown += (sender, e) => { if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; Close(); } };
-            Controls.AddRange(new Control[] { search, versions, reader, close });
+            Controls.AddRange(new Control[] { search, listCard, readCard, close });
 
-            versions.SelectedIndexChanged += (sender, e) =>
+            Action sizeText = () =>
+            {
+                int width = Math.Max(1, scroll.Body.ClientSize.Width - Theme.S(20));
+                int height = TextRenderer.MeasureText(reader.Text, Theme.Ui, new Size(width, int.MaxValue),
+                    TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + Theme.S(16);
+                reader.SetBounds(0, Theme.S(4), width, height);
+                scroll.SyncContent();
+            };
+            scroll.SizeChanged += (sender, e) => sizeText();
+            versions.SelectionChanged += () =>
             {
                 var entry = versions.SelectedItem as Entry;
-                reader.Text = entry == null ? I18n.T("Nenhuma versão encontrada.") :
-                    entry + Environment.NewLine + Environment.NewLine + entry.Body;
+                heading.Text = entry == null ? I18n.T("Notas da versão") : entry.ToString();
+                reader.Text = entry == null ? I18n.T("Nenhuma versão encontrada.") : entry.Body;
                 reader.Select(0, 0);
-                reader.ScrollToCaret();
+                sizeText();
+                scroll.SetScroll(0);
             };
             Action filter = () =>
             {
                 var current = versions.SelectedItem as Entry;
                 string query = search.Box.Text.Trim().TrimStart('v', 'V');
-                versions.BeginUpdate();
-                try
-                {
-                    versions.Items.Clear();
-                    var matches = entries.Where(entry => entry.Version.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
-                    versions.Items.AddRange(matches);
-                    int selection = Array.IndexOf(matches, current);
-                    if (selection < 0) selection = Array.FindIndex(matches, entry => entry.Version == Updater.CurrentVersionText);
-                    if (matches.Length > 0) versions.SelectedIndex = Math.Max(0, selection);
-                    else reader.Text = I18n.T("Nenhuma versão encontrada.");
-                }
-                finally { versions.EndUpdate(); }
+                var matches = entries.Where(entry => entry.Version.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+                versions.SetItems(matches.Cast<object>().ToList());
+                int selection = matches.IndexOf(current);
+                if (selection < 0) selection = matches.FindIndex(entry => entry.Version == Updater.CurrentVersionText);
+                if (selection > 0) versions.SelectedIndex = selection;
             };
             search.Box.TextChanged += (sender, e) => filter();
             Action place = () =>
             {
-                int pad = Theme.S(16), gap = Theme.S(10), width = Math.Max(1, ClientSize.Width - pad * 2);
+                int pad = Theme.S(16), gap = Theme.S(12), width = Math.Max(1, ClientSize.Width - pad * 2);
                 close.SetBounds(ClientSize.Width - pad - Theme.S(106), ClientSize.Height - pad - Theme.S(34), Theme.S(106), Theme.S(34));
                 int bottom = close.Top - gap;
                 bool stacked = ClientSize.Width < Theme.S(560);
-                int listWidth = stacked ? width : Theme.S(176);
+                int listWidth = stacked ? width : Theme.S(184);
                 search.SetBounds(pad, pad, listWidth, Theme.S(SearchBox.PanelHeight));
                 int listTop = search.Bottom + gap;
-                int listHeight = stacked ? Math.Min(Theme.S(92), Math.Max(Theme.S(44), (bottom - listTop) / 3)) : bottom - listTop;
-                versions.SetBounds(pad, listTop, listWidth, Math.Max(1, listHeight));
-                int readerX = stacked ? pad : versions.Right + gap;
-                int readerY = stacked ? versions.Bottom + gap : pad;
-                reader.SetBounds(readerX, readerY, Math.Max(1, ClientSize.Width - pad - readerX), Math.Max(1, bottom - readerY));
+                int listHeight = stacked ? Math.Min(Theme.S(112), Math.Max(Theme.S(44), (bottom - listTop) / 3)) : bottom - listTop;
+                listCard.SetBounds(pad, listTop, listWidth, Math.Max(1, listHeight));
+                versions.SetBounds(Theme.S(4), Theme.S(4), Math.Max(1, listCard.Width - Theme.S(8)), Math.Max(1, listCard.Height - Theme.S(8)));
+                int readerX = stacked ? pad : listCard.Right + gap;
+                int readerY = stacked ? listCard.Bottom + gap : pad;
+                readCard.SetBounds(readerX, readerY, Math.Max(1, ClientSize.Width - pad - readerX), Math.Max(1, bottom - readerY));
+                heading.SetBounds(pad, Theme.S(10), Math.Max(1, readCard.Width - pad * 2), Theme.S(24));
+                scroll.SetBounds(pad, Theme.S(40), Math.Max(1, readCard.Width - pad - Theme.S(6)), Math.Max(1, readCard.Height - Theme.S(50)));
+                sizeText();
             };
             ClientSizeChanged += (sender, e) => place();
             place();

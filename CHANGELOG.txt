@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.45
+-------------
+• Refina as notas em Sobre e o leitor de versões, com cartões proporcionais, seleção e rolagem no tema ativo.
+
 Versão 1.0.44
 -------------
 • As novidades da versão instalada aparecem em Sobre. O histórico completo abre em um leitor separado, com busca e notas disponíveis offline.
