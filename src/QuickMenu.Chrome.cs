@@ -369,7 +369,7 @@ namespace ClclModerno
                 if (!active && !isClipCard) return;
 
                 var bounds = new Rectangle(Point.Empty, e.Item.Bounds.Size);
-                int inset = Math.Max(1, Theme.S(2));
+                int inset = Math.Max(1, Theme.S(3));
                 if (owner != null) bounds.Height = Math.Min(bounds.Height, Math.Max(0, owner.FooterTop - e.Item.Bounds.Top));
                 var row = Rectangle.Inflate(bounds, -Theme.S(8), -inset);
                 if (row.Width <= 0 || row.Height <= 0) return;

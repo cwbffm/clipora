@@ -490,8 +490,9 @@ namespace ClclModerno
             {
                 _sectionTop.Add(y);
                 if (ShowHeaders && !string.IsNullOrEmpty(s.Title)) { _headers.Add(new KeyValuePair<string, int>(s.Title, y)); y += HeaderH; }
-                int cw = s.Wide ? avail / Math.Max(1, avail / Theme.S(118)) : PickerStyle ? avail / 6 : Cell;
-                int cols = Math.Max(1, avail / cw);
+                int gap = s.SingleRow ? Theme.S(4) : 0;
+                int cw = s.Wide ? avail / Math.Max(1, avail / Theme.S(118)) : PickerStyle ? Math.Max(1, (avail - gap * 5) / 6) : Cell;
+                int cols = Math.Max(1, (avail + gap) / (cw + gap));
                 int visibleCount = s.SingleRow ? Math.Min(cols, s.Items.Count) : s.Items.Count;
                 _sectionCount.Add(visibleCount);
                 for (int i = 0; i < visibleCount; i++)
@@ -499,12 +500,12 @@ namespace ClclModerno
                     int c = i % cols;
                     if (c == 0 && i > 0) { y += Cell; row++; }
                     _items.Add(s.Items[i]);
-                    _rects.Add(new Rectangle(Pad + c * cw, y, cw, Cell));
+                    _rects.Add(new Rectangle(Pad + c * (cw + gap), y, cw, Cell));
                     _wide.Add(s.Wide);
                     _rowOf.Add(row);
                 }
                 if (s.Items.Count > 0) { y += Cell; row++; }
-                y += Theme.S(6);
+                y += Theme.S(s.SingleRow ? 10 : 6);
             }
             _contentH = y + Theme.S(4);
             ClampScroll();

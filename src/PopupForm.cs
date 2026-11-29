@@ -35,7 +35,7 @@ namespace ClclModerno
         readonly DarkButton _captureNav = new DarkButton { Text = "Captura de tela", Glyph = "\uE722", Tag = "surface" };
         readonly DarkButton _settingsNav = new DarkButton { Text = "Configurações", Glyph = Theme.GSettings, Tag = "surface" };
         readonly ToolTip _navTip = new ToolTip();
-        readonly ItemList _history = new ItemList();
+        readonly ItemList _history = new ItemList { ExtraRowGap = 2 };
         readonly EdgePanel _histPanel = new EdgePanel { Tag = "opaque" };
         readonly EdgePanel _columns = new EdgePanel();
         readonly FilterChips _chips = new FilterChips();

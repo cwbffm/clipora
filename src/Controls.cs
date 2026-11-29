@@ -105,6 +105,7 @@ namespace ClclModerno
 
         public List<object> Items = new List<object>();
         public int ItemHeight = 44;
+        public int ExtraRowGap;
         // seleção múltipla (Ctrl/Shift + clique), na ordem em que foi feita
         public bool AllowMulti;
         public readonly List<object> Multi = new List<object>();
@@ -195,7 +196,7 @@ namespace ClclModerno
 
         public ItemList() { SetStyle(ControlStyles.Selectable, true); }
 
-        int Gap { get { return Theme.S(ItemHeight >= Theme.S(48) ? 5 : 3); } }
+        int Gap { get { return Theme.S((ItemHeight >= Theme.S(48) ? 5 : 3) + ExtraRowGap); } }
         int Pad { get { return Theme.S(8); } }
         int Total { get { return Items.Count * (ItemHeight + Gap) + Pad * 2; } }
 

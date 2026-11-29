@@ -329,7 +329,7 @@ namespace ClclModerno
             if (it != null) { _menu.Focus(); it.Select(); it.ShowDropDown(); }
         }
 
-        int RowHeight { get { return Math.Max(Theme.S(32), Math.Max(_font.Height, Px(18)) + Theme.S(8)); } }
+        int RowHeight { get { return Math.Max(Theme.S(34), Math.Max(_font.Height, Px(18)) + Theme.S(10)); } }
 
         sealed class MenuRow : ToolStripMenuItem
         {
