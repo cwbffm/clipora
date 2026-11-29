@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.47
+-------------
+• As categorias de Símbolos usam uma grade compacta de duas colunas na janela principal e no Alt+C quando há largura disponível, para manter mais ícones visíveis no Full HD e no 2K.
+
 Versão 1.0.46
 -------------
 • Janela principal: as abas Emojis e Símbolos mostram a barra de categorias só com ícones, numa coluna fixa, sem nomes e sem arrastar para expandir.

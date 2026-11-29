@@ -1045,9 +1045,10 @@ namespace ClclModerno
 
         void LayoutCategoryRail()
         {
-            // janela principal: só os ícones, numa coluna fixa (emojis e símbolos)
+            // Símbolos mantêm a mesma grade quando a janela muda de monitor.
             _cats.ShowNames = false;
-            _cats.Width = Theme.S(48);
+            _cats.PreferTwoColumns = _tabs.Selected == TabSymbols;
+            _cats.Width = _cats.PreferTwoColumns ? _cats.CompactWidthFor(_emojiPanel.ClientSize.Height, false) : Theme.S(48);
             _cats.Invalidate();
         }
 

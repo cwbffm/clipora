@@ -795,6 +795,7 @@ namespace ClclModerno
         public event Action<int> Picked;
         public bool Vertical;
         public bool ShowNames;
+        public bool PreferTwoColumns;
         public event Action<int> ResizeRequested;
         public Dictionary<int, string> GroupHeadings = new Dictionary<int, string>();
         readonly HashSet<string> _closedGroups = new HashSet<string>();
@@ -826,11 +827,11 @@ namespace ClclModerno
         /// <summary>Recolhida, a barra vira uma grade de ícones (no máximo 2 colunas) para caberem as categorias.</summary>
         int Columns { get { return Vertical && !ShowNames ? Math.Max(1, Math.Min(MaxCompactColumns, (Width - GripWidth) / Theme.S(CompactCell))) : 1; } }
 
-        /// <summary>Largura recolhida: 1 coluna quando cabe tudo, senão 2 colunas.</summary>
+        /// <summary>Largura recolhida: uma ou duas colunas, conforme a altura e a categoria.</summary>
         public int CompactWidthFor(int height, bool resizable)
         {
             int rows = Math.Max(1, (height - Theme.S(12)) / Theme.S(34));
-            int cols = Icons.Count > rows ? MaxCompactColumns : 1;
+            int cols = PreferTwoColumns || Icons.Count > rows ? MaxCompactColumns : 1;
             return Math.Max(Theme.S(46), cols * Theme.S(CompactCell) + Theme.S(6) + (resizable ? Theme.S(7) : 0));
         }
 

@@ -383,6 +383,7 @@ namespace ClclModerno
             int pad = Theme.S(8);
             int contentBottom = Math.Max(_headerH + Theme.S(80), Height - _footerH);
             _cats.ShowNames = _categoryWidth >= Theme.S(146);
+            _cats.PreferTwoColumns = _filter == 1;
             int railW = _categoryWidth;
             if (!_cats.ShowNames) railW = Math.Min(Math.Max(Theme.S(46), Width - _rightRailW - Theme.S(200)), _cats.CompactWidthFor(contentBottom, true)); // recolhida: todos os ícones à vista
             int centerX = showCats ? railW : 0;
