@@ -597,6 +597,8 @@ namespace ClclModerno
         }
 
         // ---------- Histórico (binário) ----------
+        bool _legacyHistoryLoaded;
+
         void LoadHistory()
         {
             if (!File.Exists(P("historico.dat"))) return;
@@ -638,6 +640,7 @@ namespace ClclModerno
                     if (it.Kind == ClipKind.Image && it.ImagePng == null) continue;
                     History.Add(it);
                 }
+                _legacyHistoryLoaded = version == 1;
             }
         }
 
@@ -750,7 +753,19 @@ namespace ClclModerno
                             w.Write(it.ImageW); w.Write(it.ImageH);
                         }
                     }
+                    if (_legacyHistoryLoaded)
+                    {
+                        string backup = P("historico-v1.backup");
+                        if (!File.Exists(backup))
+                        {
+                            byte[] previous = File.ReadAllBytes(P("historico.dat"));
+                            if (previous.Length < 4 || BitConverter.ToInt32(previous, 0) != MagicEncrypted)
+                                previous = Protect(previous);
+                            SafeWrite(backup, previous);
+                        }
+                    }
                     SafeWrite(P("historico.dat"), Protect(ms.ToArray()));
+                    _legacyHistoryLoaded = false;
                 }
                 // apaga imagens que saíram do histórico (só depois de o histórico novo estar salvo)
                 try

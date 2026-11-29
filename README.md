@@ -4,7 +4,7 @@ Gerenciador de área de transferência moderno + captura de tela com anotações
 
 ## Baixar para Windows
 
-[Baixar o instalador do Clipora 1.0.20](https://github.com/cwbffm/clipora/releases/download/v1.0.20/Clipora-1.0.20-Setup.exe) · [Notas da versão](https://github.com/cwbffm/clipora/releases/tag/v1.0.20)
+[Baixar o instalador do Clipora 1.0.21](https://github.com/cwbffm/clipora/releases/download/v1.0.21/Clipora-1.0.21-Setup.exe) · [Notas da versão](https://github.com/cwbffm/clipora/releases/tag/v1.0.21)
 
 O assistente permite escolher entre instalação no Windows e modo portátil. Após abrir o Clipora, pressione **Alt+C** para acessar o histórico ou **Print Screen** para iniciar uma captura.
 
@@ -43,3 +43,9 @@ Busque emojis, reutilize os recentes e escolha um tom de pele na lateral.
 Selecione uma área da tela para abrir a barra de captura e usar as ferramentas de anotação.
 
 ![Barra de ferramentas de captura do Clipora sobre uma tela de exemplo](docs/imagens/print-screen.png)
+
+## Recuperação após migrar o histórico
+
+Na primeira migração de um histórico v1, o Clipora guarda `historico-v1.backup` na pasta de dados. A cópia é protegida pela conta do Windows e contém o histórico anterior à migração.
+
+Para voltar a uma versão que só lê v1, feche o Clipora pela bandeja e guarde uma cópia de toda a pasta de dados, inclusive `historico.dat` e `imagens`. Em seguida, copie `historico-v1.backup` sobre `historico.dat`. Abra a versão anterior com a mesma conta do Windows. Esse procedimento recupera o estado anterior à migração. Itens copiados depois dela continuam na cópia da pasta v2.

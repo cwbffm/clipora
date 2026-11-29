@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.20.0")]
-[assembly: AssemblyFileVersion("1.0.20.0")]
+[assembly: AssemblyVersion("1.0.21.0")]
+[assembly: AssemblyFileVersion("1.0.21.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -144,6 +144,19 @@ namespace ClclModerno
                 st5.PrepareHistorySave()();
                 var st6 = new Store(tempDir); st6.Load();
                 check("Histórico antigo é convertido ao salvar", st6.History.Count == 2 && st6.History[1].ImagePng.SequenceEqual(png) && Directory.GetFiles(imgDir, "*.img").Length == 1);
+
+                var recoveryDir = Path.Combine(tempDir, "recuperacao-v1");
+                Directory.CreateDirectory(recoveryDir);
+                var migrationBackup = Path.Combine(tempDir, "historico-v1.backup");
+                byte[] backupBytes = File.ReadAllBytes(migrationBackup);
+                File.Copy(migrationBackup, Path.Combine(recoveryDir, "historico.dat"));
+                var recovered = new Store(recoveryDir); recovered.Load();
+                st6.PrepareHistorySave()();
+                check("Migração preserva cópia v1 criptografada recuperável",
+                    BitConverter.ToInt32(backupBytes, 0) == 0x454C434D &&
+                    recovered.History.Count == 2 && recovered.History[0].Text == "texto antigo" &&
+                    recovered.History[1].ImagePng.SequenceEqual(png) &&
+                    File.ReadAllBytes(migrationBackup).SequenceEqual(backupBytes));
 
                 // Quarentena de histórico corrompido
                 File.WriteAllBytes(Path.Combine(tempDir, "historico.dat"), new byte[] { 1, 2, 3, 4, 5, 6 });

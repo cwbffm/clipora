@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.21
+-------------
+• Antes da primeira migração de histórico v1, guarda uma cópia criptografada recuperável com a mesma conta do Windows.
+• Mantém a prévia temática ao passar o mouse no Alt+C e o armazenamento de imagens separado.
+
 Versão 1.0.20
 -------------
 • Gravação do histórico mais confiável: se o antivírus, a indexação do Windows ou o OneDrive estiver usando o arquivo, o Clipora espera e tenta de novo, inclusive em "acesso negado".
