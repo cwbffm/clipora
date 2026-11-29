@@ -554,6 +554,8 @@ namespace ClclModerno
             string _caption, _text;
             readonly Timer _hoverDelay = new Timer { Interval = 550 };
             Action _pendingPreview;
+            Action _nextImagePreview;
+            bool _decodingImage;
             int _previewGeneration;
             const TextFormatFlags BodyFlags = TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis |
                 TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
@@ -586,13 +588,22 @@ namespace ClclModerno
             {
                 Hide();
                 if (item.Sensitive && !item.Reveal) return;
+                Func<Rectangle> hoveredBounds = () =>
+                {
+                    if (row.IsDisposed || row.Owner == null || !row.Owner.Visible || item.Sensitive && !item.Reveal)
+                        return Rectangle.Empty;
+                    var bounds = rowBounds();
+                    return bounds.Contains(Cursor.Position) ? bounds : Rectangle.Empty;
+                };
                 _pendingPreview = () =>
                 {
-                    if (row.IsDisposed || row.Owner == null || !row.Owner.Visible || item.Sensitive && !item.Reveal) return;
-                    var near = rowBounds();
-                    if (!near.Contains(Cursor.Position)) return;
-                    if (item.Kind == ClipKind.Image) ShowImage(item, near);
-                    else if (!string.IsNullOrWhiteSpace(item.Text)) ShowText(item.Text, near);
+                    if (item.Kind == ClipKind.Image)
+                    {
+                        ShowImage(item, hoveredBounds);
+                        return;
+                    }
+                    var near = hoveredBounds();
+                    if (!near.IsEmpty && !string.IsNullOrWhiteSpace(item.Text)) ShowText(item.Text, near);
                 };
                 _hoverDelay.Start();
             }
@@ -619,9 +630,16 @@ namespace ClclModerno
                 if (!Visible) Show();
             }
 
-            async void ShowImage(ClipItem item, Rectangle near)
+            async void ShowImage(ClipItem item, Func<Rectangle> hoveredBounds)
             {
-                if (item.ImagePng == null) return;
+                if (IsDisposed || item.ImagePng == null) return;
+                if (_decodingImage)
+                {
+                    _nextImagePreview = () => ShowImage(item, hoveredBounds);
+                    return;
+                }
+                var near = hoveredBounds();
+                if (near.IsEmpty) return;
                 var area = Screen.FromRectangle(near).WorkingArea;
                 int gap = Theme.S(8), pad = Theme.S(12), footer = Theme.S(26);
                 int leftRoom = near.Left - area.Left - gap;
@@ -634,26 +652,32 @@ namespace ClclModerno
 
                 int generation = _previewGeneration;
                 byte[] png = item.ImagePng;
-                Bitmap thumbnail;
+                _decodingImage = true;
                 try
                 {
-                    thumbnail = await Task.Run(() => CreatePreviewThumbnail(png, maxWidth, maxHeight));
-                }
-                catch (ArgumentException) { return; }
-                catch (ExternalException) { return; }
+                    var thumbnail = await Task.Run(() => CreatePreviewThumbnail(png, maxWidth, maxHeight));
+                    if (IsDisposed || generation != _previewGeneration || hoveredBounds() != near)
+                    {
+                        thumbnail.Dispose();
+                        return;
+                    }
+                    _img = thumbnail;
 
-                if (generation != _previewGeneration || IsDisposed || !near.Contains(Cursor.Position))
+                    _caption = item.ImageW + " × " + item.ImageH + (string.IsNullOrEmpty(item.Source) ? "" : " · " + item.Source);
+                    var size = new Size(Math.Max(Math.Min(Theme.S(120), maxWidth), _img.Width) + pad * 2, _img.Height + pad * 2 + footer);
+                    Bounds = new Rectangle(right ? near.Right + gap : near.Left - gap - size.Width,
+                        Math.Max(area.Top, Math.Min(near.Top, area.Bottom - size.Height)), size.Width, size.Height);
+                    Show();
+                }
+                catch (ArgumentException) { }
+                catch (ExternalException) { }
+                finally
                 {
-                    thumbnail.Dispose();
-                    return;
+                    _decodingImage = false;
+                    var next = _nextImagePreview;
+                    _nextImagePreview = null;
+                    if (next != null && !IsDisposed) next();
                 }
-                _img = thumbnail;
-
-                _caption = item.ImageW + " × " + item.ImageH + (string.IsNullOrEmpty(item.Source) ? "" : " · " + item.Source);
-                var size = new Size(Math.Max(Math.Min(Theme.S(120), maxWidth), _img.Width) + pad * 2, _img.Height + pad * 2 + footer);
-                Bounds = new Rectangle(right ? near.Right + gap : near.Left - gap - size.Width,
-                    Math.Max(area.Top, Math.Min(near.Top, area.Bottom - size.Height)), size.Width, size.Height);
-                Show();
             }
 
             static Bitmap CreatePreviewThumbnail(byte[] png, int maxWidth, int maxHeight)
@@ -686,6 +710,7 @@ namespace ClclModerno
             {
                 _hoverDelay.Stop();
                 _previewGeneration++;
+                _nextImagePreview = null;
                 _pendingPreview = null;
                 _text = null;
                 if (Visible) base.Hide();
@@ -695,6 +720,8 @@ namespace ClclModerno
             {
                 if (disposing)
                 {
+                    _pendingPreview = null;
+                    _nextImagePreview = null;
                     _hoverDelay.Dispose();
                     if (_img != null) { _img.Dispose(); _img = null; }
                 }

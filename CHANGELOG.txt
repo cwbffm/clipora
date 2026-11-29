@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.25
+-------------
+• O Alt+C gera uma miniatura de cada vez e mantém somente o pedido mais recente na fila.
+• A prévia pendente é descartada se a linha mudar de posição durante a geração da miniatura.
+
 Versão 1.0.24
 -------------
 • A miniatura do Alt+C é gerada em segundo plano e descartada quando o usuário sai da linha antes de concluir.
