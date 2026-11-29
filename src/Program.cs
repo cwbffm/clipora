@@ -289,7 +289,10 @@ namespace ClclModerno
             Theme.Apply();
             check("Temas fixos preservam a paleta e Preto e Branco aceitam RGB", fixedColors && editableColors);
 
+            string langBeforeNotes = I18n.ActiveLang;
+            I18n.SetLang("pt-BR"); // base em português, qualquer que seja o idioma da máquina de teste
             var releaseNotes = ChangelogDialog.Entries();
+            I18n.SetLang(langBeforeNotes);
             check("Notas offline incluem a versão instalada e as anteriores",
                 releaseNotes.Count > 1 && releaseNotes[0].Version == Updater.CurrentVersionText &&
                 releaseNotes.Any(entry => entry.Version == "1.0.38") && releaseNotes.All(entry => entry.Body.Length > 0));
@@ -559,16 +562,14 @@ namespace ClclModerno
                 Theme.Init();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Application.ThreadException += (s, e) =>
-                {
-                    try
-                    {
-                        var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Clipora", "erros.log");
-                        File.AppendAllText(log, DateTime.Now + "  " + e.Exception + Environment.NewLine);
-                    }
-                    catch { }
-                };
+                // erros da interface: registra e o Clipora continua aberto
+                try { Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException); } catch (InvalidOperationException) { }
+                Application.ThreadException += (s, e) => CrashLog.Write("ERRO", e.Exception);
+                // erros fora da thread da interface fecham o processo: ficam registrados antes
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => CrashLog.Write(e.IsTerminating ? "FATAL" : "ERRO", e.ExceptionObject as Exception);
+                System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, e) => { CrashLog.Write("ERRO em tarefa", e.Exception); e.SetObserved(); };
                 Application.Run(new App());
+                CrashLog.EndSession();
             }
             return 0;
         }

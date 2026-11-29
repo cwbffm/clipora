@@ -5,6 +5,9 @@ Versão 1.0.64
 -------------
 • Corrige textos que ainda apareciam em português em outros idiomas, incluindo categorias de símbolos, diálogos e mensagens de captura e atualização.
 • Exibe e encontra emojis pelo nome no idioma ativo, com as anotações do Unicode CLDR.
+• Lateral travada: o Histórico, Modelos, Emojis e Símbolos usam exatamente a mesma largura da lateral das Configurações, sem divisória para arrastar. A largura acompanha só o idioma e a escala.
+• Registro de falhas completo: erros que fecham o programa agora ficam no erros.log da pasta de dados, com a pilha completa, e a abertura seguinte avisa quando o Clipora fechou inesperadamente.
+• Mais proteção contra fechamentos: gancho do mouse, preparo dos emojis e nomes de emojis não derrubam mais o programa se algo falhar.
 
 Versão 1.0.63
 -------------

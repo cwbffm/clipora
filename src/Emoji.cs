@@ -103,7 +103,9 @@ namespace ClclModerno
         static Dictionary<string, string> ReadLocalNames(int column)
         {
             var names = new Dictionary<string, string>(StringComparer.Ordinal);
-            using (var resource = typeof(EmojiData).Assembly.GetManifestResourceStream("emoji_names.tsv.gz"))
+            var stream = typeof(EmojiData).Assembly.GetManifestResourceStream("emoji_names.tsv.gz");
+            if (stream == null) return names; // sem o recurso: os nomes ficam em inglês/português
+            using (var resource = stream)
             using (var compressed = new GZipStream(resource, CompressionMode.Decompress))
             using (var reader = new StreamReader(compressed, Encoding.UTF8))
             {
@@ -191,8 +193,7 @@ namespace ClclModerno
                 _atlas = await System.Threading.Tasks.Task.Run(() => BuildAtlas(tile));
                 Tile = tile;
             }
-            catch (ArgumentException) { return; }
-            catch (System.Runtime.InteropServices.ExternalException) { return; }
+            catch (Exception ex) { CrashLog.Write("ERRO ao preparar emojis", ex); return; } // sem o atlas, os emojis aparecem pela fonte
             finally { _atlasLoading = false; }
             if (AtlasReady != null) AtlasReady();
         }

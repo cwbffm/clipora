@@ -85,9 +85,9 @@ namespace ClclModerno
             string activeHk = s.HotkeyText;
             Action syncAboutClip = null;
             _nav.VersionBadge = Updater.CurrentVersionText;
-            _nav.Items = new[] { I18n.T("Geral"), I18n.T("Aparência"), I18n.T("Menu rápido"), I18n.T("Histórico e privacidade"), I18n.T("Modelos e pastas"), I18n.T("Captura de tela"), I18n.T("Sobre") };
+            _nav.Items = SidebarLock.SettingsItems();
             _nav.Glyphs = new[] { "settings", "appearance", "menu", "privacy", "folder", "camera", "info" };
-            _nav.Groups = new[] { I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("SISTEMA") };
+            _nav.Groups = SidebarLock.SettingsGroups();
             _nav.ShowToggle = false; // a lateral das configurações também segue o tamanho dos nomes
             _nav.SetBounds(0, 0, Theme.S(226), ClientSize.Height);
             _nav.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
@@ -143,8 +143,8 @@ namespace ClclModerno
                     I18n.SetLang(I18n.Codes[i]);
                     RetranslateTree(_nav.Parent ?? (Control)this, fromLang);
                     Text = I18n.T("Configurações — Clipora");
-                    _nav.Items = new[] { I18n.T("Geral"), I18n.T("Aparência"), I18n.T("Menu rápido"), I18n.T("Histórico e privacidade"), I18n.T("Modelos e pastas"), I18n.T("Captura de tela"), I18n.T("Sobre") };
-                    _nav.Groups = new[] { I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("SISTEMA") };
+                    _nav.Items = SidebarLock.SettingsItems();
+                    _nav.Groups = SidebarLock.SettingsGroups();
                     foreach (var act in _rebindLang) act();
                     LayoutNav(); // a lateral acompanha o tamanho dos nomes no novo idioma
                     _nav.Invalidate();
@@ -828,17 +828,8 @@ namespace ClclModerno
         int MinNavTextWidth { get { return Math.Max(Theme.S(172), _nav.FitWidth); } }
         bool _navCollapsed;
         bool CanExpandNav { get { return (_nav.Parent ?? (Control)this).ClientSize.Width - Theme.S(360) >= MinNavTextWidth; } }
-        int NavWidth
-        {
-            get
-            {
-                var host = _nav.Parent ?? (Control)this;
-                int textMin = MinNavTextWidth;
-                int maxN = Math.Max(textMin, Math.Min(Theme.S(320), host.ClientSize.Width - Theme.S(360)));
-                int pref = _store.Settings.SidebarW > 0 ? _store.Settings.SidebarW : Theme.S(226);
-                return Math.Max(textMin, Math.Min(maxN, pref));
-            }
-        }
+        /// <summary>Largura travada: a mesma da lateral do Histórico (só o idioma e a escala mudam).</summary>
+        int NavWidth { get { return Math.Max(MinNavTextWidth, SidebarLock.Width); } }
 
         /// <summary>Largura atual da lateral (a janela principal desenha o cartão dela por trás).</summary>
         internal int NavWidthPx { get { return NavWidth; } }
@@ -859,8 +850,8 @@ namespace ClclModerno
             if (_nav.CompactIcons != slim) { _nav.CompactIcons = slim; _nav.Invalidate(); }
             _nav.CanToggle = CanExpandNav;
             _nav.SetBounds(0, 0, navW, hostH);
-            // como no histórico: a divisória arrasta a lateral (o mínimo continua sendo o que os nomes precisam)
-            _navSplit.Visible = true;
+            // lateral travada: sem divisória para arrastar
+            _navSplit.Visible = false;
             int splitX = ContentGap > 0 ? navW + ContentGap / 2 - _navSplit.Width / 2 : navW - Theme.S(3);
             _navSplit.SetBounds(splitX, 0, _navSplit.Width, hostH);
             _navSplit.BringToFront();

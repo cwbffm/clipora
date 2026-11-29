@@ -444,6 +444,53 @@ namespace ClclModerno
         }
     }
 
+    /// <summary>
+    /// Largura única da lateral: a mesma no Histórico, Modelos, Emojis, Símbolos e nas Configurações.
+    /// Segue só o idioma e a escala (cabe o nome mais longo das duas laterais) e não é arrastável.
+    /// </summary>
+    internal static class SidebarLock
+    {
+        static string _key;
+        static int _width;
+
+        public static string[] SettingsItems()
+        {
+            return new[] { I18n.T("Geral"), I18n.T("Aparência"), I18n.T("Menu rápido"), I18n.T("Histórico e privacidade"), I18n.T("Modelos e pastas"), I18n.T("Captura de tela"), I18n.T("Sobre") };
+        }
+
+        public static string[] SettingsGroups()
+        {
+            return new[] { I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("PRINCIPAL"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("RECURSOS"), I18n.T("SISTEMA") };
+        }
+
+        public static string[] MainItems()
+        {
+            return new[] { I18n.T("Histórico"), I18n.T("Modelos"), I18n.T("Emojis"), I18n.T("Símbolos") };
+        }
+
+        /// <summary>Largura interna da lateral (sem o cartão em volta).</summary>
+        public static int Width
+        {
+            get
+            {
+                string key = I18n.ActiveLang + "|" + Theme.Scale.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + Theme.Ui.SizeInPoints.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (key == _key) return _width;
+                int need = Theme.S(226);
+                using (var settings = new SideNav { ShowToggle = false, VersionBadge = Updater.CurrentVersionText, Items = SettingsItems(), Groups = SettingsGroups() })
+                    need = Math.Max(need, settings.FitWidth);
+                using (var main = new SideNav { ShowBrand = false, ShowToggle = false, Items = MainItems() })
+                    need = Math.Max(need, main.FitWidth);
+                foreach (var s in MainItems())
+                    need = Math.Max(need, TextRenderer.MeasureText(s, Theme.UiBold, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(66));
+                foreach (var s in new[] { I18n.T("Captura de tela"), I18n.T("Configurações") })
+                    need = Math.Max(need, TextRenderer.MeasureText(s, Theme.Ui, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(84));
+                _key = key;
+                _width = need;
+                return need;
+            }
+        }
+    }
+
     /// <summary>Menu lateral das configurações (estilo Fluent Agrupado).</summary>
     internal class SideNav : PaintedControl, IMessageFilter
     {

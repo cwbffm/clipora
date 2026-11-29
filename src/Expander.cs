@@ -89,11 +89,15 @@ namespace ClclModerno
 
         IntPtr MouseProc(int code, IntPtr w, IntPtr l)
         {
-            if (code >= 0)
+            try
             {
-                int m = w.ToInt32();
-                if (m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN || m == WM_MBUTTONDOWN) _buf.Clear(); // clicou em outro lugar
+                if (code >= 0)
+                {
+                    int m = w.ToInt32();
+                    if (m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN || m == WM_MBUTTONDOWN) _buf.Clear(); // clicou em outro lugar
+                }
             }
+            catch { } // um erro aqui dentro (gancho do Windows) fecharia o programa
             return HookNative.CallNextHookEx(_mouseHook, code, w, l);
         }
 

@@ -466,7 +466,7 @@ namespace ClclModerno
             _embedded = null; _settings = null;
             _header.Caption = "Clipora";
             _header.Invalidate();
-            foreach (Control c in new Control[] { _search, _sidebar, _navSplit, _footer }) c.Visible = true;
+            foreach (Control c in new Control[] { _search, _sidebar, _footer }) c.Visible = true;
             _preview.Visible = PreviewOn; _split.Visible = PreviewOn;
             if (_boundsBeforeEmbed.HasValue && !Maximized) { _applyingSize = true; Bounds = _boundsBeforeEmbed.Value; _applyingSize = false; }
             _boundsBeforeEmbed = null;
@@ -587,7 +587,7 @@ namespace ClclModerno
                 return need;
             }
         }
-        int MinNavWidth { get { return SlimNavWidth; } }
+        int MinNavWidth { get { return NavWidth; } }
         int MinListWidth { get { return Math.Max(Theme.S(250), (_chips != null ? _chips.MinIconWidth : 0) + Theme.S(16)); } }
         int MinPreviewWidth { get { return Theme.S(250); } }
         int MaxPreviewWidth
@@ -600,7 +600,7 @@ namespace ClclModerno
             }
         }
         int MaxNavWidth { get { return Math.Max(MinNavTextWidth, Math.Min(Theme.S(300), ClientSize.Width - PreviewWidth - MinListWidth - Theme.S(16))); } }
-        int MinW { get { return SlimNavWidth + MinListWidth + (PreviewOn ? MinPreviewWidth : 0) + Theme.S(24); } }
+        int MinW { get { return NavWidth + MinListWidth + (PreviewOn ? MinPreviewWidth : 0) + Theme.S(24); } }
         int MinH { get { return Theme.S(420); } }
         int PreviewWidth
         {
@@ -621,15 +621,16 @@ namespace ClclModerno
         int _splitStartW, _navSplitStartW;
         bool _navCollapsed;
         bool CanExpandNav { get { return ClientSize.Width - PreviewWidth - MinListWidth - Theme.S(16) >= MinNavTextWidth; } }
+        /// <summary>
+        /// Lateral travada na mesma largura das Configurações: no vidro, o cartão da lateral fica do mesmo
+        /// tamanho do cartão lateral das Configurações; sem vidro, a barra tem a mesma largura.
+        /// </summary>
         int NavWidth
         {
             get
             {
-                int w = ClientSize.Width;
-                int textMin = MinNavTextWidth;
-                int maxN = Math.Max(textMin, Math.Min(Theme.S(300), w - PreviewWidth - MinListWidth - Theme.S(16)));
-                int pref = _store.Settings.SidebarW > 0 ? _store.Settings.SidebarW : Math.Max(textMin, (int)(w * .17));
-                return Math.Max(textMin, Math.Min(maxN, pref));
+                int inner = Math.Max(MinNavTextWidth, SidebarLock.Width);
+                return Theme.Glass ? inner + Theme.S(6) * 2 + Theme.S(10) + Theme.S(10) / 2 : inner + 1;
             }
         }
         int ListWidth { get { return ClientSize.Width - PreviewWidth; } }
@@ -793,7 +794,7 @@ namespace ClclModerno
             _nav.SetBounds(0, 0, _sidebar.Width, Math.Max(0, _captureNav.Top - Theme.S(8)));
             LayoutCategoryRail();
 
-            _navSplit.Visible = _embedded == null;
+            _navSplit.Visible = false; // lateral travada, igual às Configurações
             _navSplit.SetBounds(navWidth - Theme.S(3), _header.Bottom, _navSplit.Width, Math.Max(0, ClientSize.Height - _header.Bottom - edge));
             _navSplit.BringToFront();
 
@@ -872,7 +873,7 @@ namespace ClclModerno
             _nav.SetBounds(0, 0, side.Width, Math.Max(0, _captureNav.Top - Theme.S(8)));
             LayoutCategoryRail();
 
-            _navSplit.Visible = true;
+            _navSplit.Visible = false; // lateral travada, igual às Configurações
             _navSplit.SetBounds(_cardSide.Right + gap / 2 - _navSplit.Width / 2, top, _navSplit.Width, cardH);
             _navSplit.BringToFront();
 

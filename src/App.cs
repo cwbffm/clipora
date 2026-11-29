@@ -51,6 +51,7 @@ namespace ClclModerno
         public App()
         {
             _store = new Store();
+            CrashLog.BeginSession(_store.Dir);
             _store.Load();
             _store.Trim();
             ApplyLook(false);
@@ -192,6 +193,9 @@ namespace ClclModerno
             if (!_hotkeyOk)
                 _tray.ShowBalloonTip(6000, I18n.T("Atalho indisponível"),
                     I18n.F("{0} já é usado por outro programa. Escolha outro em Configurações.", _store.Settings.HotkeyText), ToolTipIcon.Warning);
+            else if (CrashLog.PreviousSessionHadFatal)
+                _tray.ShowBalloonTip(8000, I18n.T("Clipora"),
+                    I18n.F("O Clipora fechou inesperadamente da última vez. Os detalhes ficaram em {0}.", CrashLog.LogPath), ToolTipIcon.Warning);
         }
 
         static Icon MakeIcon(int size)
@@ -1256,6 +1260,7 @@ namespace ClclModerno
             _tray.Visible = false;
             _tray.Dispose();
             _msg.DestroyHandle();
+            CrashLog.EndSession();
             ExitThread();
         }
 
