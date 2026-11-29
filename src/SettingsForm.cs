@@ -1030,6 +1030,7 @@ namespace ClclModerno
             s.AccentChoice = _accent.Selected;
             s.CustomAccent = _customAccent.ToArgb();
             s.SkinTone = _tone.Selected;
+            if (s.PopupPos != _pos.Selected) s.PopupMoved = false;
             s.PopupPos = _pos.Selected;
             s.CloseToTray = _closeTray.Checked;
             s.AutoHide = _autoHide.Checked;

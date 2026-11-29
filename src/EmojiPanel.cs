@@ -25,7 +25,6 @@ namespace ClclModerno
         readonly SearchBox _search = new SearchBox(true) { Placeholder = I18n.T("Buscar emoji ou símbolo…"), SuppressNativeCue = true };
         readonly EmojiCategoryBar _cats = new EmojiCategoryBar { Vertical = true };
         readonly EmojiGrid _grid = new EmojiGrid();
-        readonly ThemeChoice _symbolGroup = new ThemeChoice { AccessibleName = I18n.T("Categorias de símbolos") };
         readonly Label _category = new Label { AutoSize = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
         readonly Label _prompt;
         readonly ToolTip _railTip = new ToolTip();
@@ -80,13 +79,10 @@ namespace ClclModerno
             _search.Box.LostFocus += (o, e) => _prompt.Visible = _search.Box.TextLength == 0;
             _search.Box.TextChanged += (o, e) => _prompt.Visible = !_search.Box.Focused && _search.Box.TextLength == 0;
 
-            _symbolGroup.Options = I18n.TA(SymbolData.GroupNames);
-            _symbolGroup.SelectedIndex = 0;
-            _symbolGroup.SelectedIndexChanged += (sender, e) => Rebuild(false);
             _category.Font = Theme.Small;
             _category.ForeColor = Theme.SubText;
             _category.BackColor = Theme.Surface;
-            Controls.AddRange(new Control[] { _search, _cats, _grid, _symbolGroup, _category });
+            Controls.AddRange(new Control[] { _search, _cats, _grid, _category });
 
             _search.Box.TextChanged += (s, e) => Rebuild(false);
             _search.Box.KeyDown += OnKey;
@@ -317,7 +313,7 @@ namespace ClclModerno
                     var hits = SymbolData.Search(q);
                     var plain = hits.Where(x => !SymbolData.IsKaomoji(x.Char)).ToList();
                     var wide = hits.Where(x => SymbolData.IsKaomoji(x.Char)).ToList();
-                    if (_symbolGroup.SelectedIndex != SymbolData.GroupNames.Length - 1 && plain.Count > 0) sections.Add(new EmojiSection { Title = I18n.T("Símbolos"), Items = plain });
+                    if (plain.Count > 0) sections.Add(new EmojiSection { Title = I18n.T("Símbolos"), Items = plain });
                     if (wide.Count > 0) sections.Add(new EmojiSection { Title = "Kaomoji", Items = wide, Wide = true });
                 }
             }
@@ -338,7 +334,7 @@ namespace ClclModerno
                 }
                 if (wantS)
                 {
-                    foreach (var s in SymbolData.Browse(_symbolGroup.SelectedIndex))
+                    foreach (var s in SymbolData.Sections)
                     {
                         Cat(sections, icons, names, s.Wide ? new EmojiEntry { Char = "ツ", IsText = true } : s.Items[0], s.Title);
                         sections.Add(s);
@@ -368,13 +364,7 @@ namespace ClclModerno
             _search.SetBounds(centerX + pad, pad, Math.Max(Theme.S(100), centerW - pad * 2), _search.Height);
             _grid.BackColor = Theme.Surface;
             _grid.EmptyText = I18n.T("Nada encontrado");
-            _symbolGroup.Visible = wantS;
             int gridTop = _headerH;
-            if (wantS)
-            {
-                _symbolGroup.SetBounds(centerX + pad, gridTop, centerW - pad * 2, Theme.S(30));
-                gridTop += Theme.S(34);
-            }
             _category.Visible = showCats;
             if (showCats)
             {
@@ -401,7 +391,8 @@ namespace ClclModerno
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(Graphite);
+            g.Clear(Theme.Surface);
+            Theme.DrawDesktopTint(g, ClientRectangle, 90f);
             Theme.Smooth(g);
             int contentBottom = Math.Max(_headerH + Theme.S(80), Height - _footerH);
             int railX = Width - _rightRailW;
@@ -411,7 +402,7 @@ namespace ClclModerno
             var railRect = new Rectangle(railX, 0, _rightRailW, contentBottom);
             if (railRect.Width > 0 && railRect.Height > 0)
             {
-                Color topTint = Theme.Blend(Theme.Surface, Theme.Accent, Theme.IsDark ? 0.14f : 0.11f);
+                Color topTint = Theme.Blend(Theme.Surface, Theme.Accent, Theme.IsDark ? 0.08f : 0.06f);
                 using (var br = new LinearGradientBrush(railRect, topTint, Theme.Surface, 90f))
                     g.FillRectangle(br, railRect);
             }
@@ -429,8 +420,8 @@ namespace ClclModerno
                 var r = new Rectangle(cx - btnSz / 2, y, btnSz, btnSz);
                 _railHits.Add(new KeyValuePair<Rectangle, string>(r, id));
                 bool active = _filter == m, hov = _railHover == id;
-                if (active) Theme.FillAndDrawRound(g, Theme.Selected, Color.FromArgb(145, Theme.Accent), r, Theme.Sf(8), 1.2f);
-                else if (hov) Theme.FillRound(g, Theme.Hover, r, Theme.Sf(8));
+                Theme.DrawNavigationSelection(g, r, active, hov);
+
                 Theme.Glyph(g, modeGlyphs[m], r, active ? Theme.AccentText : (hov ? Theme.Text : Theme.SubText));
                 y += btnSz + Theme.S(6);
             }

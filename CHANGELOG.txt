@@ -1,6 +1,12 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.36
+-------------
+• A janela completa reabre na posição em que foi deixada, inclusive em outro monitor.
+• Todas as categorias de Símbolos ficam na barra lateral da janela principal e do Alt+C.
+• As grades de emojis usam o mesmo destaque de seleção e de passagem do mouse da navegação do tema.
+
 Versão 1.0.35
 -------------
 • Mais espaço entre os ícones das barras de categorias de Emojis e Símbolos.

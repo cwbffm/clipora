@@ -302,6 +302,7 @@ namespace ClclModerno
         public int JoinSep = 0; // 0 quebra de linha, 1 linha em branco, 2 espaço, 3 vírgula, 4 ponto e vírgula // largura do painel lateral (0 = automática)
         public int SettingsW = 0, SettingsH = 0;
         public bool SettingsMaximized = false;
+        public bool PopupMoved;
         public int PopupX = int.MinValue, PopupY = int.MinValue; // última posição onde o usuário deixou
         public string CaptureFolder = "";
 
@@ -456,6 +457,7 @@ namespace ClclModerno
                     case "IgnoreApps": s.IgnoreApps = v; break;
                     case "MaxAgeDays": s.MaxAgeDays = Math.Max(0, iv); break;
                     case "PopupPos": s.PopupPos = Math.Max(0, Math.Min(3, iv)); break;
+                    case "PopupMoved": s.PopupMoved = v == "1"; break;
                     case "PopupX": if (v.Length > 0) s.PopupX = iv; break;
                     case "PopupY": if (v.Length > 0) s.PopupY = iv; break;
                     case "LastFolder": s.LastFolder = v; break;
@@ -548,6 +550,7 @@ namespace ClclModerno
             sb.AppendLine("IgnoreApps=" + (s.IgnoreApps ?? "").Replace("\r", "").Replace("\n", ";"));
             sb.AppendLine("MaxAgeDays=" + s.MaxAgeDays);
             sb.AppendLine("PopupPos=" + s.PopupPos);
+            sb.AppendLine("PopupMoved=" + (s.PopupMoved ? 1 : 0));
             if (s.PopupX != int.MinValue) { sb.AppendLine("PopupX=" + s.PopupX); sb.AppendLine("PopupY=" + s.PopupY); }
             sb.AppendLine("LastFolder=" + s.LastFolder);
             sb.AppendLine("CleanLinks=" + (s.CleanLinks ? 1 : 0));

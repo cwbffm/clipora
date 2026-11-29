@@ -51,7 +51,6 @@ namespace ClclModerno
         readonly ItemList _templates = new ItemList();
         readonly EdgePanel _emojiPanel = new EdgePanel();
         readonly EmojiCategoryBar _cats = new EmojiCategoryBar { Vertical = true, Tag = "glass" };
-        readonly ThemeChoice _symbolGroup = new ThemeChoice { AccessibleName = I18n.T("Categorias de símbolos") };
         readonly EmojiGrid _grid = new EmojiGrid();
         readonly PreviewPane _preview;
         readonly Footer _footer = new Footer();
@@ -165,13 +164,6 @@ namespace ClclModerno
             _tplPanel.Controls.Add(_crumb);
 
             _cats.Dock = DockStyle.Left;
-            _symbolGroup.Dock = DockStyle.Top;
-            _symbolGroup.Options = I18n.TA(SymbolData.GroupNames);
-            _symbolGroup.SelectedIndex = 0;
-            _symbolGroup.SelectedIndexChanged += (sender, e) =>
-            {
-                if (_tabs.Selected == TabSymbols) BuildSymbolSections((_search.Box.Text ?? "").Trim(), false);
-            };
             _emojiPanel.SizeChanged += (sender, e) =>
             {
                 _cats.ShowNames = _emojiPanel.ClientSize.Width >= Theme.S(550);
@@ -181,7 +173,7 @@ namespace ClclModerno
             _grid.Dock = DockStyle.Fill;
             _emojiPanel.Controls.Add(_grid);
             _emojiPanel.Controls.Add(_cats);
-            _emojiPanel.Controls.Add(_symbolGroup);
+
             _cats.Picked += i => _grid.ScrollToSection(i);
             _grid.SectionChanged += i => _cats.Current = i;
             _grid.Chosen += e => ChooseEmoji(e, PasteMode.Auto);
@@ -318,7 +310,7 @@ namespace ClclModerno
             _columns.Visible = Theme.Compact;
             _header.Height = Theme.S(36); _tabs.Height = Theme.S(40); _search.Height = Theme.S(SearchBox.PanelHeight);
             _search.Box.Font = Theme.Ui;
-            _cats.Width = Theme.S(_cats.ShowNames ? 182 : 42); _symbolGroup.Height = Theme.S(34); _crumb.Height = Theme.S(36); _split.Width = Theme.S(8);
+            _cats.Width = Theme.S(_cats.ShowNames ? 182 : 42); _crumb.Height = Theme.S(36); _split.Width = Theme.S(8);
             _menu.Font = Theme.Ui;
             _preview.Rescale();
             MinimumSize = new Size(MinW, MinH);
@@ -583,7 +575,7 @@ namespace ClclModerno
         int ListWidth { get { return ClientSize.Width - PreviewWidth; } }
         bool _applyingSize;
 
-        void ApplySize()
+        void ApplySize(Rectangle? workingArea = null)
         {
             if (Maximized && Visible) { _preview.Visible = PreviewOn; PerformLayout(); return; }
             _applyingSize = true;
@@ -591,7 +583,7 @@ namespace ClclModerno
             int w = s.PopupW > 0 ? s.PopupW : Theme.S(660) + (PreviewOn ? Theme.S(280) : 0);
             int h = s.PopupH > 0 ? s.PopupH : Theme.S(640);
             MinimumSize = new Size(MinW, MinH);
-            var wa = Screen.FromPoint(Location).WorkingArea;
+            var wa = workingArea ?? Screen.FromPoint(Location).WorkingArea;
             Size = new Size(Math.Max(MinW, Math.Min(w, wa.Width - 16)), Math.Max(MinH, Math.Min(h, wa.Height - 16)));
             _shownSize = Size;
             _preview.Visible = PreviewOn;
@@ -636,6 +628,7 @@ namespace ClclModerno
             if (Size != _moveStartSize) { st.PopupW = Width; st.PopupH = Height; }
             if (Location != _moveStartLoc)
             {
+                st.PopupMoved = true;
                 st.PopupX = Left; st.PopupY = Top;
             }
             if (st.PopupPos == 3) { st.PopupX = Left; st.PopupY = Top; }
@@ -720,15 +713,23 @@ namespace ClclModerno
             _search.Box.Text = "";
             _histStack.Clear();
             _histBrowseClip = null;
+            var savedPosition = new Point(st.PopupX, st.PopupY);
+            var savedArea = Rectangle.Empty;
+            if ((st.PopupMoved || st.PopupPos == 3) && st.PopupX != int.MinValue && st.PopupY != int.MinValue)
+            {
+                var headerPoint = new Point(st.PopupX + 40, st.PopupY + 20);
+                var screen = Screen.AllScreens.FirstOrDefault(monitor => monitor.WorkingArea.Contains(headerPoint));
+                if (screen != null) savedArea = screen.WorkingArea;
+            }
             {
                 // nitidez: usa a escala do monitor onde a janela vai abrir
-                var probe = st.PopupPos == 3 && st.PopupX != int.MinValue ? new Point(st.PopupX + 40, st.PopupY + 20) : anchor;
+                var probe = savedArea.IsEmpty ? anchor : new Point(savedPosition.X + 40, savedPosition.Y + 20);
                 float sc = Native.ScaleAt(probe);
                 if (Math.Abs(sc - Theme.Scale) > 0.01f) { Theme.SetScale(sc); Rescale(); }
             }
             if (st.PopupMaximized)
             {
-                var swa = Screen.FromPoint(st.PopupX != int.MinValue && st.PopupPos == 3 ? new Point(st.PopupX + 20, st.PopupY + 20) : anchor).WorkingArea;
+                var swa = savedArea.IsEmpty ? Screen.FromPoint(anchor).WorkingArea : savedArea;
                 _applyingSize = true;
                 MaximumSize = Size.Empty;
                 MinimumSize = new Size(MinW, MinH);
@@ -738,8 +739,8 @@ namespace ClclModerno
             }
             else
             {
-                ApplySize();
-                var wa = Screen.FromPoint(anchor).WorkingArea;
+                var wa = savedArea.IsEmpty ? Screen.FromPoint(anchor).WorkingArea : savedArea;
+                ApplySize(wa);
                 if (_embedded != null)
                 {
                     _applyingSize = true;
@@ -749,10 +750,10 @@ namespace ClclModerno
                     _applyingSize = false;
                 }
                 int x, y;
-                var saved = new Rectangle(st.PopupX, st.PopupY, Width, Height);
-                if (st.PopupPos == 3 && st.PopupX != int.MinValue && Screen.AllScreens.Any(sc => sc.WorkingArea.IntersectsWith(new Rectangle(saved.X + 40, saved.Y + 10, saved.Width - 80, 40))))
+                if (!savedArea.IsEmpty)
                 {
-                    x = saved.X; y = saved.Y;
+                    x = Math.Max(savedArea.Left, Math.Min(savedPosition.X, savedArea.Right - Width));
+                    y = Math.Max(savedArea.Top, Math.Min(savedPosition.Y, savedArea.Bottom - Height));
                 }
                 else if (centered) { x = wa.Left + (wa.Width - Width) / 2; y = wa.Top + (wa.Height - Height) / 2; }
                 else
@@ -977,7 +978,6 @@ namespace ClclModerno
                     names.Add(section.Title);
                 }
             }
-            _symbolGroup.Visible = false;
             _cats.Icons = icons; _cats.Names = names; if (!keep) _cats.Current = 0; _cats.Invalidate();
             _grid.EmptyText = I18n.T("Nada encontrado");
             _grid.SetSections(sections, keep);
@@ -993,7 +993,7 @@ namespace ClclModerno
                 var hits = SymbolData.Search(q);
                 var plain = hits.Where(h => !SymbolData.IsKaomoji(h.Char)).ToList();
                 var wide = hits.Where(h => SymbolData.IsKaomoji(h.Char)).ToList();
-                if (_symbolGroup.SelectedIndex != SymbolData.GroupNames.Length - 1 && plain.Count > 0) sections.Add(new EmojiSection { Title = I18n.T("Símbolos"), Items = plain });
+                if (plain.Count > 0) sections.Add(new EmojiSection { Title = I18n.T("Símbolos"), Items = plain });
                 if (wide.Count > 0) sections.Add(new EmojiSection { Title = "Kaomoji", Items = wide, Wide = true });
                 _cats.Visible = false;
             }
@@ -1001,16 +1001,15 @@ namespace ClclModerno
             {
                 _cats.Visible = true;
                 var recent = Recents(_store.Settings.RecentSymbols, '\u001F').Select(c => SymbolData.Find(c) ?? new EmojiEntry { Char = c, IsText = true, Label = I18n.T("Recentes") }).ToList();
-                var rs = recent.Where(r => SymbolData.IsKaomoji(r.Char) == (_symbolGroup.SelectedIndex == SymbolData.GroupNames.Length - 1)).ToList();
-                if (rs.Count > 0) { sections.Add(new EmojiSection { Title = I18n.T("Recentes"), Items = rs, Wide = _symbolGroup.SelectedIndex == SymbolData.GroupNames.Length - 1 }); icons.Add(null); names.Add(I18n.T("Recentes")); }
-                foreach (var s in SymbolData.Browse(_symbolGroup.SelectedIndex))
+                var rs = recent.Where(r => !SymbolData.IsKaomoji(r.Char)).ToList();
+                if (rs.Count > 0) { sections.Add(new EmojiSection { Title = I18n.T("Recentes"), Items = rs }); icons.Add(null); names.Add(I18n.T("Recentes")); }
+                foreach (var s in SymbolData.Sections)
                 {
                     sections.Add(s);
                     icons.Add(s.Wide ? new EmojiEntry { Char = "ツ", IsText = true } : s.Items[0]);
                     names.Add(s.Title);
                 }
             }
-            _symbolGroup.Visible = true;
             _cats.Icons = icons; _cats.Names = names; if (!keep) _cats.Current = 0; _cats.Invalidate();
             _grid.EmptyText = "Nenhum símbolo encontrado";
             _grid.SetSections(sections, keep);

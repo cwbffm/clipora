@@ -765,11 +765,7 @@ namespace ClclModerno
                     float sq = Math.Min(r.Width - 4, r.Height - 4);
                     bg = new RectangleF(r.X + (r.Width - sq) / 2f, r.Y + (r.Height - sq) / 2f, sq, sq);
                 }
-                if (i == _sel || i == _hover)
-                {
-                    Theme.FillRound(g, i == _sel ? Theme.Selected : Theme.Hover, bg, Theme.Sf(8));
-                    if (i == _sel) Theme.DrawRound(g, PickerStyle ? EmojiPanel.FocusColor : Theme.Accent, bg, Theme.Sf(8), Theme.Sf(PickerStyle ? 2 : 1.2f));
-                }
+                if (i == _sel || i == _hover) Theme.DrawNavigationSelection(g, bg, i == _sel, i == _hover);
                 else if (_wide[i]) Theme.FillRound(g, Theme.Surface, bg, Theme.Sf(8));
                 var item = _items[i];
                 if (_wide[i]) EmojiData.Draw(g, item, bg, true);
@@ -908,6 +904,7 @@ namespace ClclModerno
                 else
                     Theme.Glyph(g, Theme.GClock, Rectangle.Round(iconBox), i == _current ? Theme.AccentText : Theme.SubText);
             }
+            if (ScrollLimit > 0) Theme.Scrollbar(g, ClientSize, Height + ScrollLimit, Math.Min(_scroll, ScrollLimit), false, false);
             if (Vertical) g.DrawLine(Theme.PenOf(Theme.Border), Width - 1, 0, Width - 1, Height);
             else g.DrawLine(Theme.PenOf(Theme.Border), 0, Height - 1, Width, Height - 1);
         }
