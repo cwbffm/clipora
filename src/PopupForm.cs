@@ -48,7 +48,7 @@ namespace ClclModerno
         readonly Breadcrumb _crumb = new Breadcrumb();
         readonly ItemList _templates = new ItemList();
         readonly EdgePanel _emojiPanel = new EdgePanel();
-        readonly EmojiCategoryBar _cats = new EmojiCategoryBar { Vertical = true, Tag = "glass" };
+        readonly EmojiCategoryBar _cats = new EmojiCategoryBar { Vertical = true, DrawEdge = false, Tag = "glass" };
         readonly EmojiGrid _grid = new EmojiGrid();
         readonly PreviewPane _preview;
         readonly Footer _footer = new Footer();

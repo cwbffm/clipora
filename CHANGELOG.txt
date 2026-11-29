@@ -1,6 +1,12 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.66
+-------------
+• O rodapé do Alt+C acompanha o fundo do tema sem um bloco atrás dos botões.
+• Remove a linha ao lado das categorias de emojis e símbolos na janela principal.
+• O botão Voltar nas Configurações mostra texto e seta e retorna à aba anterior.
+
 Versão 1.0.65
 -------------
 • Emojis e Símbolos sem a divisória entre a grade e a prévia: a barra que separava os dois cartões saiu (no Histórico e em Modelos ela continua).

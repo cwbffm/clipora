@@ -13,6 +13,14 @@ namespace ClclModerno
     internal partial class QuickMenu
     {
         // ---------- classes internas ----------
+        sealed class FooterPanel : EdgePanel
+        {
+            protected override void OnPaintBackground(PaintEventArgs e)
+            {
+                Fill.Bg(this, e.Graphics, Theme.Bg);
+            }
+        }
+
         internal class DarkMenu : ContextMenuStrip, IBackdropHost
         {
             readonly GlassSurface _glass = new GlassSurface();

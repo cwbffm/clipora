@@ -726,7 +726,14 @@ namespace ClclModerno
         bool _showBack;
         /// <summary>Mostra a seta ← no lugar do logotipo (Configurações abertas: volta ao histórico).</summary>
         public bool ShowBack { get { return _showBack; } set { if (_showBack == value) return; _showBack = value; _hover = -1; Invalidate(); } }
-        Rectangle BackRect { get { return new Rectangle(Theme.S(4), Theme.S(4), Theme.S(32), Height - Theme.S(8)); } }
+        Rectangle BackRect
+        {
+            get
+            {
+                int labelWidth = TextRenderer.MeasureText(I18n.T("Voltar"), Theme.Ui, Size.Empty, TextFormatFlags.NoPadding).Width;
+                return new Rectangle(Theme.S(4), Theme.S(4), Theme.S(32) + labelWidth, Height - Theme.S(8));
+            }
+        }
         public bool Maximized;
         int _hover = -1; // 0 = maximizar, 1 = fechar, 2 = barra, 3 = minimizar
         readonly ToolTip _tip = new ToolTip();
@@ -751,7 +758,7 @@ namespace ClclModerno
             if (h != _hover)
             {
                 _hover = h; Cursor = h == 2 ? Cursors.SizeAll : Cursors.Hand; Invalidate();
-                _tip.SetToolTip(this, I18n.T(h == 0 ? (Maximized ? "Restaurar (F11)" : "Maximizar (F11)") : h == 1 ? "Fechar" : h == 3 ? "Minimizar para a bandeja (Esc)" : h == 4 ? "Voltar ao histórico (salva as alterações)" : "Arraste para mover · duplo clique maximiza"));
+                _tip.SetToolTip(this, I18n.T(h == 0 ? (Maximized ? "Restaurar (F11)" : "Maximizar (F11)") : h == 1 ? "Fechar" : h == 3 ? "Minimizar para a bandeja (Esc)" : h == 4 ? "Voltar" : "Arraste para mover · duplo clique maximiza"));
             }
         }
         protected override void OnMouseLeave(EventArgs e) { _hover = -1; Invalidate(); }
@@ -784,17 +791,22 @@ namespace ClclModerno
             {
                 // seta ← desenhada (não depende da fonte de ícones)
                 var br = BackRect;
-                if (_hover == 4) Theme.FillRound(g, Theme.Hover, br, Theme.Sf(6));
+                Theme.FillAndDrawRound(g, _hover == 4 ? Theme.Hover : Theme.Surface, Theme.Border, br, Theme.Sf(6));
                 using (var pen = new Pen(_hover == 4 ? Theme.Text : Theme.SubText, Theme.Sf(1.6f)) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round, LineJoin = System.Drawing.Drawing2D.LineJoin.Round })
                 {
-                    float cx = br.X + br.Width / 2f, cy = br.Y + br.Height / 2f, a = Theme.Sf(6), hh = Theme.Sf(5);
+                    float cx = br.X + Theme.Sf(14), cy = br.Y + br.Height / 2f, a = Theme.Sf(6), hh = Theme.Sf(5);
                     g.DrawLine(pen, cx - a, cy, cx + a, cy);
                     g.DrawLines(pen, new[] { new PointF(cx - a + hh, cy - hh), new PointF(cx - a, cy), new PointF(cx - a + hh, cy + hh) });
                 }
+                int labelX = br.Left + Theme.S(25);
+                Theme.Text1(g, I18n.T("Voltar"), Theme.Ui, Theme.Text,
+                    new Rectangle(labelX, br.Top, br.Right - labelX - Theme.S(4), br.Height));
             }
             else g.DrawImage(_logo, Theme.S(12), (Height - lsz) / 2, lsz, lsz);
             var capW = TextRenderer.MeasureText(g, Caption, Theme.UiBold, Size.Empty, TextFormatFlags.NoPadding).Width;
-            Theme.Text1(g, Caption, Theme.UiBold, Theme.Text, new Rectangle(Theme.S(38), 0, Math.Max(1, MinRect.Left - Theme.S(46)), Height));
+            int captionX = _showBack ? BackRect.Right + Theme.S(8) : Theme.S(38);
+            Theme.Text1(g, Caption, Theme.UiBold, Theme.Text,
+                new Rectangle(captionX, 0, Math.Max(1, MinRect.Left - captionX - Theme.S(8)), Height));
             if (Caption == "Clipora" && Theme.Preset >= 0 && Theme.Preset < Theme.PresetNames.Length)
             {
                 string pill = I18n.T(Theme.PresetNames[Theme.Preset]);

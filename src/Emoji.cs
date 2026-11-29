@@ -891,6 +891,7 @@ namespace ClclModerno
     /// <summary>Barra de categorias com ícones.</summary>
     internal class EmojiCategoryBar : Control
     {
+        public bool DrawEdge = true;
         public event Action<int> Picked;
         public bool Vertical;
         public bool ShowNames;
@@ -1134,8 +1135,11 @@ namespace ClclModerno
                 int x = Width - GripWidth / 2;
                 g.DrawLine(Theme.PenOf(Theme.Border), x, Height / 2 - Theme.S(12), x, Height / 2 + Theme.S(12));
             }
-            if (Vertical) g.DrawLine(Theme.PenOf(Theme.Border), Width - 1, 0, Width - 1, Height);
-            else g.DrawLine(Theme.PenOf(Theme.Border), 0, Height - 1, Width, Height - 1);
+            if (DrawEdge)
+            {
+                if (Vertical) g.DrawLine(Theme.PenOf(Theme.Border), Width - 1, 0, Width - 1, Height);
+                else g.DrawLine(Theme.PenOf(Theme.Border), 0, Height - 1, Width, Height - 1);
+            }
         }
     }
 

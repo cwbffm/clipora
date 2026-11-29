@@ -511,7 +511,7 @@ namespace ClclModerno
             int height = Theme.S(28);
             int gap = Theme.S(6), buttonWidth = Theme.S(34);
             int width = buttonWidth * actions.Length + gap * (actions.Length - 1);
-            var panel = new EdgePanel { BackColor = Theme.Bg, UseBackdrop = Theme.Glass, Size = new Size(width, height) };
+            var panel = new FooterPanel { BackColor = Theme.Bg, Size = new Size(width, height) };
             var tip = new ToolTip();
             panel.Disposed += (sender, e) => tip.Dispose();
             for (int i = 0; i < actions.Length; i++)
