@@ -389,7 +389,7 @@ namespace ClclModerno
             return e;
         }
 
-        public static IEnumerable<EmojiSection> Browse(Settings settings)
+        public static IEnumerable<EmojiSection> Browse(Settings settings, bool includeEmpty = false)
         {
             foreach (var section in new[]
             {
@@ -399,7 +399,7 @@ namespace ClclModerno
             {
                 var items = (section.Raw ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)
                     .Where(ByChar.ContainsKey).Select(c => section.ApplyTone ? WithTone(ByChar[c], settings.SkinTone) : ByChar[c]).ToList();
-                if (items.Count > 0) yield return new EmojiSection { Title = I18n.T(section.Title), Items = items, SingleRow = true };
+                if (includeEmpty || items.Count > 0) yield return new EmojiSection { Title = I18n.T(section.Title), Items = items, SingleRow = true };
             }
             foreach (int group in GroupOrder)
             {

@@ -39,6 +39,9 @@ namespace ClclModerno
         /// <summary>Terminou: true = Salvar, false = Cancelar.</summary>
         public event Action<bool> Done;
         bool _finished;
+        string _openedValues;
+        Settings _editableBase;
+        internal bool CleanNavigation;
         public bool Saved;
         public bool BackupRestored;
 
@@ -46,7 +49,7 @@ namespace ClclModerno
         {
             if (_finished) return;
             _finished = true;
-            if (ok && !BackupRestored) Apply();
+            if (ok && !BackupRestored) Apply(_store.Settings);
             Saved = ok;
             if (!ok) { Theme.Mode = (ThemeMode)_origTheme; Theme.AccentChoice = _origAccent; Theme.Preset = _origPreset; Theme.CustomAccent = Color.FromArgb(_origCustomAccent); Theme.Apply(); I18n.SetLang(_origLang); }
             if (Done != null) Done(ok);
@@ -190,7 +193,7 @@ namespace ClclModerno
             Action doExportBackup = () =>
             {
                 if (!DarkDialog.Confirm(DlgOwner, I18n.T("O backup inclui configurações e modelos em um arquivo sem criptografia. O histórico da área de transferência fica fora do arquivo. Deseja exportar?"))) return;
-                Apply();
+                Apply(_store.Settings);
                 using (var d = new SaveFileDialog { Filter = I18n.T("Backup do Clipora") + "|*.clipora;*.xml", FileName = "clipora-backup-" + DateTime.Now.ToString("yyyy-MM-dd") + ".clipora" })
                     if (d.ShowDialog(DlgOwner) == DialogResult.OK)
                     {
@@ -804,6 +807,8 @@ namespace ClclModerno
 
             // páginas em fluxo vertical: largura e altura dos cartões seguem a janela e o idioma, sem buracos nem sobreposição
             for (int i = 0; i < Math.Min(6, _pages.Count); i++) AttachFlow(i);
+            _editableBase = _store.Settings.Copy();
+            _openedValues = EditableValues();
             KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape && !(ActiveControl is HotkeyBox)) { Complete(false); } };
         }
 
@@ -865,6 +870,26 @@ namespace ClclModerno
 
         /// <summary>Seta ← do cabeçalho: volta ao histórico guardando o que foi alterado (como no app Configurações do Windows).</summary>
         internal void GoBack() { Complete(true); }
+
+        string EditableValues()
+        {
+            var values = _editableBase.Copy();
+            Apply(values);
+            return _store.SettingsText(values);
+        }
+
+        internal void LeavePage()
+        {
+            if (_finished) return;
+            if (BackupRestored || ClearRequested || SyncChanged || EditableValues() != _openedValues)
+            {
+                GoBack();
+                return;
+            }
+            CleanNavigation = true;
+            _finished = true;
+            if (Done != null) Done(false);
+        }
 
         void Complete(bool save)
         {
@@ -1294,9 +1319,8 @@ namespace ClclModerno
             card.Controls.Add(toggle);
         }
 
-        void Apply()
+        void Apply(Settings s)
         {
-            var s = _store.Settings;
             if (_hotkey.Key != 0) { s.HotkeyMods = _hotkey.Mods; s.HotkeyKey = _hotkey.Key; }
             s.MaxAgeDays = (int)_age.Value;
             s.AutoPaste = _autoPaste.Checked;

@@ -1,6 +1,12 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.68
+-------------
+• Emojis e Símbolos exibem categorias nomeadas no topo, com mais espaço para a grade.
+• O seletor de Símbolos do Alt+C ganhou a categoria Recentes.
+• A navegação sai das Configurações sem reaplicar preferências quando nada mudou.
+
 Versão 1.0.67
 -------------
 • Reúne as abas e as configurações em uma barra lateral única.

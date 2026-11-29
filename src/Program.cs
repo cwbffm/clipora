@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.67.0")]
-[assembly: AssemblyFileVersion("1.0.67.0")]
+[assembly: AssemblyVersion("1.0.68.0")]
+[assembly: AssemblyFileVersion("1.0.68.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -402,6 +402,10 @@ namespace ClclModerno
                 EmojiCategoryBar.RequestedWidth(Theme.S(110), Theme.S(240)) == Theme.S(146) &&
                 EmojiCategoryBar.RequestedWidth(Theme.S(250), Theme.S(180)) == Theme.S(180));
 
+            var recentSymbols = SymbolData.RecentSection(new Settings { RecentSymbols = "♥\u001F☆\u001F♥" });
+            check("Símbolos recentes preservam ordem e removem duplicados",
+                recentSymbols.Items.Select(e => e.Char).SequenceEqual(new[] { "♥", "☆" }) && recentSymbols.Items.All(e => e.IsText));
+            check("Categoria de símbolos recentes existe com histórico vazio", SymbolData.RecentSection(new Settings()).Items.Count == 0);
             var browseSettings = new Settings { RecentEmojis = EmojiData.All[0].Char, FavEmojis = EmojiData.All[1].Char };
             var emojiBrowse = EmojiData.Browse(browseSettings).ToList();
             check("Recentes, favoritos e grupos de bandeiras",

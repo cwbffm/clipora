@@ -135,6 +135,17 @@ namespace ClclModerno
 
         static string Capital(string s) { return s.Length == 0 ? s : char.ToUpper(s[0]) + s.Substring(1); }
 
+        internal static EmojiSection RecentSection(Settings settings)
+        {
+            return new EmojiSection
+            {
+                Title = I18n.T("Recentes"),
+                SingleRow = true,
+                Items = (settings.RecentSymbols ?? "").Split(new[] { '\u001F' }, System.StringSplitOptions.RemoveEmptyEntries)
+                    .Distinct().Select(c => Find(c) ?? new EmojiEntry { Char = c, IsText = true, Label = I18n.T("Símbolo") }).ToList()
+            };
+        }
+
         public static EmojiEntry Find(string c)
         {
             foreach (var s in Sections) foreach (var e in s.Items) if (e.Char == c) return e;

@@ -357,6 +357,10 @@ namespace ClclModerno
                 }
                 if (wantS)
                 {
+                    var recent = SymbolData.RecentSection(st);
+                    recent.SingleRow = false;
+                    Cat(sections, icons, names, null, recent.Title);
+                    sections.Add(recent);
                     foreach (var s in SymbolData.GroupedSections(headings, sections.Count))
                     {
                         Cat(sections, icons, names, SymbolData.CategoryIcon(s), s.Title);

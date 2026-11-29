@@ -1051,7 +1051,7 @@ namespace ClclModerno
                 {
                     _settingsOpen = false;
                     ScheduleSave();
-                    _popup.AfterSettings(previewBefore != _store.Settings.ShowPreview);
+                    if (!done.CleanNavigation) _popup.AfterSettings(previewBefore != _store.Settings.ShowPreview);
                     ScheduleWarmSettings();
                 }
             };

@@ -253,6 +253,7 @@ namespace ClclModerno
 
     internal class Settings
     {
+        internal Settings Copy() { return (Settings)MemberwiseClone(); }
         public int HotkeyMods = Native.MOD_ALT;
         public int HotkeyKey = 0x43; // C
         public int MaxItems = 60;
@@ -534,9 +535,9 @@ namespace ClclModerno
         }
 
         /// <summary>As configurações no formato do config.ini (também usado para saber se algo mudou).</summary>
-        public string SettingsText()
+        public string SettingsText(Settings values = null)
         {
-            var s = Settings;
+            var s = values ?? Settings;
             var sb = new StringBuilder();
             sb.AppendLine("; Clipora - configurações");
             sb.AppendLine("HotkeyMods=" + s.HotkeyMods);
