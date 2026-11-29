@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.72
+-------------
+• Refina a seção Configurações: ícones alinhados, grupo com fundo suave e destaque na opção ativa.
+
 Versão 1.0.71
 -------------
 • Baixa atualizações em segundo plano e instala quando o computador fica ocioso.

@@ -709,7 +709,7 @@ namespace ClclModerno
                 case "\uE74D": glyph = "trash"; break;
                 case "\uE8A7": glyph = "window"; break;
                 case "clock": case "folder": case "emoji": case "symbols": case "appearance":
-                case "menu": case "privacy": case "camera": case "notes": case "info": case "settings": break;
+                case "menu": case "privacy": case "camera": case "notes": case "info": case "settings": case "gear": break;
                 default: return false;
             }
 
@@ -756,6 +756,17 @@ namespace ClclModerno
                         case "info":
                             g.DrawEllipse(pen, 2, 2, 16, 16);
                             g.DrawLine(pen, 10, 6, 10, 6.4f); g.DrawLine(pen, 10, 9, 10, 14); break;
+                        case "gear":
+                            var teeth = new PointF[32];
+                            for (int i = 0; i < teeth.Length; i++)
+                            {
+                                double angle = (i + 0.5) * Math.PI / 16;
+                                float radius = i % 4 == 0 || i % 4 == 3 ? 7f : 9f;
+                                teeth[i] = new PointF(10 + (float)Math.Cos(angle) * radius, 10 + (float)Math.Sin(angle) * radius);
+                            }
+                            g.DrawPolygon(pen, teeth);
+                            g.DrawEllipse(pen, 7, 7, 6, 6);
+                            break;
                         case "settings":
                             for (int y = 5; y <= 15; y += 5)
                             {

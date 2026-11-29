@@ -661,7 +661,8 @@ namespace ClclModerno
                 {
                     groupTop = -1;
                 }
-                if (k < index) y += Theme.S(42);
+                if (k == ExpandableRow && !CompactIcons) y += Theme.S(8);
+                if (k < index) y += Theme.S(k >= ExpandableRow && ExpandableRow >= 0 && !CompactIcons ? 38 : 42);
             }
             return y;
         }
@@ -669,7 +670,9 @@ namespace ClclModerno
         {
             int gt;
             int pad = CompactIcons ? Theme.S(8) : Theme.S(10);
-            return new Rectangle(pad, ItemTop(i, out gt) - _scroll, Math.Max(Theme.S(24), Width - pad * 2), Theme.S(40));
+            bool settings = ExpandableRow >= 0 && i >= ExpandableRow && !CompactIcons;
+            if (settings && i > ExpandableRow) pad += Theme.S(4);
+            return new Rectangle(pad, ItemTop(i, out gt) - _scroll, Math.Max(Theme.S(24), Width - pad * 2), Theme.S(settings ? 36 : 40));
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
@@ -741,6 +744,13 @@ namespace ClclModerno
             _scroll = Math.Min(_scroll, ScrollLimit);
             var state = g.Save();
             g.SetClip(new Rectangle(0, NavigationTop, Width, ViewHeight), System.Drawing.Drawing2D.CombineMode.Intersect);
+            if (Expanded && !CompactIcons && ExpandableRow >= 0 && Items.Length > ExpandableRow + 1)
+            {
+                var first = Slot(ExpandableRow + 1);
+                var last = Slot(Items.Length - 1);
+                var group = Rectangle.Inflate(Rectangle.Union(first, last), Theme.S(3), Theme.S(2));
+                Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 32 : 56, Theme.Surface2), group, Theme.Sf(10));
+            }
             for (int i = 0; i < Items.Length; i++)
             {
                 int gt;
@@ -757,18 +767,25 @@ namespace ClclModerno
                 bool settingsHeader = i == ExpandableRow;
                 bool nested = ExpandableRow >= 0 && i > ExpandableRow;
                 if (settingsHeader && Expanded && !CompactIcons)
-                    Theme.FillAndDrawRound(g, Theme.Surface2, Theme.Border, Rectangle.Inflate(r, -1, -Theme.S(2)), Theme.Sf(8));
+                    Theme.FillRound(g, hov ? Theme.Hover : Theme.Surface2, r, Theme.Sf(9));
+                else if (nested && !CompactIcons)
+                {
+                    if (sel)
+                    {
+                        Theme.FillRound(g, Theme.Selected, r, Theme.Sf(8));
+                        var accent = new RectangleF(r.Left + Theme.S(4), r.Top + Theme.S(8), Theme.Sf(2), r.Height - Theme.S(16));
+                        Theme.FillRound(g, Theme.Accent, accent, Theme.Sf(1));
+                    }
+                    else if (hov) Theme.FillRound(g, Theme.Hover, r, Theme.Sf(8));
+                }
                 else Theme.DrawNavigationSelection(g, r, sel, hov);
-                if (nested && Expanded && !CompactIcons)
-                    g.DrawLine(Theme.PenOf(sel ? Theme.Accent : Theme.Border), r.Left + Theme.S(9), r.Top, r.Left + Theme.S(9), r.Bottom);
-                var fg = sel || (settingsHeader && Expanded) ? Theme.AccentText : hov ? Theme.Text : Theme.SubText;
+                var fg = sel ? Theme.AccentText : (hov || settingsHeader) ? Theme.Text : Theme.SubText;
                 int size = Theme.S(18);
-                int iconX = CompactIcons ? r.Left + (r.Width - size) / 2 : r.Left + Theme.S(i > ExpandableRow && ExpandableRow >= 0 ? 19 : 9);
+                int iconX = CompactIcons ? r.Left + (r.Width - size) / 2 : r.Left + Theme.S(nested ? 15 : 10);
                 if (i == ExpandableRow && !CompactIcons)
                 {
-                    if (!Expanded) g.DrawLine(Theme.PenOf(Theme.Border), r.Left, r.Top, r.Right, r.Top);
                     Theme.Glyph(g, Expanded ? "\uE70D" : "\uE76C",
-                        new Rectangle(r.Right - Theme.S(25), r.Top, Theme.S(20), r.Height), Theme.AccentText);
+                        new Rectangle(r.Right - Theme.S(25), r.Top, Theme.S(20), r.Height), sel ? Theme.AccentText : Theme.SubText, Theme.IconSmall);
                 }
                 if (i < Glyphs.Length)
                     Theme.Glyph(g, Glyphs[i], new Rectangle(iconX, r.Top + (r.Height - size) / 2, size, size), fg);
