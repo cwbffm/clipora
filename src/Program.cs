@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.45.0")]
-[assembly: AssemblyFileVersion("1.0.45.0")]
+[assembly: AssemblyVersion("1.0.46.0")]
+[assembly: AssemblyFileVersion("1.0.46.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -670,7 +670,7 @@ namespace ClclModerno
                     Save(pe, Path.Combine(outDir, "opcoes_embutidas.png"));
                     // valida: trocar de página, salvar e voltar ao histórico
                     var navE = (SideNav)typeof(SettingsForm).GetField("_nav", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(sfe);
-                    for (int pg = 0; pg < 6; pg++) { navE.Selected = pg; Application.DoEvents(); Save(pe, Path.Combine(outDir, "opcoes_pagina" + pg + ".png")); }
+                    for (int pg = 0; pg < 7; pg++) { navE.Selected = pg; Application.DoEvents(); Save(pe, Path.Combine(outDir, "opcoes_pagina" + pg + ".png")); }
                     sfe.Finish(true);
                     Application.DoEvents(); Application.DoEvents();
                     Console.WriteLine("configurações fecharam: " + closedEvt + " · embutido ainda? " + pe.HasEmbedded);

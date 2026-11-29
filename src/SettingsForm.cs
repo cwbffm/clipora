@@ -558,20 +558,21 @@ namespace ClclModerno
             var currentNotes = ChangelogDialog.Entries().FirstOrDefault(entry => entry.Version == Updater.CurrentVersionText);
             if (currentNotes != null)
             {
-                var notesCard = new RoundedSettingPanel(false, true);
-                notesCard.SetBounds(Theme.S(28), y, aw, Theme.S(158));
+                // novidades da versão instalada: cartão do tamanho do texto, cada novidade numa linha
+                var notesCard = new NotesCard();
+                Action setNotes = () => notesCard.Set(I18n.F("Novidades da versão {0}", currentNotes.Version), currentNotes.Body);
+                setNotes();
+                _rebindLang.Add(setNotes);
+                notesCard.SetBounds(Theme.S(28), y, aw, notesCard.HeightFor(aw));
                 notesCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
                 pg.Controls.Add(notesCard);
-                var notesTitle = CardLabel(notesCard, "Novidades desta versão", 10);
-                var summary = MakeLabel(currentNotes.Body, Theme.Ui, "desktopCardSub");
-                summary.SetBounds(Theme.S(12), Theme.S(36), Math.Max(1, notesCard.Width - Theme.S(24)), Theme.S(72));
-                summary.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                AutoGrow(notesCard, notesCard.HeightFor);
                 var history = new DarkButton { Text = I18n.T("Ver histórico de versões"), Glyph = Theme.GClock };
-                history.SetBounds(Theme.S(12), Theme.S(114), Theme.S(220), Theme.S(34));
+                history.SetBounds(Theme.S(28), notesCard.Bottom + Theme.S(10), Theme.S(230), Theme.S(36));
                 history.Click += (sender, e) => { using (var dialog = new ChangelogDialog()) dialog.ShowDialog(DlgOwner ?? this); };
                 _rebindLang.Add(() => history.Text = I18n.T("Ver histórico de versões"));
-                notesCard.Controls.AddRange(new Control[] { summary, history });
-                y = notesCard.Bottom + Theme.S(12);
+                pg.Controls.Add(history);
+                y = history.Bottom + Theme.S(18);
             }
 
             var abIntro = MakeLabel(
@@ -586,10 +587,11 @@ namespace ClclModerno
             Func<string, string, Func<string>, AboutCard> addAboutCard = (glyph, titleKey, descFn) =>
             {
                 var card = new AboutCard(glyph, I18n.T(titleKey), descFn());
-                card.SetBounds(Theme.S(28), y, aw, Theme.S(76));
+                card.SetBounds(Theme.S(28), y, aw, card.HeightFor(aw));
                 card.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
                 _rebindLang.Add(() => card.Set(I18n.T(titleKey), descFn()));
                 pg.Controls.Add(card);
+                AutoGrow(card, card.HeightFor);
                 y = card.Bottom + Theme.S(10);
                 return card;
             };
@@ -598,14 +600,15 @@ namespace ClclModerno
             syncAboutClip = () => abClipCard.Set(I18n.T("Área de transferência (CLCL)"),
                 I18n.F("Menu rápido ({0}), janela completa com cards ricos, busca instantânea, modelos em pastas, variáveis e abreviações.", activeHk));
             addAboutCard("\uE722", "Captura de tela e OCR offline", () => I18n.T("Seleção livre ou de janela, 10 ferramentas de anotação, conta-gotas, fixar na tela e extração de texto (OCR) 100% offline."));
-            addAboutCard("\uE899", "Emojis e símbolos", () => I18n.F("{0} itens com busca em português/inglês, tons de pele em 1 clique, favoritos ★ e 13 categorias de símbolos.", EmojiData.TotalCount.ToString("N0")));
-            addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado (DPAPI), proteção de senhas/tokens, backup completo (.clipora), 4 temas + RGB e 10 idiomas."));
+            addAboutCard("\uE899", "Emojis e símbolos", () => I18n.F("{0} itens com busca em português/inglês, tons de pele em 1 clique, favoritos ★ e 30 categorias de símbolos.", EmojiData.TotalCount.ToString("N0")));
+            addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado (DPAPI), proteção de senhas/tokens, backup completo (.clipora), 5 temas + RGB e 10 idiomas."));
             y += Theme.S(6);
 
             var abCredCard = new AboutCard("\uE946", I18n.T("Execução 100% local e privada"),
                 I18n.T("Funciona 100% offline no seu computador, sem telemetria, sem envio de dados e sem dependências externas."));
-            abCredCard.SetBounds(Theme.S(28), y, aw, Theme.S(76));
+            abCredCard.SetBounds(Theme.S(28), y, aw, abCredCard.HeightFor(aw));
             abCredCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            AutoGrow(abCredCard, abCredCard.HeightFor);
             _rebindLang.Add(() => abCredCard.Set(I18n.T("Execução 100% local e privada"),
                 I18n.T("Funciona 100% offline no seu computador, sem telemetria, sem envio de dados e sem dependências externas.")));
             pg.Controls.Add(abCredCard); y = abCredCard.Bottom + Theme.S(16);
@@ -830,48 +833,91 @@ namespace ClclModerno
             return label.Bottom + Theme.S(6);
         }
 
+        /// <summary>
+        /// Mantém um cartão com a altura do seu texto quando a largura muda (janela redimensionada, barra de rolagem):
+        /// o cartão cresce ou encolhe e tudo que está abaixo dele na página anda junto.
+        /// </summary>
+        static void AutoGrow(Control card, Func<int, int> heightFor)
+        {
+            bool busy = false;
+            Action fit = () =>
+            {
+                if (busy || card.Parent == null || card.Width < 10) return;
+                int want = heightFor(card.Width);
+                int delta = want - card.Height;
+                if (delta == 0) return;
+                busy = true;
+                int oldBottom = card.Bottom;
+                foreach (Control other in card.Parent.Controls)
+                    if (other != card && other.Top >= oldBottom - 1) other.Top += delta;
+                card.Height = want;
+                busy = false;
+            };
+            card.SizeChanged += (sender, e) => fit();
+            card.ParentChanged += (sender, e) => fit();
+        }
+
+        /// <summary>Altura que o texto de descrição ocupa na largura dada (para os cartões terem o tamanho do conteúdo).</summary>
+        static int DescHeight(string text, int width)
+        {
+            if (string.IsNullOrEmpty(text)) return 0;
+            int h = TextRenderer.MeasureText(text, Theme.Small, new Size(Math.Max(1, width), int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
+            int line = TextRenderer.MeasureText("Ag", Theme.Small, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPrefix).Height;
+            return Math.Min(h, line * 3);
+        }
+
         int Row(Panel page, int y, string title, string desc, Control control, int controlWidth)
         {
-            var card = SettingsCard(page, y, Theme.S(70));
-            var labels = AddSettingLabels(card, title, desc, control);
+            int pad = Theme.S(14);
             if (controlWidth > 0) control.Width = controlWidth;
             int preferredWidth = control.Width;
+            int cardW = Math.Max(1, page.Width - Theme.S(76));
+            int textW = Math.Max(Theme.S(120), cardW - Math.Min(preferredWidth, cardW / 2 - pad) - pad * 3);
+            int descH = DescHeight(I18n.T(desc), textW);
             int height = control is NumericUpDown ? Theme.S(34) : control.Height;
+            // cartão do tamanho do conteúdo: título + descrição com o mesmo respiro em cima e embaixo
+            int cardH = Math.Max(height + pad * 2, Theme.S(12) + Theme.S(22) + Theme.S(2) + descH + Theme.S(12));
+            var card = SettingsCard(page, y, cardH);
+            var labels = AddSettingLabels(card, title, desc, control);
             var field = FrameSettingField(card, control);
             Action layout = () =>
             {
-                int pad = Theme.S(12);
                 int width = Math.Max(1, Math.Min(preferredWidth, card.Width / 2 - pad));
                 int textWidth = Math.Max(1, card.Width - width - pad * 3);
-                labels.Item1.SetBounds(pad, Theme.S(7), textWidth, Theme.S(22));
-                labels.Item2.SetBounds(pad, Theme.S(30), textWidth, Theme.S(35));
+                int block = Theme.S(22) + (descH > 0 ? Theme.S(2) + descH : 0);
+                int top = Math.Max(Theme.S(8), (card.Height - block) / 2);
+                labels.Item1.SetBounds(pad, top, textWidth, Theme.S(22));
+                labels.Item2.SetBounds(pad, top + Theme.S(24), textWidth, Math.Max(1, card.Height - top - Theme.S(24) - Theme.S(6)));
                 field.SetBounds(card.Width - pad - width, (card.Height - height) / 2, width, height);
             };
             card.SizeChanged += (sender, e) => layout();
             layout();
-            return card.Bottom + Theme.S(6);
+            return card.Bottom + Theme.S(8);
         }
 
         int Block(Panel page, int y, string title, string desc, Control control)
         {
+            int pad = Theme.S(14);
             int controlHeight = control.Height;
             int preferredWidth = control.Width;
-            var card = SettingsCard(page, y, Theme.S(74) + controlHeight);
+            int cardW = Math.Max(1, page.Width - Theme.S(76));
+            int descH = DescHeight(I18n.T(desc), cardW - pad * 2);
+            int controlTop = Theme.S(12) + Theme.S(22) + (descH > 0 ? Theme.S(2) + descH : 0) + Theme.S(10);
+            var card = SettingsCard(page, y, controlTop + controlHeight + Theme.S(14));
             var labels = AddSettingLabels(card, title, desc, control);
             var field = FrameSettingField(card, control);
             Action layout = () =>
             {
-                int pad = Theme.S(12);
                 int available = Math.Max(1, card.Width - pad * 2);
                 int width = control is Segmented ? Math.Min(available, Theme.S(500))
                     : control is TextBoxBase || control is PresetPicker ? available : Math.Min(available, preferredWidth);
-                labels.Item1.SetBounds(pad, Theme.S(8), available, Theme.S(22));
-                labels.Item2.SetBounds(pad, Theme.S(30), available, Theme.S(32));
-                field.SetBounds(pad, Theme.S(62), width, controlHeight);
+                labels.Item1.SetBounds(pad, Theme.S(12), available, Theme.S(22));
+                labels.Item2.SetBounds(pad, Theme.S(36), available, Math.Max(1, descH + Theme.S(2)));
+                field.SetBounds(pad, controlTop, width, controlHeight);
             };
             card.SizeChanged += (sender, e) => layout();
             layout();
-            return card.Bottom + Theme.S(6);
+            return card.Bottom + Theme.S(8);
         }
 
         Tuple<Label, Label> AddSettingLabels(Panel card, string title, string desc, Control control)
@@ -1045,6 +1091,17 @@ namespace ClclModerno
             string _title, _desc;
             public AboutCard(string glyph, string title, string desc) { _glyph = glyph; _title = title; _desc = desc; }
             public void Set(string title, string desc) { _title = title; _desc = desc; Invalidate(); }
+
+            static int TextLeft { get { return Theme.S(14) + Theme.S(36) + Theme.S(14); } }
+
+            /// <summary>Altura para mostrar título e descrição inteiros (sem cortar com "…").</summary>
+            public int HeightFor(int width)
+            {
+                int tw = Math.Max(1, width - TextLeft - Theme.S(16));
+                int dh = string.IsNullOrEmpty(_desc) ? 0 : TextRenderer.MeasureText(_desc, Theme.Small, new Size(tw, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
+                return Math.Max(Theme.S(64), Theme.S(12) + Theme.S(22) + Theme.S(2) + dh + Theme.S(14));
+            }
+
             protected override void OnPaint(PaintEventArgs e)
             {
                 var g = e.Graphics;
@@ -1054,12 +1111,63 @@ namespace ClclModerno
                 var tile = new Rectangle(Theme.S(14), Theme.S(14), tileSz, tileSz);
                 Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 38 : 24, Theme.Accent), tile, Theme.Sf(9));
                 Theme.Glyph(g, _glyph, tile, Theme.AccentText);
-                int tx = tile.Right + Theme.S(14);
+                int tx = TextLeft;
                 int tw = Math.Max(1, Width - tx - Theme.S(16));
-                Theme.Text1(g, _title, Theme.UiBold, Theme.Text, new Rectangle(tx, Theme.S(11), tw, Theme.S(22)));
-                var dr = new Rectangle(tx, Theme.S(34), tw, Math.Max(1, Height - Theme.S(42)));
-                TextRenderer.DrawText(g, _desc, Theme.Ui, dr, Theme.SubText,
-                    TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+                Theme.Text1(g, _title, Theme.UiBold, Theme.Text, new Rectangle(tx, Theme.S(12), tw, Theme.S(22)));
+                var dr = new Rectangle(tx, Theme.S(36), tw, Math.Max(1, Height - Theme.S(40)));
+                TextRenderer.DrawText(g, _desc, Theme.Small, dr, Theme.SubText,
+                    TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            }
+        }
+
+        /// <summary>Novidades de uma versão: título e cada item numa linha própria com marcador e respiro entre eles.</summary>
+        sealed class NotesCard : PaintedControl
+        {
+            string _title = "";
+            string[] _items = new string[0];
+
+            public void Set(string title, string body)
+            {
+                _title = title ?? "";
+                _items = (body ?? "").Replace("\r", "").Split('\n')
+                    .Select(l => l.Trim()).Where(l => l.Length > 0)
+                    .Select(l => l.TrimStart('\u2022', '-', '*', ' ')).ToArray();
+                Invalidate();
+            }
+
+            static int TextWidth(int width) { return Math.Max(1, width - Theme.S(20) * 2 - Theme.S(18)); }
+            static int Gap { get { return Theme.S(10); } }
+            static int HeaderH { get { return Theme.S(18) + Theme.S(26) + Theme.S(14); } }
+
+            public int HeightFor(int width)
+            {
+                int h = HeaderH;
+                foreach (var it in _items)
+                    h += TextRenderer.MeasureText(it, Theme.Ui, new Size(TextWidth(width), int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + Gap;
+                return h + Theme.S(8);
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var g = e.Graphics;
+                g.Clear(Theme.Bg);
+                PaintSettingsSurface(g, ClientRectangle, Theme.DesktopCard, Theme.DesktopBorder, 14);
+                int x = Theme.S(20);
+                Theme.Text1(g, _title, Theme.UiBold, Theme.Text, new Rectangle(x, Theme.S(18), Width - x * 2, Theme.S(26)));
+                int y = HeaderH;
+                g.DrawLine(Theme.PenOf(Theme.DesktopBorder), x, y - Theme.S(8), Width - x, y - Theme.S(8));
+                int tw = TextWidth(Width);
+                int lineH = TextRenderer.MeasureText("Ag", Theme.Ui).Height;
+                Theme.Smooth(g);
+                foreach (var it in _items)
+                {
+                    int h = TextRenderer.MeasureText(it, Theme.Ui, new Size(tw, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
+                    float d = Theme.Sf(6);
+                    using (var b = new SolidBrush(Theme.Accent)) g.FillEllipse(b, x + Theme.S(2), y + lineH / 2f - d / 2f, d, d);
+                    TextRenderer.DrawText(g, it, Theme.Ui, new Rectangle(x + Theme.S(18), y, tw, h), Theme.Text,
+                        TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                    y += h + Gap;
+                }
             }
         }
     }

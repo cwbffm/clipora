@@ -1,6 +1,13 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.46
+-------------
+• Janela principal: as abas Emojis e Símbolos mostram a barra de categorias só com ícones, numa coluna fixa, sem nomes e sem arrastar para expandir.
+• Sobre: "Novidades da versão" virou um cartão do tamanho do texto, com cada novidade numa linha própria e marcador; o botão do histórico fica logo abaixo.
+• Sobre: os cartões de recursos crescem com o texto e não cortam mais a descrição com "…" (5 temas e 30 categorias de símbolos).
+• Configurações refinadas: cada cartão tem a altura do seu conteúdo, com título e descrição centralizados e espaçamento uniforme.
+
 Versão 1.0.45
 -------------
 • Refina as notas em Sobre e o leitor de versões, com cartões proporcionais, seleção e rolagem no tema ativo.

@@ -48,7 +48,6 @@ namespace ClclModerno
         readonly Breadcrumb _crumb = new Breadcrumb();
         readonly ItemList _templates = new ItemList();
         readonly EdgePanel _emojiPanel = new EdgePanel();
-        int _categoryWidthLogical;
         readonly EmojiCategoryBar _cats = new EmojiCategoryBar { Vertical = true, Tag = "glass" };
         readonly EmojiGrid _grid = new EmojiGrid();
         readonly PreviewPane _preview;
@@ -163,12 +162,7 @@ namespace ClclModerno
 
             _cats.Dock = DockStyle.Left;
             _emojiPanel.SizeChanged += (sender, e) => LayoutCategoryRail();
-            _cats.ResizeRequested += width =>
-            {
-                var applied = EmojiCategoryBar.RequestedWidth(width, _emojiPanel.ClientSize.Width - Theme.S(170));
-                _categoryWidthLogical = (int)Math.Round(applied / Theme.Scale);
-                LayoutCategoryRail();
-            };
+            // barra de categorias fixa: só ícones, uma coluna (sem arrastar para mostrar nomes)
             _grid.Dock = DockStyle.Fill;
             _emojiPanel.Controls.Add(_grid);
             _emojiPanel.Controls.Add(_cats);
@@ -1051,11 +1045,9 @@ namespace ClclModerno
 
         void LayoutCategoryRail()
         {
-            int width = _emojiPanel.ClientSize.Width;
-            int desired = _categoryWidthLogical > 0 ? Theme.S(_categoryWidthLogical) : Theme.S(width >= Theme.S(550) ? 182 : 46);
-            _cats.Width = EmojiCategoryBar.RequestedWidth(desired, width - Theme.S(170));
-            _cats.ShowNames = _cats.Width >= Theme.S(146);
-            if (!_cats.ShowNames) _cats.Width = Math.Min(Math.Max(Theme.S(46), width - Theme.S(170)), _cats.CompactWidthFor(_emojiPanel.ClientSize.Height, true)); // todos os ícones à vista
+            // janela principal: só os ícones, numa coluna fixa (emojis e símbolos)
+            _cats.ShowNames = false;
+            _cats.Width = Theme.S(48);
             _cats.Invalidate();
         }
 
