@@ -664,15 +664,7 @@ namespace ClclModerno
                 }
                 var r = Slot(i);
                 bool sel = i == _sel, hov = i == _hover;
-                if (sel)
-                {
-                    var outline = Theme.Blend(Theme.DesktopBorder, Theme.Accent, 0.38f);
-                    Theme.FillAndDrawRound(g, Theme.Selected, outline, r, Theme.Sf(7));
-                }
-                else if (hov)
-                {
-                    Theme.FillRound(g, Theme.Hover, r, Theme.Sf(8));
-                }
+                Theme.DrawNavigationSelection(g, r, sel, hov);
                 var fg = sel ? Theme.AccentText : hov ? Theme.Text : Theme.SubText;
                 int size = Theme.S(18);
                 int iconX = CompactIcons ? r.Left + (r.Width - size) / 2 : r.Left + Theme.S(9);

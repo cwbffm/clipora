@@ -812,7 +812,7 @@ namespace ClclModerno
 
         protected override void Dispose(bool disposing) { if (disposing) _tip.Dispose(); base.Dispose(disposing); }
 
-        int VerticalRowHeight { get { return Theme.S(28); } }
+        int VerticalRowHeight { get { return Theme.S(ShowNames ? 40 : 36); } }
         int ScrollLimit { get { return Vertical ? Math.Max(0, Icons.Count * VerticalRowHeight + Theme.S(12) - Height) : 0; } }
 
         public int Current
@@ -877,7 +877,12 @@ namespace ClclModerno
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            if (Vertical) g.Clear(Theme.Surface); else Fill.Bg(this, g, Theme.Bg);
+            if (Vertical && !ShowNames) g.Clear(Theme.Surface);
+            else
+            {
+                Fill.Bg(this, g, Vertical ? Theme.Surface : Theme.Bg);
+                if (Vertical) Theme.DrawDesktopTint(g, ClientRectangle, 90f);
+            }
             Theme.Smooth(g);
             int icon = Vertical ? Theme.S(18) : Theme.S(20);
             for (int i = 0; i < Icons.Count; i++)
@@ -885,18 +890,16 @@ namespace ClclModerno
                 var r = Slot(i);
                 if (!r.IntersectsWith(ClientRectangle)) continue;
                 int bw = Vertical ? Math.Min(Theme.S(30), Math.Max(Theme.S(20), r.Width - Theme.S(10))) : Theme.S(32);
-                int bh = Vertical ? Math.Min(Theme.S(28), Math.Max(Theme.S(18), r.Height - Theme.S(4))) : Theme.S(31);
-                var box = new RectangleF(ShowNames ? r.X + Theme.S(5) : r.X + (r.Width - bw) / 2f,
-                    r.Y + (r.Height - bh) / 2f, ShowNames ? Math.Max(1, r.Width - Theme.S(10)) : bw, bh);
+                int bh = Vertical ? Theme.S(ShowNames ? 32 : 28) : Theme.S(31);
+                var box = new RectangleF(ShowNames ? r.X + Theme.S(8) : r.X + (r.Width - bw) / 2f,
+                    r.Y + (r.Height - bh) / 2f, ShowNames ? Math.Max(1, r.Width - Theme.S(16)) : bw, bh);
                 var iconBox = ShowNames ? new RectangleF(box.X + Theme.S(3), box.Y, bw, box.Height) : box;
-                if (i == _current)
-                {
-                    Theme.FillAndDrawRound(g, Theme.Selected, Color.FromArgb(145, Theme.Accent), box, Theme.Sf(7));
-                }
-                else if (i == _hover) Theme.FillRound(g, Theme.Hover, box, Theme.Sf(7));
+                bool selected = i == _current, hovered = i == _hover;
+                Theme.DrawNavigationSelection(g, box, selected, hovered);
                 if (ShowNames && i < Names.Count)
-                    Theme.Text1(g, Names[i], Theme.Small, i == _current ? Theme.AccentText : Theme.SubText,
-                        new Rectangle((int)iconBox.Right + Theme.S(2), r.Y, Math.Max(1, r.Right - (int)iconBox.Right - Theme.S(9)), r.Height));
+                    Theme.Text1(g, Names[i], selected ? Theme.UiBold : Theme.Ui,
+                        selected ? Theme.AccentText : hovered ? Theme.Text : Theme.SubText,
+                        new Rectangle((int)iconBox.Right + Theme.S(2), r.Y, Math.Max(1, r.Right - (int)iconBox.Right - Theme.S(14)), r.Height));
                 if (Icons[i] != null)
                 {
                     int isz = Math.Min(icon, Math.Max(12, (int)Math.Min(bw, bh) - Theme.S(6)));

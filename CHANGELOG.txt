@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.35
+-------------
+• Mais espaço entre os ícones das barras de categorias de Emojis e Símbolos.
+• As listas com nomes na janela principal seguem a superfície, a tipografia e a seleção da navegação do tema.
+
 Versão 1.0.34
 -------------
 • Mais espaço entre as linhas do Alt+C e do histórico.

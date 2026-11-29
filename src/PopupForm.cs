@@ -50,7 +50,7 @@ namespace ClclModerno
         readonly Breadcrumb _crumb = new Breadcrumb();
         readonly ItemList _templates = new ItemList();
         readonly EdgePanel _emojiPanel = new EdgePanel();
-        readonly EmojiCategoryBar _cats = new EmojiCategoryBar { Vertical = true };
+        readonly EmojiCategoryBar _cats = new EmojiCategoryBar { Vertical = true, Tag = "glass" };
         readonly ThemeChoice _symbolGroup = new ThemeChoice { AccessibleName = I18n.T("Categorias de símbolos") };
         readonly EmojiGrid _grid = new EmojiGrid();
         readonly PreviewPane _preview;
@@ -175,7 +175,7 @@ namespace ClclModerno
             _emojiPanel.SizeChanged += (sender, e) =>
             {
                 _cats.ShowNames = _emojiPanel.ClientSize.Width >= Theme.S(550);
-                _cats.Width = Theme.S(_cats.ShowNames ? 164 : 42);
+                _cats.Width = Theme.S(_cats.ShowNames ? 182 : 42);
                 _cats.Invalidate();
             };
             _grid.Dock = DockStyle.Fill;
@@ -318,7 +318,7 @@ namespace ClclModerno
             _columns.Visible = Theme.Compact;
             _header.Height = Theme.S(36); _tabs.Height = Theme.S(40); _search.Height = Theme.S(SearchBox.PanelHeight);
             _search.Box.Font = Theme.Ui;
-            _cats.Width = Theme.S(_cats.ShowNames ? 164 : 42); _symbolGroup.Height = Theme.S(34); _crumb.Height = Theme.S(36); _split.Width = Theme.S(8);
+            _cats.Width = Theme.S(_cats.ShowNames ? 182 : 42); _symbolGroup.Height = Theme.S(34); _crumb.Height = Theme.S(36); _split.Width = Theme.S(8);
             _menu.Font = Theme.Ui;
             _preview.Rescale();
             MinimumSize = new Size(MinW, MinH);

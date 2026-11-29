@@ -410,6 +410,14 @@ namespace ClclModerno
         }
 
         /// <summary>Linha luminosa sutil no topo (estética Linear / Raycast no tema escuro).</summary>
+        internal static void DrawNavigationSelection(Graphics graphics, RectangleF bounds, bool selected, bool hovered)
+        {
+            if (selected)
+                FillAndDrawRound(graphics, Selected, Blend(DesktopBorder, Accent, 0.38f), bounds, Sf(7));
+            else if (hovered)
+                FillRound(graphics, Hover, bounds, Sf(8));
+        }
+
         public static void DrawTopAccentGlow(Graphics g, int width, int y = 0)
         {
             if (!IsDark || width < 40) return;
