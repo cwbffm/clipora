@@ -427,7 +427,7 @@ namespace ClclModerno
             var theme = new Rectangle(gear.Left - Theme.S(6) - btn, rowY, btn, btn);
             _hits.Add(new Hit { Kind = Kind.Settings, Bounds = gear });
             _hits.Add(new Hit { Kind = Kind.Theme, Bounds = theme });
-            int cardH = Theme.S(84);
+            int cardH = Theme.S(76);
             var card = new Rectangle(Theme.S(12), rowY - Theme.S(8) - cardH, Math.Max(1, w - Theme.S(24)), cardH);
             _hits.Add(new Hit { Kind = Kind.Status, Bounds = card });
 
@@ -769,12 +769,12 @@ namespace ClclModerno
                 using (var pen = new Pen(WStyle.Hairline, 1f)) g.DrawPath(pen, path);
             }
             int x = r.X + Theme.S(12), w = Math.Max(1, r.Width - Theme.S(24));
-            DrawSpaced(g, I18n.T("ÁREA DE TRANSFERÊNCIA"), WStyle.Font(11f, true), Theme.Faint, new Rectangle(x, r.Y + Theme.S(10), w, Theme.S(18)));
-            int rowY = r.Y + Theme.S(34);
+            Theme.Text1(g, I18n.T("Área de transferência"), WStyle.Font(12.5f, true), Theme.SubText, new Rectangle(x, r.Y + Theme.S(9), w, Theme.S(18)));
+            int rowY = r.Y + Theme.S(29);
             WStyle.Dot(g, new PointF(x + Theme.Sf(4), rowY + Theme.S(9)), Paused ? WStyle.Warn : WStyle.Ok, Theme.Sf(8));
             Theme.Text1(g, StatusTitle, WStyle.Font(13f, true), Theme.Text, new Rectangle(x + Theme.S(16), rowY, w - Theme.S(16), Theme.S(18)));
             Theme.Text1(g, Paused ? I18n.T("Clique para retomar") : I18n.F("{0} abre o menu rápido", Hotkey), WStyle.Font(12f, false), Theme.SubText,
-                new Rectangle(x, rowY + Theme.S(22), w, Theme.S(18)));
+                new Rectangle(x, rowY + Theme.S(20), w, Theme.S(18)));
         }
 
         void IconButton(Graphics g, Hit h, string icon, bool active)

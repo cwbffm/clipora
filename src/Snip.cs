@@ -543,7 +543,7 @@ namespace ClclModerno
         void DrawToolbars(Graphics g)
         {
             var mon = Monitor(new Point(_sel.X + _sel.Width / 2, _sel.Y + _sel.Height / 2));
-            int b = Px(32), gap = Px(4), pad = Px(6);
+            int b = Px(34), gap = Px(4), pad = Px(7);
 
             // grade lateral compacta em 2 colunas (à direita; se não couber, à esquerda; senão, por dentro)
             int toolRows = (Tools.Length + 1) / 2;
@@ -553,6 +553,7 @@ namespace ClclModerno
             int vx = _sel.Right + Px(10);
             if (vx + vw > mon.Right - Px(4)) vx = _sel.Left - Px(10) - vw;
             if (vx < mon.Left + Px(4)) vx = _sel.Right - vw - Px(6);
+            vx = Math.Max(mon.Left + Px(4), Math.Min(vx, mon.Right - vw - Px(4)));
             int vy = Math.Max(mon.Top + Px(4), Math.Min(_sel.Top, mon.Bottom - vh - Px(4)));
             var vbar = new Rectangle(vx, vy, vw, vh);
             _vbarRect = vbar;
@@ -595,6 +596,7 @@ namespace ClclModerno
                 int pd = Px(26), cols = 5, rgbH = Px(26);
                 int pw = cols * (pd + gap) - gap + pad * 2, ph = 2 * (pd + gap) + rgbH + pad * 2 + Px(4);
                 int px = vbar.X - pw - Px(8) >= mon.Left + Px(4) ? vbar.X - pw - Px(8) : vbar.Right + Px(8);
+                px = Math.Max(mon.Left + Px(4), Math.Min(px, mon.Right - pw - Px(4)));
                 int py = Math.Max(mon.Top + Px(4), Math.Min(cr.Y + b / 2 - ph / 2, mon.Bottom - ph - Px(4)));
                 var pr = new Rectangle(px, py, pw, ph);
                 Panel(g, pr, Px(12));
@@ -613,7 +615,7 @@ namespace ClclModerno
             }
 
             // barra de ações em cápsula (embaixo à direita; senão em cima; senão por dentro)
-            int ab = Px(32), hpad = Px(5);
+            int ab = Px(34), hpad = Px(6);
             var acts = new[] { new[] { "copy", I18n.T("Copiar"), "Ctrl+C" }, new[] { "ocr", I18n.T("OCR"), "O" }, new[] { "save", I18n.T("Salvar"), "Ctrl+S" }, new[] { "pin", I18n.T("Fixar"), "P" }, new[] { "close", "", "Esc" } };
             var widths = acts.Select(a => a[1].Length == 0 ? ab : TextRenderer.MeasureText(g, a[1], Theme.Ui).Width + Px(38)).ToList();
             int hw = widths.Sum() + gap * (acts.Length - 1) + hpad * 2, hh = ab + hpad * 2;
@@ -643,17 +645,10 @@ namespace ClclModerno
                 else
                 {
                     Color ink = primary ? Theme.OnAccent : Theme.Text;
-                    var oldHint = g.TextRenderingHint;
-                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                    string glyph = acts[i][0] == "copy" ? "" : acts[i][0] == "ocr" ? "\uE8C1" : acts[i][0] == "pin" ? Theme.GPin : "";
-                    using (var brInk = new SolidBrush(ink))
-                    using (var sfIcon = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                    using (var sfTxt = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
-                    {
-                        g.DrawString(glyph, Theme.Icon, brInk, new RectangleF(r.X + Px(8), r.Y + 0.5f, Px(20), r.Height), sfIcon);
-                        g.DrawString(acts[i][1], primary ? Theme.UiBold : Theme.Ui, brInk, new RectangleF(r.X + Px(29), r.Y, r.Width - Px(34), r.Height), sfTxt);
-                    }
-                    g.TextRenderingHint = oldHint;
+                    string glyph = acts[i][0] == "copy" ? "\uE8C8" : acts[i][0] == "ocr" ? "\uE8C1" : acts[i][0] == "pin" ? Theme.GPin : "\uE74E";
+                    Theme.Glyph(g, glyph, new Rectangle(r.X + Px(7), r.Y, Px(20), r.Height), ink);
+                    Theme.Text1(g, acts[i][1], primary ? Theme.UiBold : Theme.Ui, ink,
+                        new Rectangle(r.X + Px(28), r.Y, r.Width - Px(33), r.Height));
                 }
                 x += widths[i] + gap;
             }
@@ -709,7 +704,7 @@ namespace ClclModerno
         void Panel(Graphics g, Rectangle r, float radius = -1)
         {
             float rad = radius > 0 ? radius : Px(10);
-            Theme.FillRound(g, Color.FromArgb(85, 0, 0, 0), new RectangleF(r.X + 1, r.Y + 4, r.Width, r.Height), rad);
+            Theme.FillRound(g, Color.FromArgb(45, 0, 0, 0), new RectangleF(r.X, r.Y + 2, r.Width, r.Height), rad);
             Theme.FillRound(g, Theme.Surface, r, rad);
             Theme.DrawRound(g, Theme.Border, r, rad);
         }

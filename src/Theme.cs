@@ -721,7 +721,7 @@ namespace ClclModerno
         {
             TextRenderer.DrawText(g, s, f, r, c,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine |
-                TextFormatFlags.NoPrefix | TextFormatFlags.Left | extra);
+                TextFormatFlags.NoPrefix | TextFormatFlags.Left | TextFormatFlags.PreserveGraphicsClipping | extra);
         }
 
         public static void Glyph(Graphics g, string glyph, Rectangle r, Color c, Font f = null)
@@ -869,6 +869,8 @@ namespace ClclModerno
 
         public static void Smooth(Graphics g)
         {
+            if (Native.IsWindows && SystemInformation.FontSmoothingType == 2)
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.InterpolationMode = InterpolationMode.HighQualityBilinear;

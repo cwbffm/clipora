@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.85
+-------------
+• Atualizações agrupadas, cartão da área de transferência refinado e ferramentas de captura realinhadas. Os menus usam a fonte nativa do Windows e respeitam a configuração de ClearType.
+
 Versão 1.0.84
 -------------
 • Ícone novo: prancheta em traço moderno sobre um quadrado arredondado, nítido até no tamanho da bandeja.
