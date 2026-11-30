@@ -1249,8 +1249,12 @@ namespace ClclModerno
                         .Select(o => new SideType { Key = o.Key, Name = SideTypeName(o.Key), Color = ClipTypes.FilterColor(o.Key), Count = counts.ContainsKey(o.Key) ? counts[o.Key] : 0 }).ToList();
                     var hist = all.Where(h => fk == "" || (fk == WorkspaceSidebar.PinnedKey ? h.Pinned : h.Type.Filter == fk)).Cast<object>().ToList();
                     int historyCount = hist.Count;
-                    // busca também emojis e símbolos: resultados injetados ao fim da lista, só quando há termo
-                    if (words.Length > 0) hist.AddRange(EmojiSymbolHits(q));
+                    // busca também emojis e símbolos: entram depois dos primeiros itens, visíveis sem rolar até o fim
+                    if (words.Length > 0)
+                    {
+                        var hits = EmojiSymbolHits(q).Cast<object>().ToList();
+                        if (hits.Count > 0) hist.InsertRange(Math.Min(hist.Count, 6), hits);
+                    }
                     int total = _store.History.Count(h => !h.IsEmojiOrSymbol), pinned = _store.History.Count(h => h.Pinned && !h.IsEmojiOrSymbol);
                     _heading.Title = I18n.T("Histórico");
                     string filterName = fk == "" ? null : fk == WorkspaceSidebar.PinnedKey ? I18n.T("Itens fixados") : I18n.T(ClipTypes.Filters.First(f => f[0] == fk)[1]);

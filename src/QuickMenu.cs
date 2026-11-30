@@ -233,7 +233,7 @@ namespace ClclModerno
             };
             _menu.Shortcut += OpenShortcut;
 
-            var search = new SearchBox(true) { Placeholder = I18n.T("Buscar no histórico…") };
+            var search = new SearchBox(true) { Placeholder = I18n.T("Buscar no histórico, emojis e símbolos…") };
             _search = search.Box;
             _search.Font = _font;
             search.Size = new Size(Math.Max(Px(80), MenuW - Px(43)), Math.Max(Theme.S(SearchBox.PanelHeight), _search.PreferredHeight + Theme.S(8)));
@@ -261,7 +261,10 @@ namespace ClclModerno
                 else if (e.KeyCode == Keys.Enter)
                 {
                     e.SuppressKeyPress = true;
-                    var first = _menu.Items.OfType<ToolStripMenuItem>().FirstOrDefault(x => x.Enabled && (x.Tag is ClipItem || x.Tag is Template || x.Tag is EmojiEntry));
+                    var rows = _menu.Items.OfType<ToolStripMenuItem>().Where(x => x.Enabled);
+                    // histórico/modelo continuam sendo o Enter; emoji só quando a busca não achou item copiado
+                    var first = rows.FirstOrDefault(x => x.Tag is ClipItem || x.Tag is Template)
+                        ?? rows.FirstOrDefault(x => x.Tag is EmojiEntry);
                     if (first != null) first.PerformClick();
                 }
                 else if (e.KeyCode == Keys.Down)
@@ -391,6 +394,7 @@ namespace ClclModerno
         // ---------- corpo (muda com o filtro) ----------
         List<ClipItem> _lastClips;
         List<Template> _lastTemplates;
+        string _lastQuery;
 
         void BuildBody()
         {
@@ -410,10 +414,11 @@ namespace ClclModerno
                 clips = allHistory.Where(h => !(h.Sensitive && !h.Reveal) && words.All(w => h.SearchText.Contains(w)))
                     .Take(Math.Max(n, 15)).ToList();
                 tps = _store.Templates.Where(t => words.All(w => t.SearchText.Contains(w))).Take(8).ToList();
-                if (_lastClips != null && clips.SequenceEqual(_lastClips) && tps.SequenceEqual(_lastTemplates)) return;
+                if (_lastClips != null && _lastQuery == q && clips.SequenceEqual(_lastClips) && tps.SequenceEqual(_lastTemplates)) return;
             }
             _lastClips = clips;
             _lastTemplates = tps;
+            _lastQuery = q;
             _menu.SuspendLayout();
             if (_tip != null) _tip.Hide();
             _menu.DetachFooter();
@@ -448,6 +453,12 @@ namespace ClclModerno
             }
             if (q.Length > 0)
             {
+                var emojiHits = EmojiSymbolMenuHits(q, s.SkinTone);
+                if (emojiHits.Count > 0)
+                {
+                    _menu.Items.Add(Caption(I18n.T("Emojis e símbolos")));
+                    foreach (var em in emojiHits) _menu.Items.Add(EmojiHitItem(em));
+                }
                 int k = 1;
                 foreach (var c in clips) _menu.Items.Add(ClipEntry(c, k++));
 
@@ -456,7 +467,7 @@ namespace ClclModerno
                     _menu.Items.Add(Caption(I18n.T("Modelos")));
                     foreach (var t in tps) _menu.Items.Add(TemplateEntry(t, true));
                 }
-                if (clips.Count == 0 && tps.Count == 0) _menu.Items.Add(new MenuRow(RowHeight, I18n.T("Nada encontrado")) { Enabled = false });
+                if (clips.Count == 0 && tps.Count == 0 && emojiHits.Count == 0) _menu.Items.Add(new MenuRow(RowHeight, I18n.T("Nada encontrado")) { Enabled = false });
                 _menu.AttachFooter(); _menu.ResumeLayout();
                 return;
             }
@@ -1075,6 +1086,34 @@ namespace ClclModerno
             return b;
         }
 
+        List<EmojiEntry> EmojiSymbolMenuHits(string term, int tone)
+        {
+            var hits = new List<EmojiEntry>();
+            if (string.IsNullOrWhiteSpace(term)) return hits;
+            try
+            {
+                EmojiData.Load();
+                hits.AddRange(EmojiData.Search(term, tone).Take(6));
+                hits.AddRange(SymbolData.Search(term).Take(6));
+            }
+            catch { }
+            return hits;
+        }
+
+        ToolStripMenuItem EmojiHitItem(EmojiEntry em)
+        {
+            var mi = new MenuRow(RowHeight, Fit(EmojiData.DisplayName(em).Replace("&", "&&"), TextWidth), EmojiIcon(em)) { Tag = em, ImageScaling = ToolStripItemImageScaling.None };
+            mi.Click += (o, a) =>
+            {
+                var st = _store.Settings;
+                if (em.IsText) st.RecentSymbols = PushRecent(st.RecentSymbols, em.Char, '\u001F', 30);
+                else st.RecentEmojis = PushRecent(st.RecentEmojis, em.Char, '|', 36);
+                if (SettingsChanged != null) SettingsChanged();
+                Pick(() => { if (PickText != null) PickText(em.Char); });
+            };
+            return mi;
+        }
+
         Image EmojiIcon(EmojiEntry e)
         {
             int sz = Px(18);
@@ -1129,6 +1168,7 @@ namespace ClclModerno
         /// <summary>Usado pela prévia/teste: monta e mostra o menu num ponto da tela.</summary>
         internal ContextMenuStrip MenuForTest { get { return _menu; } }
         internal void BuildForTest() { _at = new Point(100, 100); Build(); }
+        internal void SearchForTest(string q) { if (_search != null) _search.Text = q ?? ""; }
         internal void DisposeForTest()
         {
             Theme.Changed -= ClearGlyphCache;

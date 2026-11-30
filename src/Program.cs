@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.101.0")]
-[assembly: AssemblyFileVersion("1.0.101.0")]
+[assembly: AssemblyVersion("1.0.102.0")]
+[assembly: AssemblyFileVersion("1.0.102.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -367,10 +367,15 @@ namespace ClclModerno
                 var qm = new QuickMenu(qmStore);
                 qm.BuildForTest();
                 qmOk = qm.MenuForTest != null && qm.MenuForTest.Items.Count >= 4;
+                qm.SearchForTest("coracao");
+                bool emojiHit = qm.MenuForTest.Items.OfType<ToolStripMenuItem>().Any(i => i.Tag is EmojiEntry && !((EmojiEntry)i.Tag).IsText);
+                qm.SearchForTest("seta");
+                bool symbolHit = qm.MenuForTest.Items.OfType<ToolStripMenuItem>().Any(i => i.Tag is EmojiEntry && ((EmojiEntry)i.Tag).IsText);
+                check("Alt+C compacto busca emoji e símbolo no topo", emojiHit && symbolHit);
                 qm.DisposeForTest();
                 try { Directory.Delete(qmStore.Dir, true); } catch { }
             }
-            catch { qmOk = false; }
+            catch (Exception ex) { Console.WriteLine("QM DEBUG: " + ex.Message); qmOk = false; }
             check("QuickMenu (Alt+C) monta sem erro", qmOk);
 
             check("Idioma automático usa a primeira opção Windows compatível",
