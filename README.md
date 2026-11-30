@@ -18,7 +18,7 @@ O assistente permite escolher entre instalação no Windows e modo portátil. Ap
 
 ## Clipora em uso
 
-As imagens abaixo mostram a interface com dados fictícios.
+As imagens abaixo são conceitos ilustrativos com dados fictícios. O visual e a posição dos controles podem variar na versão instalada.
 
 ### Salvamento automático do histórico
 
@@ -30,13 +30,13 @@ Os itens copiados ficam disponíveis no histórico para reutilização.
 
 Ajuste a quantidade de itens exibidos no menu rápido.
 
-![Configurações de exibição do menu rápido](docs/imagens/configuracoes-alt-c.png)
+![Conceito do menu rápido ao lado das configurações de exibição](docs/imagens/configuracoes-alt-c.png)
 
 ### Emojis e símbolos
 
 Busque emojis, reutilize os recentes e escolha um tom de pele na lateral.
 
-![Seletor de emojis com busca, recentes e tons de pele](docs/imagens/emojis.png)
+![Conceito do seletor de emojis com categorias, recentes e prévia](docs/imagens/emojis.png)
 
 ### Menu do Print Screen
 
