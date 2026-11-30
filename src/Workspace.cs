@@ -75,10 +75,11 @@ namespace ClclModerno
         }
 
         /// <summary>Botão principal do design: degradê do destaque, brilho no topo e sombra colorida.</summary>
-        public static void PrimaryButton(Graphics g, RectangleF r, bool hover, bool down)
+        public static void PrimaryButton(Graphics g, RectangleF r, bool hover, bool down) { PrimaryButton(g, r, hover, down, true, Theme.Sf(10)); }
+
+        public static void PrimaryButton(Graphics g, RectangleF r, bool hover, bool down, bool withGlow, float radius)
         {
-            float radius = Theme.Sf(10);
-            if (!down)
+            if (withGlow && !down)
                 using (var glow = Round(new RectangleF(r.X + Theme.Sf(2), r.Y + Theme.Sf(4), r.Width - Theme.Sf(4), r.Height), radius))
                 using (var b = new SolidBrush(Color.FromArgb(hover ? 70 : 48, Theme.Accent))) g.FillPath(b, glow);
             using (var path = Round(r, radius))
@@ -734,8 +735,7 @@ namespace ClclModerno
                 if (t.Count == 0 && !sel && !hov) fg = Theme.Faint;
                 WStyle.Dot(g, new PointF(r.X + Theme.Sf(14), r.Y + r.Height / 2f), t.Count == 0 ? Color.FromArgb(120, t.Color) : t.Color, Theme.Sf(8));
                 textX = r.X + Theme.S(28);
-                label = t.Name;
-                count = t.Count.ToString("N0");
+                label = t.Name; // sem número ao lado (pedido do usuário)
             }
             else
             {
@@ -790,31 +790,6 @@ namespace ClclModerno
             var c = active ? Theme.AccentText : hov ? Theme.Text : Theme.SubText;
             int s = Theme.S(16);
             WIcons.Draw(g, icon, new Rectangle(r.X + (r.Width - s) / 2, r.Y + (r.Height - s) / 2, s, s), c);
-        }
-    }
-
-    /// <summary>Botão só com ícone de traço, sem fundo até passar o mouse (rodapé do Alt+C).</summary>
-    internal class GhostIconButton : PaintedControl
-    {
-        public string Icon = "";
-        public bool Danger;
-        bool _hover;
-        public GhostIconButton() { Cursor = Cursors.Hand; TabStop = false; }
-        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            Fill.Bg(this, g, Parent != null ? Parent.BackColor : Theme.Bg);
-            Theme.Smooth(g);
-            bool hov = _hover && Enabled;
-            if (hov)
-                using (var path = WStyle.Round(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), Theme.Sf(9)))
-                using (var b = new SolidBrush(Danger ? Color.FromArgb(Theme.IsDark ? 60 : 40, Theme.Danger) : WStyle.ButtonHover)) g.FillPath(b, path);
-            Color c = !Enabled ? Color.FromArgb(Theme.IsDark ? 90 : 110, Theme.SubText) : hov ? (Danger ? Theme.Danger : Theme.Text) : Theme.SubText;
-            int s = Theme.S(Icon == "max" ? 13 : 16);
-            WIcons.Draw(g, Icon, new Rectangle((Width - s) / 2, (Height - s) / 2, s, s), c);
         }
     }
 

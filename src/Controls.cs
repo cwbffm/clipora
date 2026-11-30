@@ -565,8 +565,6 @@ namespace ClclModerno
         public bool SuppressNativeCue;
         public bool GhostBorder;
         bool _toolbar;
-        /// <summary>Estilo do Alt+C: campo escuro de 38 px com contorno e brilho do destaque e o nome "Clipora" à direita.</summary>
-        public bool MenuStyle;
         /// <summary>Estilo da barra superior: campo escuro de 34 px, borda fina e atalho "Ctrl K".</summary>
         public bool ToolbarStyle
         {
@@ -593,11 +591,10 @@ namespace ClclModerno
 
         void LayoutBox()
         {
-            int left = Theme.S(MenuStyle ? 38 : _toolbar ? 33 : 40);
+            int left = Theme.S(_toolbar ? 33 : 40);
             int right = Theme.S(14);
             if (_panelStyle && ShowShortcutBadge && !Box.Focused && Box.TextLength == 0 && Width > Theme.S(_toolbar ? 200 : 260))
                 right = Theme.S(64);
-            if (MenuStyle) right = Theme.S(66);
             Box.SetBounds(left, (Height - Box.PreferredHeight) / 2, Math.Max(1, Width - left - right), Box.PreferredHeight);
         }
 
@@ -614,26 +611,9 @@ namespace ClclModerno
             Fill.Bg(this, g, outer);
             Theme.Smooth(g);
             var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
-            if (!MenuStyle) Theme.FillRound(g, Box.BackColor, r, Theme.Sf(10));
+            Theme.FillRound(g, Box.BackColor, r, Theme.Sf(10));
             if (_toolbar)
             {
-                if (MenuStyle)
-                {
-                    // brilho de 3 px em volta e contorno no destaque, como no design
-                    var ring = new RectangleF(r.X + Theme.Sf(3), r.Y + Theme.Sf(3), r.Width - Theme.Sf(6), r.Height - Theme.Sf(6));
-                    using (var fillPath = WStyle.Round(ring, Theme.Sf(11)))
-                    using (var fb = new SolidBrush(Box.BackColor)) g.FillPath(fb, fillPath);
-                    using (var glow = new Pen(Color.FromArgb(31, Theme.Accent), Theme.Sf(3)))
-                    using (var path = WStyle.Round(new RectangleF(ring.X - Theme.Sf(1.5f), ring.Y - Theme.Sf(1.5f), ring.Width + Theme.Sf(3), ring.Height + Theme.Sf(3)), Theme.Sf(12))) g.DrawPath(glow, path);
-                    using (var pen = new Pen(Color.FromArgb(115, Theme.Accent), 1f))
-                    using (var path = WStyle.Round(ring, Theme.Sf(11))) g.DrawPath(pen, path);
-                    var lf = WStyle.Font(11f, true);
-                    int lw = TextRenderer.MeasureText(g, "Clipora", lf, Size.Empty, TextFormatFlags.NoPadding).Width;
-                    Theme.Text1(g, "Clipora", lf, Theme.Accent, new Rectangle(Width - Theme.S(14) - lw, 0, lw + 2, Height));
-                    int mi = Theme.S(15);
-                    WIcons.Draw(g, "search", new Rectangle(Theme.S(14), (Height - mi) / 2, mi, mi), Theme.SubText);
-                    return;
-                }
                 using (var pen = new Pen(Box.Focused ? WStyle.AccentLine : Theme.Blend(Box.BackColor, Theme.Text, Theme.IsDark ? 0.12f : 0.16f), Box.Focused ? Theme.Sf(1.5f) : 1f))
                 using (var path = WStyle.Round(r, Theme.Sf(10))) g.DrawPath(pen, path);
                 int icon = Theme.S(15);
@@ -800,7 +780,7 @@ namespace ClclModerno
         Rectangle BackRect { get { return Icon(Pad); } }
 
         string CaptureText { get { return I18n.T("Capturar tela"); } }
-        int CaptureFullWidth { get { return TextRenderer.MeasureText(CaptureText, WStyle.Font(13f, true), Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(49); } }
+        int CaptureFullWidth { get { return TextRenderer.MeasureText(CaptureText, WStyle.Font(12.5f, true), Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(44); } }
         /// <summary>Janela estreita: "Capturar tela" vira só o ícone para a busca continuar cabendo.</summary>
         bool CaptureCompact
         {
@@ -811,7 +791,8 @@ namespace ClclModerno
                 return Width < need;
             }
         }
-        Rectangle CaptureRect { get { return Box(Pad, CaptureCompact ? Theme.S(40) : CaptureFullWidth); } }
+        // mesma altura e cantos dos botões de ícone ao lado, para a barra ficar alinhada
+        Rectangle CaptureRect { get { return Icon(Pad).Width == Btn ? new Rectangle(Pad, (Height - Btn) / 2, CaptureCompact ? Btn : CaptureFullWidth, Btn) : Rectangle.Empty; } }
         int SeparatorX { get { return CaptureRect.Right + Theme.S(12); } }
         Rectangle ToolRect(int i) { return Icon(SeparatorX + Theme.S(13) + i * (Btn + Theme.S(8))); }
 
@@ -923,14 +904,14 @@ namespace ClclModerno
             else
             {
                 var cr = CaptureRect;
-                WStyle.PrimaryButton(g, cr, _hover == "capture", _down == "capture");
+                WStyle.PrimaryButton(g, new RectangleF(cr.X + 0.5f, cr.Y + 0.5f, cr.Width - 1, cr.Height - 1), _hover == "capture", _down == "capture", false, Theme.Sf(9));
                 var ink = WStyle.OnPrimary;
-                int icon = Theme.S(15);
+                int icon = Theme.S(14);
                 if (CaptureCompact) WIcons.Draw(g, "camera", new Rectangle(cr.X + (cr.Width - icon) / 2, cr.Y + (cr.Height - icon) / 2, icon, icon), ink, 2.2f);
                 else
                 {
-                    WIcons.Draw(g, "camera", new Rectangle(cr.X + Theme.S(14), cr.Y + (cr.Height - icon) / 2, icon, icon), ink, 2.2f);
-                    Theme.Text1(g, CaptureText, WStyle.Font(13f, true), ink, new Rectangle(cr.X + Theme.S(35), cr.Y, cr.Width - Theme.S(37), cr.Height));
+                    WIcons.Draw(g, "camera", new Rectangle(cr.X + Theme.S(12), cr.Y + (cr.Height - icon) / 2, icon, icon), ink, 2.2f);
+                    Theme.Text1(g, CaptureText, WStyle.Font(12.5f, true), ink, new Rectangle(cr.X + Theme.S(32), cr.Y, cr.Width - Theme.S(34), cr.Height));
                 }
                 using (var pen = new Pen(WStyle.SoftLine, 1f))
                     g.DrawLine(pen, SeparatorX, Height / 2 - Theme.S(10), SeparatorX, Height / 2 + Theme.S(10));

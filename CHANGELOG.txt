@@ -1,6 +1,12 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.82
+-------------
+• Alt+C voltou ao visual anterior (o da versão 1.0.80).
+• Tipos da lateral sem os números ao lado.
+• Botão Capturar tela com a mesma altura e cantos dos botões ao lado, sem a sombra embaixo e com o texto proporcional.
+
 Versão 1.0.81
 -------------
 • Lateral sem os números ao lado de Histórico e Modelos e sem a seção Itens fixados.
