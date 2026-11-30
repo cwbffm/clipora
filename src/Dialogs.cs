@@ -164,7 +164,7 @@ namespace ClclModerno
             int imgW = _img != null ? _img.Width : it.ImageW;
             int imgH = _img != null ? _img.Height : it.ImageH;
             string title = it.Kind == ClipKind.Files ? System.IO.Path.GetFileName(it.Text) + " (" + imgW + " × " + imgH + ")" : I18n.T("Imagem") + " " + imgW + " × " + imgH;
-            Text = title + " — Clipora";
+            Text = title + " · Clipora";
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = true; MinimizeBox = true;
             var wa = Screen.PrimaryScreen.WorkingArea;
@@ -347,7 +347,7 @@ namespace ClclModerno
             var l1 = MakeLabel(I18n.T("Nome"), Theme.Small, "sub");
             var lf = MakeLabel(I18n.T("Pasta (escolha ou digite uma nova; use / para subpastas)"), Theme.Small, "sub");
             var l2 = MakeLabel(I18n.T("Texto"), Theme.Small, "sub");
-            var la = MakeLabel(I18n.T("Abreviação (opcional) — digite em qualquer lugar e vira o texto"), Theme.Small, "sub");
+            var la = MakeLabel(I18n.T("Abreviação (opcional) · digite em qualquer lugar e vira o texto"), Theme.Small, "sub");
             var lh = MakeLabel(I18n.T("Atalho próprio (opcional)"), Theme.Small, "sub");
             var clearHot = new DarkButton { Text = I18n.T("Limpar"), Font = Theme.Small };
             clearHot.Click += (o, e) => _hot.SetValue(0, 0);
@@ -846,7 +846,7 @@ namespace ClclModerno
 
         RgbColorDialog(Color initial)
         {
-            Text = I18n.T("Escolher cor RGB — Clipora");
+            Text = I18n.T("Escolher cor RGB · Clipora");
             ClientSize = new Size(Theme.S(364), Theme.S(372));
             SelectedColor = initial.IsEmpty ? QuickPalette[0] : Color.FromArgb(255, initial);
             RgbToHsv(SelectedColor, out _h, out _s, out _v);

@@ -175,11 +175,12 @@ namespace ClclModerno
             _tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) { if (_popup.Visible) _popup.BringToFrontNow(); else OpenPopup(false); } };
             UpdateTray();
             _tray.Visible = true;
+            NotificationIdentity.Apply(_tray, _store); // avisos com o ícone do tema
             if (_store.HistoryQuarantine != null)
-                _tray.ShowBalloonTip(8000, I18n.T("Clipora — Histórico"),
+                _tray.ShowBalloonTip(8000, I18n.T("Clipora · Histórico"),
                     I18n.F("O histórico anterior não pôde ser aberto. Ele foi guardado como {0} e um histórico novo foi iniciado.", System.IO.Path.GetFileName(_store.HistoryQuarantine)), ToolTipIcon.Warning);
             else if (_store.HistoryReadFailed)
-                _tray.ShowBalloonTip(8000, I18n.T("Clipora — Histórico"),
+                _tray.ShowBalloonTip(8000, I18n.T("Clipora · Histórico"),
                     I18n.T("O histórico não pôde ser aberto e foi preservado. Os novos itens ficam só nesta sessão (veja o LEIAME)."), ToolTipIcon.Warning);
 
             _saveTimer.Tick += (s, e) => { _saveTimer.Stop(); SaveInBackground(); };
@@ -231,7 +232,13 @@ namespace ClclModerno
             if (_iconSyncTimer == null)
             {
                 _iconSyncTimer = new System.Windows.Forms.Timer { Interval = 4000 };
-                _iconSyncTimer.Tick += (s, e) => { _iconSyncTimer.Stop(); if (!_settingsOpen) AppIconSync.Apply(_store); else _iconSyncTimer.Start(); };
+                _iconSyncTimer.Tick += (s, e) =>
+                {
+                    _iconSyncTimer.Stop();
+                    if (_settingsOpen) { _iconSyncTimer.Start(); return; }
+                    AppIconSync.Apply(_store);
+                    NotificationIdentity.Apply(_tray, _store);
+                };
             }
             _iconSyncTimer.Stop();
             _iconSyncTimer.Start();
@@ -259,7 +266,7 @@ namespace ClclModerno
 
         void ClearQuickHistory()
         {
-            if (MessageBox.Show(I18n.T("Limpar todo o histórico, incluindo os itens fixados?"), I18n.T("Clipora — Histórico"),
+            if (MessageBox.Show(I18n.T("Limpar todo o histórico, incluindo os itens fixados?"), I18n.T("Clipora · Histórico"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             _store.History.Clear();
             _popup.RefreshData();
@@ -323,7 +330,7 @@ namespace ClclModerno
             if (_miAccum != null) _miAccum.Checked = _accumulate;
             if (_miSnip != null) _miSnip.ShortcutKeyDisplayString = _snipNote ?? Settings.HotkeyToText(_store.Settings.SnipMods, _store.Settings.SnipKey);
             _miPause.Checked = _store.Settings.Paused;
-            string t = "Clipora — " + (_store.Settings.Paused ? I18n.T("pausado") : hk);
+            string t = "Clipora · " + (_store.Settings.Paused ? I18n.T("pausado") : hk);
             _tray.Text = t.Length > 63 ? t.Substring(0, 63) : t;
         }
 
@@ -1201,7 +1208,7 @@ namespace ClclModerno
                     }
                     catch (IOException) { }
                     catch (UnauthorizedAccessException) { }
-                    _tray.ShowBalloonTip(6000, I18n.T("Clipora — Histórico"),
+                    _tray.ShowBalloonTip(6000, I18n.T("Clipora · Histórico"),
                         I18n.T("Falha ao salvar o histórico. Verifique o espaço em disco e as permissões da pasta de dados.") +
                             "\n" + Shorten(failure.Message, 140),
                         ToolTipIcon.Warning);
@@ -1340,7 +1347,7 @@ namespace ClclModerno
                 MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             if ((_historySaveFailed || (_store.HistoryReadFailed && _store.History.Count > 0)) && MessageBox.Show(
                 I18n.T("O histórico ainda não foi salvo. Deseja sair mesmo assim?"),
-                I18n.T("Clipora — Histórico"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                I18n.T("Clipora · Histórico"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             Shutdown();
         }

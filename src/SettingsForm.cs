@@ -76,7 +76,7 @@ namespace ClclModerno
             _origTheme = s.ThemeMode; _origAccent = s.AccentChoice; _origPreset = s.ThemePreset; _origCustomAccent = s.CustomAccent;
             _origLang = s.Language ?? "auto";
             _customAccent = Color.FromArgb(s.CustomAccent);
-            Text = I18n.T("Configurações — Clipora");
+            Text = I18n.T("Configurações · Clipora");
             ClientSize = new Size(Theme.S(940), Theme.S(680));
             ShowInTaskbar = true;
             TopMost = false;
@@ -146,7 +146,7 @@ namespace ClclModerno
                     string fromLang = I18n.ActiveLang;
                     I18n.SetLang(I18n.Codes[i]);
                     RetranslateTree(_nav.Parent ?? (Control)this, fromLang);
-                    Text = I18n.T("Configurações — Clipora");
+                    Text = I18n.T("Configurações · Clipora");
                     _nav.Items = SidebarLock.SettingsItems();
                     _nav.Groups = SidebarLock.SettingsGroups();
                     foreach (var act in _rebindLang) act();
@@ -647,9 +647,9 @@ namespace ClclModerno
             EmojiData.Load();
             int aw = pg.Width - Theme.S(56) - Theme.S(20);
             HeroBanner heroAbout;
-            y = Hero(pg, y, I18n.F("Clipora {0} — Fork moderno do CLCL + Lightshot", Updater.CurrentVersionText),
+            y = Hero(pg, y, I18n.F("Clipora {0} · Fork moderno do CLCL + Lightshot", Updater.CurrentVersionText),
                 "Histórico da área de transferência e captura de tela com anotações.", "", out heroAbout);
-            _rebindLang.Add(() => heroAbout.Set(I18n.F("Clipora {0} — Fork moderno do CLCL + Lightshot", Updater.CurrentVersionText), heroAbout.DescText, heroAbout.BadgeText));
+            _rebindLang.Add(() => heroAbout.Set(I18n.F("Clipora {0} · Fork moderno do CLCL + Lightshot", Updater.CurrentVersionText), heroAbout.DescText, heroAbout.BadgeText));
 
             var currentNotes = ChangelogDialog.Entries().FirstOrDefault(entry => entry.Version == Updater.CurrentVersionText);
             if (currentNotes != null)

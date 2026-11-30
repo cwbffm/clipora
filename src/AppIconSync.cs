@@ -97,4 +97,102 @@ namespace ClclModerno
             }
         }
     }
+    /// <summary>
+    /// Ícone dos avisos do Windows (os balões da bandeja viram notificações). O Windows mostra no cabeçalho do
+    /// aviso o ícone do "aplicativo" dono da janela da bandeja e guarda esse ícone em cache. Para ele acompanhar o
+    /// tema, a janela da bandeja ganha uma identidade própria por tema (Clipora.Avisos.<tema>), registrada em
+    /// HKCU\Software\Classes\AppUserModelId com o nome "Clipora" e um PNG na cor do tema. Ao trocar de tema,
+    /// a identidade antiga é apagada: só existe uma por vez.
+    /// </summary>
+    internal static class NotificationIdentity
+    {
+        const string Prefix = "Clipora.Avisos.";
+        const string Root = @"Software\Classes\AppUserModelId";
+
+        [StructLayout(LayoutKind.Sequential, Pack = 4)]
+        struct PropertyKey { public Guid FormatId; public int PropertyId; }
+
+        [StructLayout(LayoutKind.Explicit, Size = 24)]
+        struct PropVariant { [FieldOffset(0)] public ushort Type; [FieldOffset(8)] public IntPtr Pointer; }
+
+        [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IPropertyStore
+        {
+            [PreserveSig] int GetCount(out uint count);
+            [PreserveSig] int GetAt(uint index, out PropertyKey key);
+            [PreserveSig] int GetValue(ref PropertyKey key, out PropVariant value);
+            [PreserveSig] int SetValue(ref PropertyKey key, ref PropVariant value);
+            [PreserveSig] int Commit();
+        }
+
+        [DllImport("shell32.dll")]
+        static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid riid, out IPropertyStore store);
+
+        static string _applied;
+
+        /// <summary>Ajusta a identidade da janela da bandeja ao tema atual. Silencioso: falhas só vão para o log.</summary>
+        public static void Apply(NotifyIcon tray, Store store)
+        {
+            if (!Native.IsWindows || tray == null || store == null) return;
+            try
+            {
+                string key = Theme.AppIconKey;
+                string id = Prefix + key;
+                if (id == _applied) return;
+                IntPtr hwnd = TrayWindow(tray);
+                if (hwnd == IntPtr.Zero) return;
+
+                Directory.CreateDirectory(store.Dir);
+                string png = Path.Combine(store.Dir, "aviso-" + key + ".png");
+                if (!File.Exists(png))
+                    using (var bmp = Theme.AppBitmap(256, Theme.Accent, Theme.IsDark)) bmp.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+
+                using (var root = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Root))
+                {
+                    if (root == null) return;
+                    foreach (var old in root.GetSubKeyNames())
+                        if (old.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase) && !string.Equals(old, id, StringComparison.OrdinalIgnoreCase))
+                            try { root.DeleteSubKeyTree(old); } catch (Exception ex) { CrashLog.Write("Avisos: apagar identidade antiga", ex); }
+                    using (var app = root.CreateSubKey(id))
+                    {
+                        app.SetValue("DisplayName", "Clipora");
+                        app.SetValue("IconUri", png);
+                    }
+                }
+                SetWindowAppId(hwnd, id);
+                _applied = id;
+
+                foreach (var f in Directory.GetFiles(store.Dir, "aviso-*.png")) // PNGs de temas anteriores
+                    if (!string.Equals(f, png, StringComparison.OrdinalIgnoreCase))
+                        try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+            catch (Exception ex) { CrashLog.Write("ERRO ao ajustar o ícone dos avisos", ex); }
+        }
+
+        static IntPtr TrayWindow(NotifyIcon tray)
+        {
+            var field = typeof(NotifyIcon).GetField("window", BindingFlags.NonPublic | BindingFlags.Instance);
+            var window = field == null ? null : field.GetValue(tray) as NativeWindow;
+            return window == null ? IntPtr.Zero : window.Handle;
+        }
+
+        static void SetWindowAppId(IntPtr hwnd, string id)
+        {
+            var iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+            IPropertyStore props;
+            if (SHGetPropertyStoreForWindow(hwnd, ref iid, out props) != 0 || props == null) return;
+            var pkey = new PropertyKey { FormatId = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), PropertyId = 5 }; // PKEY_AppUserModel_ID
+            var value = new PropVariant { Type = 31 /* VT_LPWSTR */, Pointer = Marshal.StringToCoTaskMemUni(id) };
+            try
+            {
+                props.SetValue(ref pkey, ref value);
+                props.Commit();
+            }
+            finally
+            {
+                Marshal.FreeCoTaskMem(value.Pointer);
+                Marshal.ReleaseComObject(props);
+            }
+        }
+    }
 }

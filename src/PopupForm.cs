@@ -1055,6 +1055,7 @@ namespace ClclModerno
             var st = _store.Settings;
             if (st.LastTab >= TabEmoji) { EmojiData.Load(); EmojiData.Touch(); }
             else EmojiData.Preload();
+            EmojiData.Prewarm(); // a aba Emojis/Símbolos já abre com os desenhos coloridos
             SuspendLayout();
             _search.Box.Text = "";
             _histStack.Clear();

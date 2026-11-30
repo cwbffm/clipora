@@ -171,7 +171,18 @@ namespace ClclModerno
         };
 
         static Bitmap _atlas;
-        static bool _atlasLoading;
+        static bool _atlasLoading, _atlasFailed;
+
+        /// <summary>
+        /// Começa a montar a imagem dos emojis em segundo plano (ao abrir a janela), para que a aba Emojis
+        /// ou Símbolos já abra com os desenhos coloridos. Sem uso, a imagem sai da memória em 90 s.
+        /// </summary>
+        public static void Prewarm()
+        {
+            if (_atlas != null || _atlasLoading || _atlasFailed) return;
+            PrepareAtlas();
+            Touch();
+        }
         public static event Action AtlasReady;
 
         // Chamado pela interface. A imagem só é publicada depois de construída.
@@ -193,7 +204,7 @@ namespace ClclModerno
                 _atlas = await System.Threading.Tasks.Task.Run(() => BuildAtlas(tile));
                 Tile = tile;
             }
-            catch (Exception ex) { CrashLog.Write("ERRO ao preparar emojis", ex); return; } // sem o atlas, os emojis aparecem pela fonte
+            catch (Exception ex) { _atlasFailed = true; CrashLog.Write("ERRO ao preparar emojis", ex); return; } // sem o atlas, os emojis aparecem pela fonte
             finally { _atlasLoading = false; }
             if (AtlasReady != null) AtlasReady();
         }
@@ -470,6 +481,15 @@ namespace ClclModerno
                 return;
             }
             var atlas = e.Index < 0 ? null : Atlas;
+            if (atlas == null && e.Index >= 0 && !_atlasFailed)
+            {
+                // a imagem colorida ainda está sendo montada (fração de segundo): um espaço neutro no lugar,
+                // em vez do desenho antigo da fonte do Windows, que trocaria de visual logo em seguida
+                float inset = dest.Width * 0.18f;
+                var ph = RectangleF.Inflate(dest, -inset, -inset);
+                if (ph.Width > 2) Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 22 : 18, Theme.Text), ph, ph.Width * 0.3f);
+                return;
+            }
             if (atlas == null)
             {
                 // Emoji muito novo sem imagem colorida: usa a fonte do sistema

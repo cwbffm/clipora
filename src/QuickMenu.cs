@@ -462,7 +462,7 @@ namespace ClclModerno
             }
 
             if (history.Count == 0)
-                _menu.Items.Add(new MenuRow(RowHeight, I18n.T("O histórico está vazio — copie algo com Ctrl+C")) { Enabled = false });
+                _menu.Items.Add(new MenuRow(RowHeight, I18n.T("O histórico está vazio · copie algo com Ctrl+C")) { Enabled = false });
             int visibleCap = Math.Min(VisibleOf(s), history.Count);
             for (int i = 0; i < visibleCap; i++) _menu.Items.Add(ClipEntry(history[i], i + 1));
             if (history.Count > visibleCap)
@@ -715,7 +715,7 @@ namespace ClclModerno
         void PopulateTemplates(ToolStripMenuItem root)
         {
             var tps = _store.Templates;
-            if (tps.Count == 0) { root.DropDownItems.Add(new MenuRow(RowHeight, I18n.T("Nenhum modelo — crie na janela completa")) { Enabled = false }); return; }
+            if (tps.Count == 0) { root.DropDownItems.Add(new MenuRow(RowHeight, I18n.T("Nenhum modelo · crie na janela completa")) { Enabled = false }); return; }
             var paths = tps.Select(t => new KeyValuePair<string, Template>((t.Folder ?? "").Trim('/'), t));
             PopulateTemplateFolder(root, paths);
         }
