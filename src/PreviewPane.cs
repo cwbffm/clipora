@@ -361,7 +361,25 @@ namespace ClclModerno
                 using (var pen = new Pen(WStyle.Hairline, 1f)) g.DrawPath(pen, path);
             }
             var inner = Rectangle.Inflate(r, -Theme.S(14), -Theme.S(14));
-            TextRenderer.DrawText(g, text, mono ? Theme.Mono : WStyle.Font(13f, false), inner, Theme.Blend(Theme.Text, Theme.SubText, 0.12f),
+            var ink = Theme.Blend(Theme.Text, Theme.SubText, 0.12f);
+            if (mono)
+            {
+                // código não quebra no meio da expressão: cada linha fica numa linha, e a que não cabe termina em "…"
+                int lineH = TextRenderer.MeasureText(g, "Ag", Theme.Mono, Size.Empty, TextFormatFlags.NoPadding).Height;
+                int y = inner.Y;
+                var lines = text.Replace("\r\n", "\n").Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    bool last = y + lineH * 2 > inner.Bottom && i < lines.Length - 1;
+                    string line = last ? "…" : lines[i];
+                    TextRenderer.DrawText(g, line, Theme.Mono, new Rectangle(inner.X, y, inner.Width, lineH), ink,
+                        TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.ExpandTabs | TextFormatFlags.NoPadding);
+                    y += lineH;
+                    if (last || y + lineH > inner.Bottom) break;
+                }
+                return;
+            }
+            TextRenderer.DrawText(g, text, WStyle.Font(13f, false), inner, ink,
                 TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.TextBoxControl | TextFormatFlags.ExpandTabs);
         }
 
@@ -381,19 +399,25 @@ namespace ClclModerno
         /// <summary>Topo da prévia no estilo do design: "PRÉVIA", fichas (tipo, programa, quando) e um título opcional.</summary>
         int Chips(Graphics g, ClipItem it, string typeLabel, string title, Rectangle a)
         {
-            WorkspaceSidebar.DrawSpaced(g, I18n.T("PRÉVIA"), WStyle.Font(11f, true), Theme.Faint, new Rectangle(a.X, a.Y, a.Width, Theme.S(16)));
+            WorkspaceSidebar.DrawSpaced(g, I18n.T("PRÉVIA"), WStyle.Font(11f, true), WStyle.Label, new Rectangle(a.X, a.Y, a.Width, Theme.S(16)));
             int x = a.X, y = a.Y + Theme.S(26), h = Theme.S(22);
             var f = WStyle.Font(11.5f, false);
             var chips = new List<KeyValuePair<string, Color>>();
             chips.Add(new KeyValuePair<string, Color>(WStyle.Nice(typeLabel), it.Type.Filter == "texto" ? Theme.Accent : it.Type.Color));
             if (!string.IsNullOrEmpty(it.Source)) chips.Add(new KeyValuePair<string, Color>(it.Source, Color.Empty));
-            chips.Add(new KeyValuePair<string, Color>(PopupForm.TimeAgo(it.Time), Color.Empty));
+            // o mesmo formato de tempo da lista ("50 min", "3 h")
+            string when = WStyle.ShortAgo(it.Time);
+            chips.Add(new KeyValuePair<string, Color>(when, Color.Empty));
             foreach (var chip in chips)
             {
                 bool tinted = !chip.Value.IsEmpty;
                 var cf = tinted ? WStyle.Font(11.5f, true) : f;
                 int w = TextRenderer.MeasureText(g, chip.Key, cf, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(18);
-                if (x + w > a.Right && x > a.X) { x = a.X; y += h + Theme.S(6); }
+                if (x + w > a.Right && x > a.X)
+                {
+                    if (ReferenceEquals(chip.Key, when)) break; // o tempo já aparece na lista: não ganha uma linha só para ele
+                    x = a.X; y += h + Theme.S(6);
+                }
                 w = Math.Min(w, a.Width);
                 var r = new RectangleF(x, y, w, h);
                 using (var path = WStyle.Round(r, h / 2f))

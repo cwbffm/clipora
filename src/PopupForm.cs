@@ -799,7 +799,7 @@ namespace ClclModerno
             }
         }
         int MinNavWidth { get { return NavWidth; } }
-        int MinListWidth { get { return Math.Max(Theme.S(250), (_chips != null ? _chips.MinIconWidth : 0) + Theme.S(16)); } }
+        int MinListWidth { get { return Math.Max(Theme.S(360), (_chips != null ? _chips.MinIconWidth : 0) + Theme.S(16)); } }
         int MinPreviewWidth { get { return Theme.S(250); } }
         int MaxPreviewWidth
         {

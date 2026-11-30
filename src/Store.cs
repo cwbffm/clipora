@@ -333,7 +333,7 @@ namespace ClclModerno
             if (k == System.Windows.Forms.Keys.PrintScreen) ks = "Print Screen";
             if (key == 0) return I18n.T("(nenhum)");
             parts.Add(ks);
-            return string.Join(" + ", parts);
+            return string.Join("+", parts);
         }
     }
 

@@ -38,6 +38,8 @@ namespace ClclModerno
 
         // cores do design, adaptadas ao tema (claro ou escuro)
         public static Color Muted { get { return Theme.Blend(Theme.Text, Theme.SubText, 0.55f); } }
+        /// <summary>Rótulos de seção em maiúsculas pequenas: tom secundário, com contraste de pelo menos 4,5:1.</summary>
+        public static Color Label { get { return Theme.SubText; } }
         public static Color HoverFill { get { return Theme.IsDark ? Color.FromArgb(13, 255, 255, 255) : Color.FromArgb(12, 0, 0, 0); } }
         public static Color ButtonHover { get { return Theme.IsDark ? Color.FromArgb(18, 255, 255, 255) : Color.FromArgb(16, 0, 0, 0); } }
         public static Color Hairline { get { return Theme.IsDark ? Color.FromArgb(18, 255, 255, 255) : Color.FromArgb(22, 0, 0, 0); } }
@@ -521,8 +523,7 @@ namespace ClclModerno
                     need = Math.Max(need, TextRenderer.MeasureText(s ?? "", item, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(86));
                 foreach (var t in Types)
                     need = Math.Max(need, TextRenderer.MeasureText(t.Name ?? "", WStyle.Font(13f, false), Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(80));
-                need = Math.Max(need, TextRenderer.MeasureText(I18n.T("ÁREA DE TRANSFERÊNCIA"), WStyle.Font(11f, true), Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(44));
-                need = Math.Max(need, TextRenderer.MeasureText(I18n.F("{0} abre o menu rápido", Hotkey), WStyle.Font(12f, false), Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(44));
+                need = Math.Max(need, TextRenderer.MeasureText(StatusTitle, WStyle.Font(13f, true), Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(60));
                 return need;
             }
         }
@@ -545,25 +546,34 @@ namespace ClclModerno
             var theme = new Rectangle(gear.Left - Theme.S(6) - btn, rowY, btn, btn);
             _hits.Add(new Hit { Kind = Kind.Settings, Bounds = gear });
             _hits.Add(new Hit { Kind = Kind.Theme, Bounds = theme });
-            int cardH = Theme.S(76);
-            var card = new Rectangle(Theme.S(12), rowY - Theme.S(8) - cardH, Math.Max(1, w - Theme.S(24)), cardH);
-            _hits.Add(new Hit { Kind = Kind.Status, Bounds = card });
+            // Status em uma linha só (o rodapé da janela já mostra os atalhos). Nas Configurações ele some
+            // para as páginas caberem.
+            int middleBottom = rowY - Theme.S(8);
+            if (!SettingsMode)
+            {
+                int cardH = Theme.S(38);
+                var card = new Rectangle(Theme.S(12), rowY - Theme.S(8) - cardH, Math.Max(1, w - Theme.S(24)), cardH);
+                _hits.Add(new Hit { Kind = Kind.Status, Bounds = card });
+                middleBottom = card.Top - Theme.S(6);
+            }
 
             // meio: itens, seções e filtros (rola se faltar altura)
-            _middle = new Rectangle(0, Theme.S(62), w, Math.Max(0, card.Top - Theme.S(10) - Theme.S(62)));
+            _middle = new Rectangle(0, Theme.S(62), w, Math.Max(0, middleBottom - Theme.S(62)));
             int y = _middle.Top;
+            // nas Configurações as linhas ficam um pouco mais baixas para as 7 páginas caberem sem rolar
+            int navH = Theme.S(SettingsMode ? 32 : 36), navStep = Theme.S(SettingsMode ? 36 : 40);
             for (int i = 0; i < Items.Length; i++)
             {
-                _hits.Add(new Hit { Kind = Kind.Nav, Index = i, Bounds = new Rectangle(x, y, rw, Theme.S(36)), Scrolls = true });
-                y += Theme.S(40);
+                _hits.Add(new Hit { Kind = Kind.Nav, Index = i, Bounds = new Rectangle(x, y, rw, navH), Scrolls = true });
+                y += navStep;
             }
             if (SettingsMode)
             {
                 y += Theme.S(32);
                 for (int i = 0; i < SettingsPages.Length; i++)
                 {
-                    _hits.Add(new Hit { Kind = Kind.Page, Index = i, Bounds = new Rectangle(x, y, rw, Theme.S(34)), Scrolls = true });
-                    y += Theme.S(38);
+                    _hits.Add(new Hit { Kind = Kind.Page, Index = i, Bounds = new Rectangle(x, y, rw, Theme.S(32)), Scrolls = true });
+                    y += Theme.S(35);
                 }
             }
             else if (ShowFilters)
@@ -638,7 +648,7 @@ namespace ClclModerno
             {
                 case Kind.Theme: return I18n.T(Theme.IsDark ? "Mudar para o modo claro" : "Mudar para o modo escuro");
                 case Kind.Settings: return I18n.T("Configurações");
-                case Kind.Status: return I18n.T(Paused ? "Clique para retomar a captura" : "Clique para pausar a captura");
+                case Kind.Status: return I18n.T(Paused ? "Clique para retomar a captura" : "Clique para pausar a captura") + "\n" + I18n.F("{0} abre o menu rápido", Hotkey);
                 case Kind.Type: return h.Key == FilterKey ? I18n.T("Clique de novo para mostrar tudo") : I18n.T("Arraste para mudar a ordem · botão direito: personalizar");
                 case Kind.Pinned: return FilterKey == PinnedKey ? I18n.T("Clique de novo para mostrar tudo") : "";
             }
@@ -772,11 +782,14 @@ namespace ClclModerno
             g.Restore(state);
             if (_scrollMax > 0)
             {
-                // indica que há mais itens: barrinha fina à direita
+                // indica que há mais itens: barrinha à direita e um esmaecido na borda que esconde conteúdo
                 float track = _middle.Height, total = track + _scrollMax;
                 float thumb = Math.Max(Theme.S(24), track * track / total);
                 float ty = _middle.Top + (track - thumb) * _scroll / _scrollMax;
-                Theme.FillRound(g, WStyle.SoftLine, new RectangleF(Width - Theme.S(5), ty, Theme.S(3), thumb), Theme.Sf(1.5f));
+                Theme.FillRound(g, Theme.Blend(Theme.Surface, Theme.SubText, 0.55f), new RectangleF(Width - Theme.S(6), ty, Theme.S(3), thumb), Theme.Sf(1.5f));
+                int fade = Theme.S(28);
+                if (_scroll < _scrollMax) FadeEdge(g, new Rectangle(0, _middle.Bottom - fade, Width - Theme.S(8), fade), false);
+                if (_scroll > 0) FadeEdge(g, new Rectangle(0, _middle.Top, Width - Theme.S(8), fade), true);
             }
 
             foreach (var h in _hits)
@@ -790,10 +803,18 @@ namespace ClclModerno
                 new Rectangle(Theme.S(18), themeHit.Bounds.Top, Math.Max(1, themeHit.Bounds.Left - Theme.S(22)), themeHit.Bounds.Height));
         }
 
+        void FadeEdge(Graphics g, Rectangle r, bool top)
+        {
+            if (r.Width <= 0 || r.Height <= 0) return;
+            Color solid = Color.FromArgb(Theme.Glass ? 200 : 255, Theme.Surface), clear = Color.FromArgb(0, Theme.Surface);
+            using (var b = new LinearGradientBrush(new Rectangle(r.X, r.Y - 1, r.Width, r.Height + 2), top ? solid : clear, top ? clear : solid, 90f))
+                g.FillRectangle(b, r);
+        }
+
         void Section(Graphics g, string text, int y)
         {
             var r = new Rectangle(Theme.S(20), y + Theme.S(12), Math.Max(1, Width - Theme.S(30)), Theme.S(18));
-            DrawSpaced(g, text, WStyle.Font(11f, true), Theme.Faint, r);
+            DrawSpaced(g, text, WStyle.Font(11f, true), WStyle.Label, r);
         }
 
         /// <summary>Texto em maiúsculas com espaçamento entre letras (como as seções do design).</summary>
@@ -888,12 +909,13 @@ namespace ClclModerno
                 using (var pen = new Pen(WStyle.Hairline, 1f)) g.DrawPath(pen, path);
             }
             int x = r.X + Theme.S(12), w = Math.Max(1, r.Width - Theme.S(24));
-            Theme.Text1(g, I18n.T("Área de transferência"), WStyle.Font(12.5f, true), Theme.SubText, new Rectangle(x, r.Y + Theme.S(9), w, Theme.S(18)));
-            int rowY = r.Y + Theme.S(29);
-            WStyle.Dot(g, new PointF(x + Theme.Sf(4), rowY + Theme.S(9)), Paused ? WStyle.Warn : WStyle.Ok, Theme.Sf(8));
-            Theme.Text1(g, StatusTitle, WStyle.Font(13f, true), Theme.Text, new Rectangle(x + Theme.S(16), rowY, w - Theme.S(16), Theme.S(18)));
-            Theme.Text1(g, Paused ? I18n.T("Clique para retomar") : I18n.F("{0} abre o menu rápido", Hotkey), WStyle.Font(12f, false), Theme.SubText,
-                new Rectangle(x, rowY + Theme.S(20), w, Theme.S(18)));
+            WStyle.Dot(g, new PointF(x + Theme.Sf(4), r.Y + r.Height / 2f), Paused ? WStyle.Warn : WStyle.Ok, Theme.Sf(8));
+            string action = I18n.T(Paused ? "Retomar" : "Pausar");
+            var small = WStyle.Font(12f, false);
+            int aw = TextRenderer.MeasureText(g, action, small, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(2);
+            bool showAction = hov && aw + Theme.S(80) < w;
+            Theme.Text1(g, StatusTitle, WStyle.Font(13f, true), Theme.Text, new Rectangle(x + Theme.S(16), r.Y, w - Theme.S(16) - (showAction ? aw + Theme.S(8) : 0), r.Height));
+            if (showAction) Theme.Text1(g, action, small, Theme.AccentText, new Rectangle(r.Right - Theme.S(12) - aw, r.Y, aw, r.Height));
         }
 
         void IconButton(Graphics g, Hit h, string icon, bool active)
@@ -1029,7 +1051,7 @@ namespace ClclModerno
             if (showRight) Draw(g, right, label, Theme.SubText, Width - pad - rightWidth, rightWidth, h);
         }
 
-        // "Alt + C" vira "Alt+C": o atalho fica num bloco só
+        // "Alt+C" vira "Alt+C": o atalho fica num bloco só
         static string Compact(string hotkey) { return hotkey.Replace(" + ", "+").Trim(); }
     }
 }

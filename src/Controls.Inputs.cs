@@ -312,7 +312,7 @@ namespace ClclModerno
                     var icon = new Rectangle(mini.Left + Theme.S(3), mini.Top + Theme.S(1), Theme.S(14), Theme.S(14));
                     Theme.Glyph(g, "\uE72E", icon, sel ? Theme.AccentText : Theme.SubText, Theme.IconSmall);
                 }
-                TextRenderer.DrawText(g, I18n.T(Theme.PresetNames[preset]), sel ? Theme.SmallBold : Theme.Small,
+                TextRenderer.DrawText(g, I18n.T(Theme.PresetNames[preset]), WStyle.Font(12.5f, sel),
                     new Rectangle(labelX, mini.Bottom + Theme.S(2), Math.Max(1, r.Right - labelX - Theme.S(4)), r.Bottom - mini.Bottom - Theme.S(3)),
                     sel ? Theme.AccentText : Theme.SubText,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
@@ -356,6 +356,7 @@ namespace ClclModerno
         protected override void OnMouseDown(MouseEventArgs e) { _down = true; Invalidate(); }
         protected override void OnMouseUp(MouseEventArgs e) { _down = false; Invalidate(); }
         protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
+        protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Cursor = Enabled ? Cursors.Hand : Cursors.Default; Invalidate(); }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -755,7 +756,7 @@ namespace ClclModerno
             if (e.Shift) m |= Native.MOD_SHIFT;
             if (Native.GetAsyncKeyStateSafe(0x5B) || Native.GetAsyncKeyStateSafe(0x5C)) m |= Native.MOD_WIN;
             bool standalone = k == Keys.PrintScreen || (k >= Keys.F13 && k <= Keys.F24) || k == Keys.Pause || k == Keys.Scroll;
-            if (m == 0 && !standalone) { Text = I18n.T("Use Ctrl, Alt, Shift ou Win + tecla"); return; }
+            if (m == 0 && !standalone) { Text = I18n.T("Use Ctrl, Alt, Shift ou Win+tecla"); return; }
             SetValue(m, (int)k);
         }
         protected override void OnKeyUp(KeyEventArgs e)

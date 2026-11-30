@@ -106,7 +106,7 @@ namespace ClclModerno
         public List<object> Items = new List<object>();
         public int ItemHeight = 44;
         public int ExtraRowGap;
-        // seleção múltipla (Ctrl/Shift + clique), na ordem em que foi feita
+        // seleção múltipla (Ctrl/Shift+clique), na ordem em que foi feita
         public bool AllowMulti;
         public readonly List<object> Multi = new List<object>();
         public event Action MultiChanged;
@@ -622,7 +622,7 @@ namespace ClclModerno
                     Theme.Text1(g, Placeholder, Theme.Ui, Theme.Faint, new Rectangle(Theme.S(33), 0, Width, Height));
                 if (ShowShortcutBadge && Box.Text.Length == 0 && Width > Theme.S(200))
                 {
-                    string key = "Ctrl + K";
+                    string key = "Ctrl+K";
                     var kf = WStyle.Font(11f, false);
                     int kw = TextRenderer.MeasureText(g, key, kf, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(12);
                     var kr = new RectangleF(Width - kw - Theme.S(10), (Height - Theme.S(20)) / 2f, kw, Theme.S(20));
@@ -790,15 +790,18 @@ namespace ClclModerno
         {
             get
             {
-                int need = Pad + CaptureFullWidth + Theme.S(25) + Tools.Length * Btn + (Tools.Length - 1) * Theme.S(8) + Theme.S(16)
-                    + Theme.S(200) + Theme.S(16) + Btn * 3 + Theme.S(8) + Pad;
+                // a busca precisa de uns 240 px para mostrar a dica e o Ctrl+K; antes disso o botão vira só ícone
+                int need = Pad + CaptureFullWidth + Theme.S(25) + Tools.Length * Btn + (Tools.Length - 1) * Theme.S(8) + DeleteGap + Theme.S(16)
+                    + Theme.S(240) + Theme.S(16) + Btn * 3 + Theme.S(8) + Pad;
                 return Width < need;
             }
         }
         // mesma altura e cantos dos botões de ícone ao lado, para a barra ficar alinhada
         Rectangle CaptureRect { get { return Icon(Pad).Width == Btn ? new Rectangle(Pad, (Height - Btn) / 2, CaptureCompact ? Btn : CaptureFullWidth, Btn) : Rectangle.Empty; } }
         int SeparatorX { get { return CaptureRect.Right + Theme.S(12); } }
-        Rectangle ToolRect(int i) { return Icon(SeparatorX + Theme.S(13) + i * (Btn + Theme.S(8))); }
+        // Excluir fica afastado de Salvar, com uma divisória, para não ser clicado por engano
+        int DeleteGap { get { return Theme.S(17); } }
+        Rectangle ToolRect(int i) { return Icon(SeparatorX + Theme.S(13) + i * (Btn + Theme.S(8)) + (Tools[i] == "delete" ? DeleteGap : 0)); }
 
         /// <summary>Espaço reservado à busca (à direita, antes dos botões da janela).</summary>
         public Rectangle SearchSlot
@@ -907,9 +910,16 @@ namespace ClclModerno
             }
             else
             {
+                // Capturar é ação secundária: contorno na cor de destaque. O verde cheio fica só para Colar.
                 var cr = CaptureRect;
-                WStyle.PrimaryButton(g, new RectangleF(cr.X + 0.5f, cr.Y + 0.5f, cr.Width - 1, cr.Height - 1), _hover == "capture", _down == "capture", false, Theme.Sf(9));
-                var ink = WStyle.OnPrimary;
+                using (var path = WStyle.Round(new RectangleF(cr.X + 0.5f, cr.Y + 0.5f, cr.Width - 1, cr.Height - 1), Theme.Sf(9)))
+                {
+                    Color fill = _down == "capture" ? Color.FromArgb(Theme.IsDark ? 70 : 52, Theme.Accent)
+                        : _hover == "capture" ? WStyle.AccentSoft : Color.FromArgb(Theme.IsDark ? 18 : 12, Theme.Accent);
+                    using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+                    using (var pen = new Pen(_hover == "capture" ? Theme.Accent : WStyle.AccentLine, 1f)) g.DrawPath(pen, path);
+                }
+                var ink = Theme.AccentText;
                 int icon = Theme.S(14);
                 if (CaptureCompact) WIcons.Draw(g, "camera", new Rectangle(cr.X + (cr.Width - icon) / 2, cr.Y + (cr.Height - icon) / 2, icon, icon), ink, 2.2f);
                 else
@@ -919,6 +929,10 @@ namespace ClclModerno
                 }
                 using (var pen = new Pen(WStyle.SoftLine, 1f))
                     g.DrawLine(pen, SeparatorX, Height / 2 - Theme.S(10), SeparatorX, Height / 2 + Theme.S(10));
+                var del = ToolRect(Tools.Length - 1);
+                int delSep = del.Left - Theme.S(4) - DeleteGap / 2;
+                using (var pen = new Pen(WStyle.SoftLine, 1f))
+                    g.DrawLine(pen, delSep, Height / 2 - Theme.S(10), delSep, Height / 2 + Theme.S(10));
                 string[] icons = { "paste", "pin", "save", "trash" };
                 for (int i = 0; i < Tools.Length; i++)
                     IconButton(g, ToolRect(i), icons[i], Tools[i], Enabled.Contains(Tools[i]), Tools[i] == "delete", Tools[i] == "pin" && PinActive && Enabled.Contains("pin"));

@@ -170,7 +170,7 @@ namespace ClclModerno
             _prevKey.SetValue(s.PrevMods, s.PrevKey);
             y = Row(pg, y, "Colar o item anterior", "Em qualquer programa: cola o penúltimo item copiado. Aperte de novo para voltar mais um.", _prevKey, Theme.S(170));
             _winC.Checked = s.WinCHotkey;
-            y = Row(pg, y, "Atalho extra Win + C", "Quando ligado, Win+C abre o Clipora. Ao desligar, o atalho volta ao Windows.", _winC, 0);
+            y = Row(pg, y, "Atalho extra Win+C", "Quando ligado, Win+C abre o Clipora. Ao desligar, o atalho volta ao Windows.", _winC, 0);
             y = SectionTitle(pg, y, "Comportamento da janela");
             _pos.Options = I18n.TA(new[] { "Mouse", "Cursor de texto", "Centro", "Onde deixei" });
             _pos.Selected = s.PopupPos;
@@ -391,7 +391,7 @@ namespace ClclModerno
             pg = _pages[3]; y = PageTitle(pg, "Histórico e privacidade");
             HeroBanner heroPriv;
             y = Hero(pg, y, s.ProtectSecrets ? "Proteção de segredos ativa" : "Histórico criptografado",
-                "Salvo localmente com criptografia DPAPI vinculada à sua conta do Windows.", "DPAPI", out heroPriv);
+                "Salvo só neste computador, criptografado com a sua conta do Windows.", "", out heroPriv);
             _age.Minimum = 0; _age.Maximum = 3650; _age.Value = Math.Max(0, Math.Min(3650, s.MaxAgeDays));
             StyleNum(_age);
             y = Row(pg, y, "Apagar itens depois de (dias)", "0 = nunca. Itens fixados nunca são apagados.", _age, Theme.S(90));
@@ -507,15 +507,17 @@ namespace ClclModerno
             pg = _pages[5]; y = PageTitle(pg, "Captura de tela");
             HeroBanner heroSnip;
             y = Hero(pg, y, I18n.F("{0} configurado", Settings.HotkeyToText(s.SnipMods, s.SnipKey)),
-                "Um clique captura a janela; arraste para área livre com anotações no estilo Lightshot.", "Lightshot", out heroSnip);
+                "Um clique captura a janela; arraste para escolher uma área e fazer anotações.", "", out heroSnip);
             _snipKey.SetValue(s.SnipMods, s.SnipKey);
             y = Row(pg, y, "Atalho de captura", "Clique no campo e pressione a tecla desejada.", _snipKey, Theme.S(170));
-            var usePrt = new DarkButton { Text = I18n.T("Usar Print Screen"), Font = Theme.Small };
-            usePrt.SetBounds(Theme.S(28), y, Theme.S(150), Theme.S(32));
+            // botões com a mesma fonte do resto da tela e largura pelo texto (no idioma atual)
+            var buttonFont = WStyle.Font(12.5f, false);
+            var usePrt = new DarkButton { Text = I18n.T("Usar Print Screen"), Font = buttonFont };
+            usePrt.SetBounds(Theme.S(28), y, Math.Max(Theme.S(150), TextRenderer.MeasureText(usePrt.Text, buttonFont).Width + Theme.S(28)), Theme.S(34));
             usePrt.Click += (o, e) => _snipKey.SetValue(0, 0x2C);
 
-            var restorePrt = new DarkButton { Text = I18n.T("Restaurar no Windows"), AccessibleName = I18n.T("Restaurar Print Screen do Windows"), Font = Theme.Small };
-            restorePrt.SetBounds(usePrt.Right + Theme.S(10), y, Theme.S(140), Theme.S(32));
+            var restorePrt = new DarkButton { Text = I18n.T("Restaurar no Windows"), AccessibleName = I18n.T("Restaurar Print Screen do Windows"), Font = buttonFont };
+            restorePrt.SetBounds(usePrt.Right + Theme.S(10), y, Math.Max(Theme.S(150), TextRenderer.MeasureText(restorePrt.Text, buttonFont).Width + Theme.S(28)), Theme.S(34));
             restorePrt.Click += (o, e) =>
             {
                 try
@@ -566,7 +568,7 @@ namespace ClclModerno
                 "Itens extras entram automaticamente no submenu lateral “Mais histórico ›”.", s.HotkeyText, out heroQuick);
 
             y = SectionTitle(pg, y, "Atalho de abertura");
-            _mHotPreset.Options = I18n.TA(new[] { "Alt + C (padrão)", "Ctrl + Shift + V", "Alt + V", "Personalizado" });
+            _mHotPreset.Options = I18n.TA(new[] { "Alt+C (padrão)", "Ctrl+Shift+V", "Alt+V", "Personalizado" });
             var hotPresets = new[]
             {
                 new[] { Native.MOD_ALT, 0x43 },
@@ -616,8 +618,8 @@ namespace ClclModerno
             _prevKey.ValueChanged += (o, e) => syncAllHotkeys(_hotkey.Mods, _hotkey.Key);
             _snipKey.ValueChanged += (o, e) => syncAllHotkeys(_hotkey.Mods, _hotkey.Key);
             _rebindLang.Add(() => syncAllHotkeys(_hotkey.Mods, _hotkey.Key)); // textos montados com o atalho seguem o idioma novo
-            y = Block(pg, y, "Estilo de atalho para abrir", "O padrão é Alt + C. Escolha um atalho rápido ou defina o seu sem conflitar com outros comandos.", _mHotPreset);
-            y = Row(pg, y, "Tecla personalizada", "Clique no campo e pressione a combinação desejada (ex.: Alt + C, Ctrl + Q…).", _mHotkey, Theme.S(170));
+            y = Block(pg, y, "Estilo de atalho para abrir", "O padrão é Alt+C. Escolha um atalho rápido ou defina o seu sem conflitar com outros comandos.", _mHotPreset);
+            y = Row(pg, y, "Tecla personalizada", "Clique no campo e pressione a combinação desejada (ex.: Alt+C, Ctrl+Q…).", _mHotkey, Theme.S(170));
             hotStatus.SetBounds(Theme.S(32), y - Theme.S(4), pg.Width - Theme.S(80), Theme.S(22));
             hotStatus.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             pg.Controls.Add(hotStatus); y += Theme.S(30);
@@ -889,8 +891,27 @@ namespace ClclModerno
             ok.Click += (o, e) => Complete(true);
             cancel.Click += (o, e) => Complete(false);
             ok.Anchor = cancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            // Salvar só fica ativo quando algo mudou; ao lado, o aviso de alterações pendentes
+            var pending = MakeLabel(I18n.T("Alterações não salvas"), WStyle.Font(12.5f, false), "sub");
+            pending.TextAlign = ContentAlignment.MiddleRight;
+            pending.SetBounds(Theme.S(16), Theme.S(14), Math.Max(1, cancel.Left - Theme.S(28)), Theme.S(36));
+            pending.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pending.Visible = false;
+            _rebindLang.Add(() => pending.Text = I18n.T("Alterações não salvas"));
+            _bar.Controls.Add(pending);
             _bar.Controls.Add(ok); _bar.Controls.Add(cancel);
             Controls.Add(_bar);
+            ok.Enabled = false;
+            var dirtyWatch = new Timer { Interval = 400 };
+            dirtyWatch.Tick += (o, e) =>
+            {
+                if (_finished || _openedValues == null || !Visible) return;
+                bool dirty = HasChanges;
+                if (ok.Enabled != dirty) ok.Enabled = dirty;
+                if (pending.Visible != dirty) pending.Visible = dirty;
+            };
+            dirtyWatch.Start();
+            Disposed += (o, e) => dirtyWatch.Dispose();
 
             _navSplit.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             _navSplit.Dragged += dx =>
@@ -982,10 +1003,20 @@ namespace ClclModerno
             return _store.SettingsText(values);
         }
 
+        /// <summary>Algo mudou desde que as Configurações abriram (Salvar fica ativo).</summary>
+        bool HasChanges
+        {
+            get
+            {
+                try { return BackupRestored || ClearRequested || SyncChanged || EditableValues() != _openedValues; }
+                catch { return true; } // na dúvida, deixa salvar
+            }
+        }
+
         internal void LeavePage()
         {
             if (_finished || _backupBusy) return;
-            if (BackupRestored || ClearRequested || SyncChanged || EditableValues() != _openedValues)
+            if (HasChanges)
             {
                 GoBack();
                 return;
@@ -1031,15 +1062,16 @@ namespace ClclModerno
             var h = new HeroBanner { TitleText = I18n.T(title), DescText = I18n.T(desc), BadgeText = I18n.T(badge) };
             hero = h;
             _rebindLang.Add(() => h.Set(I18n.T(title), I18n.T(desc), I18n.T(badge)));
-            h.SetBounds(Theme.S(28), y, w, Theme.S(62));
+            h.SetBounds(Theme.S(28), y, w, h.PreferredHeight(w));
             h.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             p.Controls.Add(h);
+            _autoHeight[h] = h.PreferredHeight; // descrição em até 2 linhas, sem corte
             return h.Bottom + Theme.S(12);
         }
 
         int SectionTitle(Panel page, int y, string title)
         {
-            var label = MakeLabel(I18n.T(title).ToUpperInvariant(), Theme.BadgeFont, "faint");
+            var label = MakeLabel(I18n.T(title).ToUpperInvariant(), WStyle.Font(11f, true), "sub");
             _rebindLang.Add(() => label.Text = I18n.T(title).ToUpperInvariant());
             label.SetBounds(Theme.S(28), y + Theme.S(4), page.ClientSize.Width - Theme.S(76), Theme.S(20));
             label.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;

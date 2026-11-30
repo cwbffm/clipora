@@ -1,6 +1,14 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.96
+-------------
+• Janela principal revisada: lista com largura mínima, busca que não some na janela estreita, tipos com indicação de rolagem e status da captura numa linha só.
+• Capturar tela virou botão secundário (o destaque fica com Colar) e Excluir ganhou uma divisória para não ser clicado por engano.
+• Prévia de código sem quebra no meio da expressão, mesmo formato de tempo da lista e atalhos escritos sempre como Alt+C.
+• Configurações: todas as páginas cabem na lateral, avisos de estado sem aparência de botão, descrições inteiras, sem termos técnicos e com fontes maiores.
+• Salvar só fica ativo quando há alterações, com o aviso de alterações não salvas, e rótulos de seção com mais contraste.
+
 Versão 1.0.95
 -------------
 • Rodapé de status da janela principal corrigido em todos os idiomas: os textos não são mais cortados com reticências, os atalhos aparecem em destaque e, sem espaço, os itens menos importantes saem inteiros.
