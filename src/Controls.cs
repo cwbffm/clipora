@@ -564,6 +564,13 @@ namespace ClclModerno
         public bool ShowShortcutBadge;
         public bool SuppressNativeCue;
         public bool GhostBorder;
+        bool _toolbar;
+        /// <summary>Estilo da barra superior: campo escuro de 34 px, borda fina e atalho "Ctrl K".</summary>
+        public bool ToolbarStyle
+        {
+            get { return _toolbar; }
+            set { _toolbar = value; Box.Tag = value ? "searchInset" : (_panelStyle ? "searchInput" : null); Box.BackColor = value ? WStyle.SearchFill : (_panelStyle ? Theme.Surface2 : Theme.Surface); LayoutBox(); Invalidate(); }
+        }
 
         public SearchBox(bool panelStyle = false)
         {
@@ -584,9 +591,9 @@ namespace ClclModerno
 
         void LayoutBox()
         {
-            int left = Theme.S(40);
+            int left = Theme.S(_toolbar ? 33 : 40);
             int right = Theme.S(14);
-            if (_panelStyle && ShowShortcutBadge && !Box.Focused && Box.TextLength == 0 && Width > Theme.S(260))
+            if (_panelStyle && ShowShortcutBadge && !Box.Focused && Box.TextLength == 0 && Width > Theme.S(_toolbar ? 200 : 260))
                 right = Theme.S(64);
             Box.SetBounds(left, (Height - Box.PreferredHeight) / 2, Math.Max(1, Width - left - right), Box.PreferredHeight);
         }
@@ -605,6 +612,26 @@ namespace ClclModerno
             Theme.Smooth(g);
             var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
             Theme.FillRound(g, Box.BackColor, r, Theme.Sf(10));
+            if (_toolbar)
+            {
+                using (var pen = new Pen(Box.Focused ? WStyle.AccentLine : Theme.Blend(Box.BackColor, Theme.Text, Theme.IsDark ? 0.12f : 0.16f), Box.Focused ? Theme.Sf(1.5f) : 1f))
+                using (var path = WStyle.Round(r, Theme.Sf(10))) g.DrawPath(pen, path);
+                int icon = Theme.S(15);
+                WIcons.Draw(g, "search", new Rectangle(Theme.S(11), (Height - icon) / 2, icon, icon), Theme.Faint);
+                if (!Native.IsWindows && Box.Text.Length == 0)
+                    Theme.Text1(g, Placeholder, Theme.Ui, Theme.Faint, new Rectangle(Theme.S(33), 0, Width, Height));
+                if (ShowShortcutBadge && !Box.Focused && Box.Text.Length == 0 && Width > Theme.S(200))
+                {
+                    string key = "Ctrl K";
+                    var kf = WStyle.Font(11f, false);
+                    int kw = TextRenderer.MeasureText(g, key, kf, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(12);
+                    var kr = new RectangleF(Width - kw - Theme.S(10), (Height - Theme.S(20)) / 2f, kw, Theme.S(20));
+                    using (var pen = new Pen(Theme.Blend(Box.BackColor, Theme.Text, Theme.IsDark ? 0.16f : 0.2f), 1f))
+                    using (var path = WStyle.Round(kr, Theme.Sf(6))) g.DrawPath(pen, path);
+                    TextRenderer.DrawText(g, key, kf, Rectangle.Round(kr), Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                }
+                return;
+            }
             if (Box.Focused)
                 Theme.DrawRound(g, Theme.Accent, r, Theme.Sf(10), Theme.Sf(1.8f));
             else if (!GhostBorder)
@@ -719,64 +746,145 @@ namespace ClclModerno
     }
 
     /// <summary>Barra do topo da janela rápida: arraste para mover, maximize ou feche.</summary>
+    /// <summary>
+    /// Barra superior da janela (cartão de vidro): "Capturar tela", ações do item selecionado, espaço da busca
+    /// e os botões da janela. Com as Configurações abertas mostra a seta Voltar e o título. A área vazia arrasta a janela.
+    /// </summary>
     internal class PopupHeader : PaintedControl
     {
         public string Caption = "Clipora";
-        public event Action CloseClicked, MaximizeClicked, MinimizeClicked, DragStarting, BackClicked;
+        public event Action CloseClicked, MaximizeClicked, MinimizeClicked, DragStarting, BackClicked, CaptureClicked;
+        public event Action<string> ToolClicked;
         bool _showBack;
-        /// <summary>Mostra a seta ← no lugar do logotipo (Configurações abertas: volta ao histórico).</summary>
-        public bool ShowBack { get { return _showBack; } set { if (_showBack == value) return; _showBack = value; _hover = -1; Invalidate(); } }
-        Rectangle BackRect
+        /// <summary>Configurações abertas: seta Voltar e título no lugar das ferramentas.</summary>
+        public bool ShowBack { get { return _showBack; } set { if (_showBack == value) return; _showBack = value; _hover = null; Invalidate(); } }
+        public bool Maximized;
+        /// <summary>Ferramentas disponíveis para o item selecionado (paste, pin, save, delete).</summary>
+        public readonly HashSet<string> Enabled = new HashSet<string>();
+        public bool PinActive;
+        string _hover, _down;
+        readonly ToolTip _tip = new ToolTip();
+
+        static readonly string[] Tools = { "paste", "pin", "save", "delete" };
+
+        public PopupHeader() { Height = Theme.S(54); Tag = "glass"; }
+        protected override void Dispose(bool disposing) { if (disposing) _tip.Dispose(); base.Dispose(disposing); }
+
+        int Btn { get { return Theme.S(32); } }
+        int Pad { get { return Theme.S(12); } }
+        Rectangle Box(int x, int w) { return new Rectangle(x, (Height - Theme.S(34)) / 2, w, Theme.S(34)); }
+        Rectangle Icon(int x) { return new Rectangle(x, (Height - Btn) / 2, Btn, Btn); }
+        Rectangle CloseRect { get { return Icon(Width - Pad - Btn); } }
+        Rectangle MaxRect { get { return Icon(CloseRect.Left - Theme.S(4) - Btn); } }
+        Rectangle MinRect { get { return Icon(MaxRect.Left - Theme.S(4) - Btn); } }
+        Rectangle BackRect { get { return Icon(Pad); } }
+
+        string CaptureText { get { return I18n.T("Capturar tela"); } }
+        int CaptureFullWidth { get { return TextRenderer.MeasureText(CaptureText, WStyle.Font(13f, true), Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(49); } }
+        /// <summary>Janela estreita: "Capturar tela" vira só o ícone para a busca continuar cabendo.</summary>
+        bool CaptureCompact
         {
             get
             {
-                int labelWidth = TextRenderer.MeasureText(I18n.T("Voltar"), Theme.Ui, Size.Empty, TextFormatFlags.NoPadding).Width;
-                return new Rectangle(Theme.S(4), Theme.S(4), Theme.S(32) + labelWidth, Height - Theme.S(8));
+                int need = Pad + CaptureFullWidth + Theme.S(25) + Tools.Length * Btn + (Tools.Length - 1) * Theme.S(8) + Theme.S(16)
+                    + Theme.S(200) + Theme.S(10) + Btn * 3 + Theme.S(8) + Pad;
+                return Width < need;
             }
         }
-        public bool Maximized;
-        int _hover = -1; // 0 = maximizar, 1 = fechar, 2 = barra, 3 = minimizar
-        readonly ToolTip _tip = new ToolTip();
-        Bitmap _logo;
-        int _logoSz;
-        Rectangle CloseRect { get { return new Rectangle(Width - Theme.S(40), Theme.S(4), Theme.S(32), Height - Theme.S(8)); } }
-        Rectangle MaxRect { get { return new Rectangle(Width - Theme.S(76), Theme.S(4), Theme.S(32), Height - Theme.S(8)); } }
-        Rectangle MinRect { get { return new Rectangle(Width - Theme.S(112), Theme.S(4), Theme.S(32), Height - Theme.S(8)); } }
+        Rectangle CaptureRect { get { return Box(Pad, CaptureCompact ? Theme.S(40) : CaptureFullWidth); } }
+        int SeparatorX { get { return CaptureRect.Right + Theme.S(12); } }
+        Rectangle ToolRect(int i) { return Icon(SeparatorX + Theme.S(13) + i * (Btn + Theme.S(8))); }
 
-        public PopupHeader() { Height = Theme.S(36); Cursor = Cursors.SizeAll; }
-        protected override void Dispose(bool disposing)
+        /// <summary>Espaço reservado à busca (à direita, antes dos botões da janela).</summary>
+        public Rectangle SearchSlot
         {
-            if (disposing) { _tip.Dispose(); if (_logo != null) { _logo.Dispose(); _logo = null; } }
-            base.Dispose(disposing);
+            get
+            {
+                if (_showBack) return Rectangle.Empty;
+                int right = MinRect.Left - Theme.S(10);
+                int left = ToolRect(Tools.Length - 1).Right + Theme.S(16);
+                int w = Math.Min(Theme.S(300), right - left);
+                if (w < Theme.S(110)) return Rectangle.Empty;
+                return Box(right - w, w);
+            }
         }
 
-        int Hit(Point p) { return CloseRect.Contains(p) ? 1 : MaxRect.Contains(p) ? 0 : MinRect.Contains(p) ? 3 : _showBack && BackRect.Contains(p) ? 4 : 2; }
+        string Hit(Point p)
+        {
+            if (CloseRect.Contains(p)) return "close";
+            if (MaxRect.Contains(p)) return "max";
+            if (MinRect.Contains(p)) return "min";
+            if (_showBack) return BackRect.Contains(p) ? "back" : null;
+            if (CaptureRect.Contains(p)) return "capture";
+            for (int i = 0; i < Tools.Length; i++) if (ToolRect(i).Contains(p)) return Tools[i];
+            return null;
+        }
+
+        string Tip(string h)
+        {
+            switch (h)
+            {
+                case "close": return I18n.T("Fechar para a bandeja");
+                case "max": return I18n.T(Maximized ? "Restaurar (F11)" : "Maximizar (F11)");
+                case "min": return I18n.T("Minimizar para a bandeja (Esc)");
+                case "back": return I18n.T("Voltar");
+                case "capture": return I18n.T("Capturar tela");
+                case "paste": return I18n.T("Colar") + " (Enter)";
+                case "pin": return I18n.T(PinActive ? "Desafixar" : "Fixar") + " (Ctrl+P)";
+                case "save": return I18n.T("Salvar em Modelos") + " (Ctrl+S)";
+                case "delete": return I18n.T("Excluir") + " (Del)";
+            }
+            return I18n.T("Arraste para mover · duplo clique maximiza");
+        }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            int h = Hit(e.Location);
+            string h = Hit(e.Location);
             if (h != _hover)
             {
-                _hover = h; Cursor = h == 2 ? Cursors.SizeAll : Cursors.Hand; Invalidate();
-                _tip.SetToolTip(this, I18n.T(h == 0 ? (Maximized ? "Restaurar (F11)" : "Maximizar (F11)") : h == 1 ? "Fechar" : h == 3 ? "Minimizar para a bandeja (Esc)" : h == 4 ? "Voltar" : "Arraste para mover · duplo clique maximiza"));
+                _hover = h;
+                bool usable = h != null && (Array.IndexOf(Tools, h) < 0 || Enabled.Contains(h));
+                Cursor = h == null ? Cursors.SizeAll : usable ? Cursors.Hand : Cursors.Default;
+                _tip.SetToolTip(this, Tip(h));
+                Invalidate();
             }
         }
-        protected override void OnMouseLeave(EventArgs e) { _hover = -1; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = null; _down = null; Invalidate(); }
+        protected override void OnMouseUp(MouseEventArgs e) { if (_down != null) { _down = null; Invalidate(); } }
         protected override void OnMouseDown(MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left || e.Clicks > 1) return;
-            int h = Hit(e.Location);
-            if (h == 1) { if (CloseClicked != null) CloseClicked(); return; }
-            if (h == 0) { if (MaximizeClicked != null) MaximizeClicked(); return; }
-            if (h == 3) { if (MinimizeClicked != null) MinimizeClicked(); return; }
-            if (h == 4) { if (BackClicked != null) BackClicked(); return; }
+            string h = Hit(e.Location);
+            switch (h)
+            {
+                case "close": if (CloseClicked != null) CloseClicked(); return;
+                case "max": if (MaximizeClicked != null) MaximizeClicked(); return;
+                case "min": if (MinimizeClicked != null) MinimizeClicked(); return;
+                case "back": if (BackClicked != null) BackClicked(); return;
+                case "capture": _down = h; Invalidate(); if (CaptureClicked != null) CaptureClicked(); return;
+                case null: break;
+                default:
+                    if (Enabled.Contains(h) && ToolClicked != null) ToolClicked(h);
+                    return;
+            }
             if (DragStarting != null) DragStarting();
             var f = FindForm();
             if (f != null) Native.DragMove(f.Handle);
         }
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left && Hit(e.Location) == 2 && MaximizeClicked != null) MaximizeClicked();
+            if (e.Button == MouseButtons.Left && Hit(e.Location) == null && MaximizeClicked != null) MaximizeClicked();
+        }
+
+        void IconButton(Graphics g, Rectangle r, string icon, string id, bool enabled, bool danger = false, bool active = false)
+        {
+            bool hov = _hover == id && enabled;
+            if (hov || active)
+                using (var path = WStyle.Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), Theme.Sf(9)))
+                using (var b = new SolidBrush(hov && danger ? Theme.Danger : active ? WStyle.AccentSoft : WStyle.ButtonHover)) g.FillPath(b, path);
+            Color c = !enabled ? Color.FromArgb(Theme.IsDark ? 90 : 110, Theme.SubText) : hov && danger ? Color.White : active ? Theme.AccentText : hov ? Theme.Text : Theme.SubText;
+            int s = Theme.S(id == "max" || id == "restore" ? 13 : 16);
+            WIcons.Draw(g, icon, new Rectangle(r.X + (r.Width - s) / 2, r.Y + (r.Height - s) / 2, s, s), c);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -784,71 +892,33 @@ namespace ClclModerno
             var g = e.Graphics;
             Fill.Bg(this, g, Theme.Bg);
             Theme.Smooth(g);
-            Theme.DrawDesktopTint(g, ClientRectangle, 0f);
-            int lsz = Theme.S(18);
-            if (_logo == null || _logoSz != lsz) { if (_logo != null) _logo.Dispose(); _logo = Theme.AppBitmap(lsz); _logoSz = lsz; }
             if (_showBack)
             {
-                // seta ← desenhada (não depende da fonte de ícones)
-                var br = BackRect;
-                Theme.FillAndDrawRound(g, _hover == 4 ? Theme.Hover : Theme.Surface, Theme.Border, br, Theme.Sf(6));
-                using (var pen = new Pen(_hover == 4 ? Theme.Text : Theme.SubText, Theme.Sf(1.6f)) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round, LineJoin = System.Drawing.Drawing2D.LineJoin.Round })
-                {
-                    float cx = br.X + Theme.Sf(14), cy = br.Y + br.Height / 2f, a = Theme.Sf(6), hh = Theme.Sf(5);
-                    g.DrawLine(pen, cx - a, cy, cx + a, cy);
-                    g.DrawLines(pen, new[] { new PointF(cx - a + hh, cy - hh), new PointF(cx - a, cy), new PointF(cx - a + hh, cy + hh) });
-                }
-                int labelX = br.Left + Theme.S(25);
-                Theme.Text1(g, I18n.T("Voltar"), Theme.Ui, Theme.Text,
-                    new Rectangle(labelX, br.Top, br.Right - labelX - Theme.S(4), br.Height));
+                IconButton(g, BackRect, "back", "back", true);
+                Theme.Text1(g, Caption, WStyle.Font(15f, true), Theme.Text,
+                    new Rectangle(BackRect.Right + Theme.S(10), 0, Math.Max(1, MinRect.Left - BackRect.Right - Theme.S(20)), Height));
             }
-            else g.DrawImage(_logo, Theme.S(12), (Height - lsz) / 2, lsz, lsz);
-            var capW = TextRenderer.MeasureText(g, Caption, Theme.UiBold, Size.Empty, TextFormatFlags.NoPadding).Width;
-            int captionX = _showBack ? BackRect.Right + Theme.S(8) : Theme.S(38);
-            Theme.Text1(g, Caption, Theme.UiBold, Theme.Text,
-                new Rectangle(captionX, 0, Math.Max(1, MinRect.Left - captionX - Theme.S(8)), Height));
-            if (Caption == "Clipora" && Theme.PresetNames.ContainsKey(Theme.Preset))
+            else
             {
-                string pill = I18n.T(Theme.PresetNames[Theme.Preset]);
-                int pw = TextRenderer.MeasureText(g, pill, Theme.BadgeFont, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(12);
-                int px = Theme.S(38) + capW + Theme.S(10);
-                if (px + pw < MinRect.Left - Theme.S(10))
-                {
-                    var pr = new Rectangle(px, (Height - Theme.S(18)) / 2, pw, Theme.S(18));
-                    Theme.FillRound(g, Theme.Surface2, pr, Theme.Sf(9));
-                    Theme.DrawRound(g, Theme.Border, pr, Theme.Sf(9));
-                    TextRenderer.DrawText(g, pill, Theme.BadgeFont, pr, Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-                }
-            }
-            if (!Theme.Glass) g.DrawLine(Theme.PenOf(Theme.Border), 0, Height - 1, Width, Height - 1);
-            var nr = MinRect;
-            if (_hover == 3) Theme.FillRound(g, Theme.Hover, nr, Theme.Sf(6));
-            using (var pen = new Pen(_hover == 3 ? Theme.Text : Theme.SubText, Theme.Sf(1.3f)))
-            {
-                float s0 = Theme.Sf(10), x0 = nr.X + (nr.Width - s0) / 2f, y0 = nr.Y + nr.Height / 2f;
-                g.DrawLine(pen, x0, y0, x0 + s0, y0);
-            }
-            var mr = MaxRect;
-            if (_hover == 0) Theme.FillRound(g, Theme.Hover, mr, Theme.Sf(6));
-            // ícone desenhado: quadrado (maximizar) ou dois quadrados (restaurar)
-            using (var pen = new Pen(_hover == 0 ? Theme.Text : Theme.SubText, Theme.Sf(1.3f)))
-            {
-                float s = Theme.Sf(10), x = mr.X + (mr.Width - s) / 2f, y = mr.Y + (mr.Height - s) / 2f;
-                if (!Maximized) g.DrawRectangle(pen, x, y, s, s);
+                var cr = CaptureRect;
+                WStyle.PrimaryButton(g, cr, _hover == "capture", _down == "capture");
+                var ink = WStyle.OnPrimary;
+                int icon = Theme.S(15);
+                if (CaptureCompact) WIcons.Draw(g, "camera", new Rectangle(cr.X + (cr.Width - icon) / 2, cr.Y + (cr.Height - icon) / 2, icon, icon), ink, 2.2f);
                 else
                 {
-                    float o = Theme.Sf(2.5f);
-                    g.DrawRectangle(pen, x, y + o, s - o, s - o);
-                    g.DrawLines(pen, new[] { new PointF(x + o, y + o), new PointF(x + o, y), new PointF(x + s, y), new PointF(x + s, y + s - o), new PointF(x + s - o, y + s - o) });
+                    WIcons.Draw(g, "camera", new Rectangle(cr.X + Theme.S(14), cr.Y + (cr.Height - icon) / 2, icon, icon), ink, 2.2f);
+                    Theme.Text1(g, CaptureText, WStyle.Font(13f, true), ink, new Rectangle(cr.X + Theme.S(35), cr.Y, cr.Width - Theme.S(37), cr.Height));
                 }
+                using (var pen = new Pen(WStyle.SoftLine, 1f))
+                    g.DrawLine(pen, SeparatorX, Height / 2 - Theme.S(10), SeparatorX, Height / 2 + Theme.S(10));
+                string[] icons = { "paste", "pin", "save", "trash" };
+                for (int i = 0; i < Tools.Length; i++)
+                    IconButton(g, ToolRect(i), icons[i], Tools[i], Enabled.Contains(Tools[i]), Tools[i] == "delete", Tools[i] == "pin" && PinActive && Enabled.Contains("pin"));
             }
-            var cr = CloseRect;
-            if (_hover == 1) Theme.FillRound(g, Theme.Danger, cr, Theme.Sf(6));
-            using (var pen = new Pen(_hover == 1 ? Color.White : Theme.SubText, Theme.Sf(1.3f)))
-            {
-                float s = Theme.Sf(9), x = cr.X + (cr.Width - s) / 2f, y = cr.Y + (cr.Height - s) / 2f;
-                g.DrawLine(pen, x, y, x + s, y + s); g.DrawLine(pen, x + s, y, x, y + s);
-            }
+            IconButton(g, MinRect, "min", "min", true);
+            IconButton(g, MaxRect, Maximized ? "restore" : "max", "max", true);
+            IconButton(g, CloseRect, "close", "close", true, true);
         }
     }
 

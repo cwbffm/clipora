@@ -135,9 +135,9 @@ namespace ClclModerno
             }
         }
 
-        bool SingleActionRow { get { return _item is ClipItem && !((ClipItem)_item).Sensitive; } }
+        bool SingleActionRow { get { return false; } } // estilo do design: ação principal em cima, duas ações embaixo
 
-        int ActionsHeight { get { return _buttons.Count == 0 ? 0 : (_buttons.Count > 1 && !SingleActionRow ? Theme.S(34) * 2 + Theme.S(8) : Theme.S(34)) + Theme.S(16); } }
+        int ActionsHeight { get { return _buttons.Count == 0 ? 0 : (_buttons.Count > 1 ? Theme.S(42) + Theme.S(8) + Theme.S(34) : Theme.S(42)) + Theme.S(8); } }
 
         public void Rescale()
         {
@@ -168,15 +168,13 @@ namespace ClclModerno
             }
             else if (_item is ClipItem)
             {
+                // como no design: Colar · Enter; embaixo Texto simples e Colar como… (fixar e excluir ficam na barra superior)
                 var it = (ClipItem)_item;
                 spec.Add(new[] { "paste", "Colar", "p" });
-                spec.Add(new[] { "copy", "Copiar" });
-                if (it.Sensitive) spec.Add(new[] { "reveal", it.Reveal ? "Ocultar" : "Mostrar" });
-                spec.Add(new[] { "pin", it.Pinned ? "Desafixar" : "Fixar" });
-                if (it.Kind == ClipKind.Text && !it.Sensitive) spec.Add(new[] { "edit", "Editar" });
-                if (ImagePreview.CanShow(it)) spec.Add(new[] { "view", "Ampliar" });
-                spec.Add(new[] { "more", "Mais…" });
-                spec.Add(new[] { "delete", "Excluir", "d" });
+                if (it.Sensitive && !it.Reveal) { spec.Add(new[] { "reveal", "Mostrar" }); spec.Add(new[] { "more", "Mais…" }); }
+                else if (it.Kind == ClipKind.Text) { spec.Add(new[] { "plain", "Texto simples" }); spec.Add(new[] { "pasteas", "Colar como…" }); }
+                else if (ImagePreview.CanShow(it)) { spec.Add(new[] { "view", "Ampliar" }); spec.Add(new[] { "more", "Mais…" }); }
+                else { spec.Add(new[] { "copy", "Copiar" }); spec.Add(new[] { "more", "Mais…" }); }
             }
             else if (_item is Template)
             {
@@ -218,7 +216,9 @@ namespace ClclModerno
             _buttons.Clear();
             foreach (var sp in spec)
             {
-                var b = new DarkButton { Text = I18n.T(sp[1]), Primary = sp.Length > 2 && sp[2] == "p", Danger = sp.Length > 2 && sp[2] == "d", Font = Theme.Small, Tag = "surface" };
+                bool primary = sp.Length > 2 && sp[2] == "p";
+                string label = I18n.T(sp[1]) + (primary && sp[0] == "paste" ? "  ·  Enter" : "");
+                var b = new DarkButton { Text = label, Primary = primary, Danger = sp.Length > 2 && sp[2] == "d", Font = Theme.Small, Tag = "surface", DesignStyle = true };
                 string id = sp[0];
                 if (id == "more") b.AccessibleName = I18n.T("Mais opções do item");
                 b.Click += (s, e) => { if (ActionClicked != null) ActionClicked(id); };
@@ -250,12 +250,12 @@ namespace ClclModerno
                     _buttons[i].SetBounds(mLeft + i * (action + gap), y2, action, h);
                 _buttons[count].SetBounds(card.Right - pad - more, y2, more, h);
             }
-            else if (_buttons.Count == 1) { _buttons[0].SetBounds(mLeft, y2, w, h); }
+            else if (_buttons.Count == 1) { _buttons[0].SetBounds(mLeft, card.Bottom - pad - Theme.S(42), w, Theme.S(42)); }
             else
             {
-                int y1 = y2 - h - Theme.S(8);
-                // linha 1: ação principal; linha 2: as demais
-                _buttons[0].SetBounds(mLeft, y1, w, h);
+                int y1 = y2 - Theme.S(42) - Theme.S(8);
+                // linha 1: ação principal (com o brilho embaixo); linha 2: as demais
+                _buttons[0].SetBounds(mLeft, y1, w, Theme.S(42));
                 var rest = _buttons.Skip(1).ToList();
                 int bw = (w - gap * (rest.Count - 1)) / rest.Count;
                 for (int i = 0; i < rest.Count; i++) rest[i].SetBounds(mLeft + i * (bw + gap), y2, i == rest.Count - 1 ? w - i * (bw + gap) : bw, h);
@@ -311,11 +311,6 @@ namespace ClclModerno
             int divGap = _buttons.Count > 0 ? Theme.S(10) : 0;
             var area = new Rectangle(card.Left + pad, card.Top + pad, Math.Max(1, card.Width - pad * 2),
                 Math.Max(1, card.Height - pad * 2 - ActionsHeight - divGap - (_tones.Visible ? Theme.S(60) : 0) - (_sep.Visible ? Theme.S(66) : 0)));
-            if (_buttons.Count > 0)
-            {
-                int divY = card.Bottom - pad - ActionsHeight + Theme.S(6);
-                g.DrawLine(Theme.PenOf(Theme.Border), card.Left + pad, divY, card.Right - pad, divY);
-            }
 
             if (_item == null)
             {
@@ -360,9 +355,13 @@ namespace ClclModerno
         void Body(Graphics g, string text, Rectangle r, bool mono)
         {
             if (r.Height < Theme.S(20)) return;
-            Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, r, Theme.Sf(9), 1f);
-            var inner = Rectangle.Inflate(r, -Theme.S(11), -Theme.S(9));
-            TextRenderer.DrawText(g, text, mono ? Theme.Mono : Theme.Ui, inner, Theme.Text,
+            using (var path = WStyle.Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), Theme.Sf(12)))
+            {
+                using (var b = new SolidBrush(Theme.IsDark ? Color.FromArgb(150, 6, 8, 12) : Color.FromArgb(235, 248, 249, 251))) g.FillPath(b, path);
+                using (var pen = new Pen(WStyle.Hairline, 1f)) g.DrawPath(pen, path);
+            }
+            var inner = Rectangle.Inflate(r, -Theme.S(14), -Theme.S(14));
+            TextRenderer.DrawText(g, text, mono ? Theme.Mono : WStyle.Font(13f, false), inner, Theme.Blend(Theme.Text, Theme.SubText, 0.12f),
                 TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.TextBoxControl | TextFormatFlags.ExpandTabs);
         }
 
@@ -375,16 +374,50 @@ namespace ClclModerno
 
         void Meta(Graphics g, string text, Rectangle a)
         {
-            TextRenderer.DrawText(g, text, Theme.Small, new Rectangle(a.X, a.Bottom - Theme.S(36), a.Width, Theme.S(36)), Theme.SubText,
+            TextRenderer.DrawText(g, text, WStyle.Font(12f, false), new Rectangle(a.X, a.Bottom - Theme.S(36), a.Width, Theme.S(36)), Theme.SubText,
                 TextFormatFlags.WordBreak | TextFormatFlags.Bottom | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+
+        /// <summary>Topo da prévia no estilo do design: "PRÉVIA", fichas (tipo, programa, quando) e um título opcional.</summary>
+        int Chips(Graphics g, ClipItem it, string typeLabel, string title, Rectangle a)
+        {
+            WorkspaceSidebar.DrawSpaced(g, I18n.T("PRÉVIA"), WStyle.Font(11f, true), Theme.Faint, new Rectangle(a.X, a.Y, a.Width, Theme.S(16)));
+            int x = a.X, y = a.Y + Theme.S(26), h = Theme.S(22);
+            var f = WStyle.Font(11.5f, false);
+            var chips = new List<KeyValuePair<string, Color>>();
+            chips.Add(new KeyValuePair<string, Color>(WStyle.Nice(typeLabel), it.Type.Filter == "texto" ? Color.Empty : it.Type.Color));
+            if (!string.IsNullOrEmpty(it.Source)) chips.Add(new KeyValuePair<string, Color>(it.Source, Color.Empty));
+            chips.Add(new KeyValuePair<string, Color>(PopupForm.TimeAgo(it.Time), Color.Empty));
+            foreach (var chip in chips)
+            {
+                bool tinted = !chip.Value.IsEmpty;
+                var cf = tinted ? WStyle.Font(11.5f, true) : f;
+                int w = TextRenderer.MeasureText(g, chip.Key, cf, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(18);
+                if (x + w > a.Right && x > a.X) { x = a.X; y += h + Theme.S(6); }
+                w = Math.Min(w, a.Width);
+                var r = new RectangleF(x, y, w, h);
+                using (var path = WStyle.Round(r, h / 2f))
+                using (var b = new SolidBrush(tinted ? Color.FromArgb(Theme.IsDark ? 41 : 30, chip.Value) : (Theme.IsDark ? Color.FromArgb(15, 255, 255, 255) : Color.FromArgb(12, 0, 0, 0))))
+                    g.FillPath(b, path);
+                Color ink = tinted ? (Theme.IsDark ? Theme.Blend(chip.Value, Color.White, 0.45f) : Theme.Blend(chip.Value, Color.Black, 0.3f)) : Theme.SubText;
+                TextRenderer.DrawText(g, chip.Key, cf, Rectangle.Round(r), ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+                x += w + Theme.S(6);
+            }
+            y += h + Theme.S(12);
+            if (!string.IsNullOrEmpty(title))
+            {
+                TextRenderer.DrawText(g, title, Theme.UiBold, new Rectangle(a.X, y, a.Width, Theme.S(40)), Theme.Text,
+                    TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                y += Math.Min(Theme.S(40), TextRenderer.MeasureText(g, title, Theme.UiBold, new Size(a.Width, 0), TextFormatFlags.WordBreak).Height) + Theme.S(8);
+            }
+            return y;
         }
 
         void DrawClip(Graphics g, ClipItem it, Rectangle a)
         {
             _imageRect = Rectangle.Empty;
             _zoomPillRect = Rectangle.Empty;
-            string when = PopupForm.TimeAgo(it.Time) + " (" + it.Time.ToString("dd/MM/yyyy HH:mm") + ")";
-            string meta = I18n.F("Copiado {0}", when) + (string.IsNullOrEmpty(it.Source) ? "" : "\n" + I18n.F("de {0}", it.Source));
+            string meta = I18n.F("Copiado em {0}", it.Time.ToString("dd/MM/yyyy HH:mm"));
             if (ImagePreview.CanShow(it))
             {
                 LoadImagePreview();
@@ -393,11 +426,12 @@ namespace ClclModerno
                 {
                     string dimText = bitmap ? it.ImageW + " × " + it.ImageH + " px"
                         : (_full != null ? it.Type.Label + " · " + _full.Width + " × " + _full.Height + " px" : it.Type.Label);
-                    int y = bitmap ? Heading(g, I18n.T("Imagem"), dimText, a) :
-                        Heading(g, Path.GetFileName(it.Text), dimText, a);
+                    int y = bitmap ? Chips(g, it, I18n.T("Imagem"), null, a) :
+                        Chips(g, it, it.Type.Label, Path.GetFileName(it.Text), a);
+                    meta = dimText;
                     if (_full != null)
                     {
-                        int boxH = a.Bottom - Theme.S(46) - y;
+                        int boxH = a.Bottom - Theme.S(30) - y;
                         if (boxH >= Theme.S(36))
                         {
                             var box = new Rectangle(a.X, y, a.Width, boxH);
@@ -448,7 +482,7 @@ namespace ClclModerno
                     Meta(g, meta, a);
                     return;
                 }
-                int y = Heading(g, files.Length == 1 ? it.Type.Label : I18n.F("{0} arquivos", files.Length), null, a);
+                int y = Chips(g, it, files.Length == 1 ? it.Type.Label : I18n.F("{0} arquivos", files.Length), null, a);
                 foreach (var f in files.Take(12))
                 {
                     var ft = ClipTypes.OfFile(f);
@@ -468,7 +502,7 @@ namespace ClclModerno
             if (it.Sensitive)
             {
                 int mins = Math.Max(0, (int)Math.Ceiling((it.Expires - DateTime.Now).TotalMinutes));
-                int ys = Heading(g, it.Pinned ? I18n.T("Sensível · fixado (não some)") : I18n.F("Sensível · some em {0} min", mins), I18n.T("Senha, token ou código"), a);
+                int ys = Chips(g, it, it.Pinned ? I18n.T("Sensível · fixado (não some)") : I18n.F("Sensível · some em {0} min", mins), I18n.T("Senha, token ou código"), a);
                 Body(g, it.Reveal ? t : new string('•', Math.Min(24, Math.Max(8, t.Length))), new Rectangle(a.X, ys, a.Width, Theme.S(60)), true);
                 Meta(g, I18n.T("Não é gravado em disco. Clique em Mostrar para ver."), a);
                 return;
@@ -477,7 +511,7 @@ namespace ClclModerno
             var ty = it.Type;
             if (!ty.Swatch.IsEmpty)
             {
-                int y0 = Heading(g, I18n.T("Cor"), t.Trim(), a);
+                int y0 = Chips(g, it, I18n.T("Cor"), t.Trim(), a);
                 var sw = new Rectangle(a.X, y0, a.Width, Theme.S(120));
                 Theme.FillRound(g, ty.Swatch, sw, Theme.Sf(10));
                 Theme.DrawRound(g, Theme.Border, sw, Theme.Sf(10));
@@ -486,9 +520,9 @@ namespace ClclModerno
                 Meta(g, meta, a);
                 return;
             }
-            int top = Heading(g, ty.Label + " · " + t.Length.ToString("N0") + " ch" + (lines > 1 ? " · " + lines + " ln" : ""), null, a);
-            Body(g, t.Length > 6000 ? t.Substring(0, 6000) : t, new Rectangle(a.X, top, a.Width, a.Bottom - Theme.S(48) - top), ty.Filter == "codigo");
-            Meta(g, meta, a);
+            int top = Chips(g, it, ty.Label, null, a);
+            Body(g, t.Length > 6000 ? t.Substring(0, 6000) : t, new Rectangle(a.X, top, a.Width, a.Bottom - Theme.S(30) - top), ty.Filter == "codigo");
+            Meta(g, I18n.F("{0} linhas · {1} caracteres", lines, t.Length.ToString("N0")), a);
         }
 
         void DrawMulti(Graphics g, MultiSel ms, Rectangle a)

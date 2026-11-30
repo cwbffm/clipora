@@ -1,0 +1,739 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace ClclModerno
+{
+    /// <summary>
+    /// Peças da janela principal no estilo "área de trabalho em vidro": ícones de traço, fontes,
+    /// cores derivadas do tema e os cartões (lateral, cabeçalho da lista e barra de status).
+    /// </summary>
+    internal static class WStyle
+    {
+        static readonly Dictionary<string, Font> Fonts = new Dictionary<string, Font>();
+        static float _fontScale;
+
+        /// <summary>Fonte da interface em pixels (como no design), na escala atual.</summary>
+        public static Font Font(float px, bool bold)
+        {
+            if (Math.Abs(_fontScale - Theme.Scale) > 0.001f)
+            {
+                foreach (var f in Fonts.Values) f.Dispose();
+                Fonts.Clear();
+                _fontScale = Theme.Scale;
+            }
+            string key = px.ToString(System.Globalization.CultureInfo.InvariantCulture) + (bold ? "b" : "");
+            Font font;
+            if (!Fonts.TryGetValue(key, out font))
+            {
+                var family = (bold ? Theme.UiBold : Theme.Ui).FontFamily;
+                font = new Font(family, Theme.Sf(px * Theme.FontScale), FontStyle.Regular, GraphicsUnit.Pixel);
+                Fonts[key] = font;
+            }
+            return font;
+        }
+
+        // cores do design, adaptadas ao tema (claro ou escuro)
+        public static Color Muted { get { return Theme.Blend(Theme.Text, Theme.SubText, 0.55f); } }
+        public static Color HoverFill { get { return Theme.IsDark ? Color.FromArgb(13, 255, 255, 255) : Color.FromArgb(12, 0, 0, 0); } }
+        public static Color ButtonHover { get { return Theme.IsDark ? Color.FromArgb(18, 255, 255, 255) : Color.FromArgb(16, 0, 0, 0); } }
+        public static Color Hairline { get { return Theme.IsDark ? Color.FromArgb(18, 255, 255, 255) : Color.FromArgb(22, 0, 0, 0); } }
+        public static Color SoftLine { get { return Theme.IsDark ? Color.FromArgb(26, 255, 255, 255) : Color.FromArgb(30, 0, 0, 0); } }
+        public static Color AccentSoft { get { return Color.FromArgb(Theme.IsDark ? 41 : 34, Theme.Accent); } }
+        public static Color AccentLine { get { return Color.FromArgb(Theme.IsDark ? 77 : 90, Theme.Accent); } }
+        public static Color Inset { get { return Theme.IsDark ? Color.FromArgb(115, 10, 12, 18) : Color.FromArgb(150, 255, 255, 255); } }
+        /// <summary>Fundo do campo de busca da barra superior (mais escuro que o cartão, como no design).</summary>
+        public static Color SearchFill { get { return Theme.IsDark ? Theme.Blend(Theme.Bg, Color.Black, 0.38f) : Color.White; } }
+        public static Color Ok { get { return Color.FromArgb(0x3D, 0xDC, 0x97); } }
+        public static Color Warn { get { return Color.FromArgb(0xF5, 0xB5, 0x44); } }
+
+        /// <summary>Tom mais claro do destaque (fim do degradê dos botões principais).</summary>
+        public static Color AccentLight
+        {
+            get
+            {
+                var a = Theme.Accent;
+                Func<int, int> f = v => Math.Min(255, (int)Math.Round(v + (255 - v) * 0.35));
+                return Color.FromArgb(f(a.R), f(a.G), f(a.B));
+            }
+        }
+
+        public static GraphicsPath Round(RectangleF r, float radius)
+        {
+            var p = new GraphicsPath();
+            float d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+            if (d <= 0.5f) { p.AddRectangle(r); return p; }
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+
+        /// <summary>Botão principal do design: degradê do destaque, brilho no topo e sombra colorida.</summary>
+        public static void PrimaryButton(Graphics g, RectangleF r, bool hover, bool down)
+        {
+            float radius = Theme.Sf(10);
+            if (!down)
+                using (var glow = Round(new RectangleF(r.X + Theme.Sf(2), r.Y + Theme.Sf(4), r.Width - Theme.Sf(4), r.Height), radius))
+                using (var b = new SolidBrush(Color.FromArgb(hover ? 70 : 48, Theme.Accent))) g.FillPath(b, glow);
+            using (var path = Round(r, radius))
+            using (var br = new LinearGradientBrush(new RectangleF(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2),
+                Theme.Accent, AccentLight, 35f))
+            {
+                if (hover && !down) br.SetSigmaBellShape(0.9f, 0.85f);
+                g.FillPath(br, path);
+                using (var shine = new Pen(Color.FromArgb(90, 255, 255, 255), 1f))
+                    g.DrawLine(shine, r.X + radius, r.Y + 0.5f, r.Right - radius, r.Y + 0.5f);
+            }
+        }
+
+        /// <summary>Texto sobre o botão principal (escuro, como no design).</summary>
+        public static Color OnPrimary { get { return Theme.OnAccent; } }
+
+        /// <summary>Faixa de tinta do cartão lateral: destaque em cima, verde-água embaixo (como no design).</summary>
+        public static void SideTint(Graphics g, Rectangle r, float radius)
+        {
+            if (r.Width < 4 || r.Height < 4) return;
+            using (var path = Round(r, radius))
+            using (var br = new LinearGradientBrush(new Rectangle(r.X, r.Y - 1, r.Width, r.Height + 2), Color.Transparent, Color.Transparent, 90f))
+            {
+                int top = Theme.IsDark ? 41 : 26, bottom = Theme.IsDark ? 26 : 16;
+                br.InterpolationColors = new ColorBlend
+                {
+                    Colors = new[] { Color.FromArgb(top, Theme.Accent), Color.FromArgb(0, Theme.Accent), Color.FromArgb(0, 0x28, 0xC8, 0xAA), Color.FromArgb(bottom, 0x28, 0xC8, 0xAA) },
+                    Positions = new[] { 0f, 0.45f, 0.55f, 1f }
+                };
+                g.FillPath(br, path);
+            }
+        }
+
+        public static void Dot(Graphics g, PointF c, Color color, float size)
+        {
+            float ring = Theme.Sf(3);
+            using (var b = new SolidBrush(Color.FromArgb(56, color)))
+                g.FillEllipse(b, c.X - size / 2 - ring, c.Y - size / 2 - ring, size + ring * 2, size + ring * 2);
+            using (var b = new SolidBrush(color)) g.FillEllipse(b, c.X - size / 2, c.Y - size / 2, size, size);
+        }
+
+        /// <summary>Rótulo do tipo em caixa normal ("CODE" vira "Code"), como nas fichas do design.</summary>
+        public static string Nice(string label)
+        {
+            if (string.IsNullOrEmpty(label) || label.Any(char.IsLower)) return label;
+            var c = System.Globalization.CultureInfo.CurrentUICulture;
+            return label.Substring(0, 1).ToUpper(c) + label.Substring(1).ToLower(c);
+        }
+
+        public static string ShortAgo(DateTime t)
+        {
+            var d = DateTime.Now - t;
+            if (d.TotalSeconds < 60) return I18n.T("agora");
+            if (d.TotalMinutes < 60) return I18n.F("{0} min", (int)d.TotalMinutes);
+            if (d.TotalHours < 24) return I18n.F("{0} h", (int)d.TotalHours);
+            return t.ToString("dd/MM");
+        }
+    }
+
+    /// <summary>Ícones de traço do design (grade de 24 unidades, traço 2).</summary>
+    internal static class WIcons
+    {
+        public static void Draw(Graphics g, string name, RectangleF r, Color color, float stroke = 2f)
+        {
+            float size = Math.Min(r.Width, r.Height);
+            if (size < 3) return;
+            var state = g.Save();
+            try
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TranslateTransform(r.X + (r.Width - size) / 2f, r.Y + (r.Height - size) / 2f);
+                g.ScaleTransform(size / 24f, size / 24f);
+                using (var pen = new Pen(color, stroke) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                using (var fill = new SolidBrush(color))
+                    Shape(g, name, pen, fill);
+            }
+            finally { g.Restore(state); }
+        }
+
+        static void Shape(Graphics g, string name, Pen pen, Brush fill)
+        {
+            switch (name)
+            {
+                case "history":
+                    g.DrawArc(pen, 3, 3, 18, 18, 213, 327);
+                    g.DrawLines(pen, new[] { new PointF(3, 3), new PointF(3, 8), new PointF(8, 8) });
+                    g.DrawLines(pen, new[] { new PointF(12, 7), new PointF(12, 12), new PointF(15, 14) });
+                    break;
+                case "templates":
+                case "folder":
+                    using (var p = new GraphicsPath())
+                    {
+                        p.AddLines(new[] { new PointF(4, 20), new PointF(20, 20) });
+                        p.AddArc(18, 16, 4, 4, 90, -90);
+                        p.AddLine(22, 18, 22, 8);
+                        p.AddArc(18, 6, 4, 4, 0, -90);
+                        p.AddLines(new[] { new PointF(20, 6), new PointF(12, 6), new PointF(10, 4), new PointF(4, 4) });
+                        p.AddArc(2, 4, 4, 4, 270, -90);
+                        p.AddLine(2, 6, 2, 18);
+                        p.AddArc(2, 16, 4, 4, 180, -90);
+                        p.CloseFigure();
+                        g.DrawPath(pen, p);
+                    }
+                    break;
+                case "emoji":
+                    g.DrawEllipse(pen, 2, 2, 20, 20);
+                    g.DrawArc(pen, 8, 10, 8, 6, 20, 140);
+                    g.FillEllipse(fill, 8f, 8f, 2.2f, 2.2f);
+                    g.FillEllipse(fill, 13.8f, 8f, 2.2f, 2.2f);
+                    break;
+                case "symbols":
+                    g.DrawLines(pen, new[] { new PointF(7, 3), new PointF(11, 10), new PointF(3, 10), new PointF(7, 3) });
+                    g.DrawEllipse(pen, 13.5f, 3, 7, 7);
+                    g.DrawRectangle(pen, 3.5f, 14, 7, 7);
+                    g.DrawLine(pen, 17, 14, 17, 21); g.DrawLine(pen, 13.5f, 17.5f, 20.5f, 17.5f);
+                    break;
+                case "pin":
+                    g.DrawLine(pen, 12, 17, 12, 22);
+                    g.DrawPolygon(pen, new[] { new PointF(9, 5), new PointF(15, 5), new PointF(15, 10.8f), new PointF(17.8f, 13.6f), new PointF(17.3f, 14.5f),
+                        new PointF(6.7f, 14.5f), new PointF(6.2f, 13.6f), new PointF(9, 10.8f) });
+                    break;
+                case "moon":
+                    using (var p = new GraphicsPath())
+                    {
+                        float r1 = 6.364f;
+                        p.AddArc(16.5f - r1, 7.5f - r1, r1 * 2, r1 * 2, 225, -180);
+                        p.AddArc(3, 3, 18, 18, 0, 270);
+                        p.CloseFigure();
+                        g.DrawPath(pen, p);
+                    }
+                    break;
+                case "sun":
+                    g.DrawEllipse(pen, 8, 8, 8, 8);
+                    for (int k = 0; k < 8; k++)
+                    {
+                        double a = k * Math.PI / 4;
+                        float c = (float)Math.Cos(a), s = (float)Math.Sin(a);
+                        g.DrawLine(pen, 12 + c * 7, 12 + s * 7, 12 + c * 9.5f, 12 + s * 9.5f);
+                    }
+                    break;
+                case "gear":
+                    using (var p = new GraphicsPath())
+                    {
+                        var pts = new List<PointF>();
+                        for (int k = 0; k < 8; k++)
+                        {
+                            double a = k * Math.PI / 4;
+                            foreach (var t in new[] { new[] { -0.33, 7.6 }, new[] { -0.17, 10.2 }, new[] { 0.17, 10.2 }, new[] { 0.33, 7.6 } })
+                                pts.Add(new PointF(12 + (float)(Math.Cos(a + t[0]) * t[1]), 12 + (float)(Math.Sin(a + t[0]) * t[1])));
+                        }
+                        p.AddPolygon(pts.ToArray());
+                        g.DrawPath(pen, p);
+                        g.DrawEllipse(pen, 9, 9, 6, 6);
+                    }
+                    break;
+                case "camera":
+                    using (var p = new GraphicsPath())
+                    {
+                        p.AddLines(new[] { new PointF(3, 6), new PointF(7, 6), new PointF(9, 3), new PointF(15, 3), new PointF(17, 6), new PointF(21, 6) });
+                        p.AddArc(19, 6, 4, 4, 270, 90);
+                        p.AddLine(23, 8, 23, 19);
+                        p.AddArc(19, 17, 4, 4, 0, 90);
+                        p.AddLine(21, 21, 3, 21);
+                        p.AddArc(1, 17, 4, 4, 90, 90);
+                        p.AddLine(1, 19, 1, 8);
+                        p.AddArc(1, 6, 4, 4, 180, 90);
+                        p.CloseFigure();
+                        g.DrawPath(pen, p);
+                    }
+                    g.DrawEllipse(pen, 8, 9, 8, 8);
+                    break;
+                case "paste":
+                    g.DrawRectangle(pen, 8, 2, 8, 4);
+                    g.DrawLines(pen, new[] { new PointF(16, 4), new PointF(18, 4), new PointF(20, 6), new PointF(20, 20), new PointF(18, 22),
+                        new PointF(6, 22), new PointF(4, 20), new PointF(4, 6), new PointF(6, 4), new PointF(8, 4) });
+                    break;
+                case "save":
+                    g.DrawLines(pen, new[] { new PointF(19, 21), new PointF(5, 21), new PointF(3, 19), new PointF(3, 5), new PointF(5, 3),
+                        new PointF(16, 3), new PointF(21, 8), new PointF(21, 19), new PointF(19, 21) });
+                    g.DrawLines(pen, new[] { new PointF(17, 21), new PointF(17, 13), new PointF(7, 13), new PointF(7, 21) });
+                    g.DrawLines(pen, new[] { new PointF(7, 3), new PointF(7, 8), new PointF(15, 8) });
+                    break;
+                case "trash":
+                    g.DrawLine(pen, 3, 6, 21, 6);
+                    g.DrawLines(pen, new[] { new PointF(8, 6), new PointF(8, 4), new PointF(16, 4), new PointF(16, 6) });
+                    g.DrawLines(pen, new[] { new PointF(19, 6), new PointF(18, 20), new PointF(16, 22), new PointF(8, 22), new PointF(6, 20), new PointF(5, 6) });
+                    break;
+                case "search":
+                    g.DrawEllipse(pen, 4, 4, 14, 14);
+                    g.DrawLine(pen, 20, 20, 16.5f, 16.5f);
+                    break;
+                case "min":
+                    g.DrawLine(pen, 5, 12, 19, 12);
+                    break;
+                case "max":
+                    using (var p = WStyle.Round(new RectangleF(4, 4, 16, 16), 2)) g.DrawPath(pen, p);
+                    break;
+                case "restore":
+                    using (var p = WStyle.Round(new RectangleF(4, 8, 12, 12), 2)) g.DrawPath(pen, p);
+                    g.DrawLines(pen, new[] { new PointF(8, 8), new PointF(8, 5), new PointF(19, 5), new PointF(19, 16), new PointF(16, 16) });
+                    break;
+                case "close":
+                    g.DrawLine(pen, 6, 6, 18, 18); g.DrawLine(pen, 18, 6, 6, 18);
+                    break;
+                case "back":
+                    g.DrawLine(pen, 19, 12, 5, 12);
+                    g.DrawLines(pen, new[] { new PointF(11, 6), new PointF(5, 12), new PointF(11, 18) });
+                    break;
+                case "clipboard":
+                    g.DrawRectangle(pen, 8, 2, 8, 4);
+                    g.DrawLines(pen, new[] { new PointF(16, 4), new PointF(18, 4), new PointF(20, 6), new PointF(20, 20), new PointF(18, 22),
+                        new PointF(6, 22), new PointF(4, 20), new PointF(4, 6), new PointF(6, 4), new PointF(8, 4) });
+                    break;
+            }
+        }
+    }
+
+    /// <summary>Uma linha de filtro da lateral (tipo de item copiado).</summary>
+    internal class SideType
+    {
+        public string Key, Name;
+        public Color Color;
+        public int Count;
+    }
+
+    /// <summary>
+    /// Lateral da janela principal: marca, Histórico/Modelos/Emojis/Símbolos com contadores, TIPOS e FIXADOS
+    /// (filtros do histórico), as páginas das Configurações quando abertas, o cartão da área de transferência
+    /// e, no rodapé, versão, alternância claro/escuro e o botão de Configurações.
+    /// </summary>
+    internal class WorkspaceSidebar : PaintedControl
+    {
+        public const string PinnedKey = "__fixados";
+        public event Action<int> Navigate;
+        public event Action<int> SettingsPageClicked;
+        public event Action<string> FilterPicked;
+        public event Action SettingsClicked, ThemeClicked, StatusClicked;
+
+        public string[] Items = new string[0];
+        public string[] Glyphs = { "history", "templates", "emoji", "symbols" };
+        public int[] Counts = new int[0];
+        public int Selected;
+        public bool SettingsMode;
+        public string[] SettingsPages = new string[0];
+        public string[] SettingsGlyphs = new string[0];
+        public int SettingsPage;
+        public bool ShowFilters = true;
+        public List<SideType> Types = new List<SideType>();
+        public string FilterKey = "";
+        public int PinnedCount;
+        public bool Paused;
+        public string Hotkey = "Alt+C";
+        public string Version = "";
+
+        enum Kind { Nav, Page, Type, Pinned, Status, Theme, Settings, Brand }
+        class Hit { public Kind Kind; public int Index; public string Key; public Rectangle Bounds; public bool Scrolls; }
+        readonly List<Hit> _hits = new List<Hit>();
+        Hit _hover;
+        int _scroll, _scrollMax;
+        Rectangle _middle;
+        readonly ToolTip _tip = new ToolTip();
+
+        public WorkspaceSidebar()
+        {
+            Cursor = Cursors.Default;
+            Tag = "glass";
+            SetStyle(ControlStyles.Selectable, false);
+            AccessibleRole = AccessibleRole.List;
+            AccessibleName = I18n.T("Navegação");
+        }
+
+        protected override void Dispose(bool disposing) { if (disposing) _tip.Dispose(); base.Dispose(disposing); }
+
+        /// <summary>Largura mínima para os nomes caberem inteiros no idioma atual.</summary>
+        public int FitWidth
+        {
+            get
+            {
+                int need = Theme.S(210);
+                var item = WStyle.Font(13.5f, true);
+                foreach (var s in Items.Concat(SettingsPages))
+                    need = Math.Max(need, TextRenderer.MeasureText(s ?? "", item, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(86));
+                foreach (var t in Types)
+                    need = Math.Max(need, TextRenderer.MeasureText(t.Name ?? "", WStyle.Font(13f, false), Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(80));
+                need = Math.Max(need, TextRenderer.MeasureText(I18n.T("ÁREA DE TRANSFERÊNCIA"), WStyle.Font(11f, true), Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(44));
+                need = Math.Max(need, TextRenderer.MeasureText(I18n.F("{0} abre o menu rápido", Hotkey), WStyle.Font(12f, false), Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(44));
+                return need;
+            }
+        }
+
+        string StatusTitle { get { return I18n.T(Paused ? "Pausado" : "Monitorando"); } }
+
+        // ---------- disposição ----------
+        void BuildHits()
+        {
+            _hits.Clear();
+            int w = Width;
+            int x = Theme.S(10), rw = Math.Max(Theme.S(40), w - Theme.S(20));
+            _hits.Add(new Hit { Kind = Kind.Brand, Bounds = new Rectangle(0, 0, w, Theme.S(62)) });
+
+            // rodapé fixo: versão + botões, e o cartão de status acima
+            int rowH = Theme.S(32);
+            int rowY = Height - Theme.S(14) - rowH;
+            int btn = Theme.S(32);
+            var gear = new Rectangle(w - Theme.S(14) - btn, rowY, btn, btn);
+            var theme = new Rectangle(gear.Left - Theme.S(6) - btn, rowY, btn, btn);
+            _hits.Add(new Hit { Kind = Kind.Settings, Bounds = gear });
+            _hits.Add(new Hit { Kind = Kind.Theme, Bounds = theme });
+            int cardH = Theme.S(84);
+            var card = new Rectangle(Theme.S(12), rowY - Theme.S(8) - cardH, Math.Max(1, w - Theme.S(24)), cardH);
+            _hits.Add(new Hit { Kind = Kind.Status, Bounds = card });
+
+            // meio: itens, seções e filtros (rola se faltar altura)
+            _middle = new Rectangle(0, Theme.S(62), w, Math.Max(0, card.Top - Theme.S(10) - Theme.S(62)));
+            int y = _middle.Top;
+            for (int i = 0; i < Items.Length; i++)
+            {
+                _hits.Add(new Hit { Kind = Kind.Nav, Index = i, Bounds = new Rectangle(x, y, rw, Theme.S(36)), Scrolls = true });
+                y += Theme.S(40);
+            }
+            if (SettingsMode)
+            {
+                y += Theme.S(32);
+                for (int i = 0; i < SettingsPages.Length; i++)
+                {
+                    _hits.Add(new Hit { Kind = Kind.Page, Index = i, Bounds = new Rectangle(x, y, rw, Theme.S(34)), Scrolls = true });
+                    y += Theme.S(38);
+                }
+            }
+            else if (ShowFilters)
+            {
+                if (Types.Count > 0)
+                {
+                    y += Theme.S(32);
+                    foreach (var t in Types)
+                    {
+                        _hits.Add(new Hit { Kind = Kind.Type, Key = t.Key, Bounds = new Rectangle(x, y, rw, Theme.S(32)), Scrolls = true });
+                        y += Theme.S(36);
+                    }
+                }
+                y += Theme.S(32);
+                _hits.Add(new Hit { Kind = Kind.Pinned, Key = PinnedKey, Bounds = new Rectangle(x, y, rw, Theme.S(32)), Scrolls = true });
+                y += Theme.S(36);
+            }
+            _scrollMax = Math.Max(0, y - _middle.Bottom);
+            _scroll = Math.Max(0, Math.Min(_scroll, _scrollMax));
+            foreach (var h in _hits) if (h.Scrolls) h.Bounds.Offset(0, -_scroll);
+        }
+
+        Hit HitAt(Point p)
+        {
+            foreach (var h in _hits)
+            {
+                if (h.Kind == Kind.Brand) continue;
+                if (h.Scrolls && !_middle.Contains(p)) continue;
+                if (h.Bounds.Contains(p)) return h;
+            }
+            return null;
+        }
+
+        // ---------- mouse ----------
+        protected override void OnResize(EventArgs e) { base.OnResize(e); Invalidate(); }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            BuildHits();
+            var h = HitAt(e.Location);
+            if (!Same(h, _hover))
+            {
+                _hover = h;
+                Cursor = h != null ? Cursors.Hand : Cursors.Default;
+                _tip.SetToolTip(this, TipFor(h));
+                Invalidate();
+            }
+        }
+
+        static bool Same(Hit a, Hit b)
+        {
+            if (a == null || b == null) return a == b;
+            return a.Kind == b.Kind && a.Index == b.Index && a.Key == b.Key;
+        }
+
+        string TipFor(Hit h)
+        {
+            if (h == null) return "";
+            switch (h.Kind)
+            {
+                case Kind.Theme: return I18n.T(Theme.IsDark ? "Mudar para o modo claro" : "Mudar para o modo escuro");
+                case Kind.Settings: return I18n.T("Configurações");
+                case Kind.Status: return I18n.T(Paused ? "Clique para retomar a captura" : "Clique para pausar a captura");
+                case Kind.Type: return h.Key == FilterKey ? I18n.T("Clique de novo para mostrar tudo") : "";
+                case Kind.Pinned: return FilterKey == PinnedKey ? I18n.T("Clique de novo para mostrar tudo") : "";
+            }
+            return "";
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (_hover != null) { _hover = null; Invalidate(); }
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left) return;
+            BuildHits();
+            var h = HitAt(e.Location);
+            if (h == null)
+            {
+                // área vazia do topo (marca) arrasta a janela
+                if (e.Y < Theme.S(62) && e.Clicks == 1)
+                {
+                    var f = FindForm();
+                    if (f != null && Native.IsWindows) Native.DragMove(f.Handle);
+                }
+                return;
+            }
+            switch (h.Kind)
+            {
+                case Kind.Nav: if (Navigate != null) Navigate(h.Index); break;
+                case Kind.Page: if (SettingsPageClicked != null) SettingsPageClicked(h.Index); break;
+                case Kind.Type:
+                case Kind.Pinned: if (FilterPicked != null) FilterPicked(h.Key == FilterKey ? "" : h.Key); break;
+                case Kind.Status: if (StatusClicked != null) StatusClicked(); break;
+                case Kind.Theme: if (ThemeClicked != null) ThemeClicked(); break;
+                case Kind.Settings: if (SettingsClicked != null) SettingsClicked(); break;
+            }
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            if (_scrollMax <= 0) return;
+            _scroll = Math.Max(0, Math.Min(_scrollMax, _scroll - e.Delta * Theme.S(60) / 120));
+            Invalidate();
+        }
+
+        // ---------- desenho ----------
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Fill.Bg(this, g, Theme.Surface);
+            Theme.Smooth(g);
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            BuildHits();
+
+            // marca
+            var tile = new Rectangle(Theme.S(18), Theme.S(16), Theme.S(32), Theme.S(32));
+            using (var path = WStyle.Round(tile, Theme.Sf(10)))
+            {
+                Color top = Theme.IsDark ? Color.FromArgb(0x2A, 0x2F, 0x40) : Color.FromArgb(0xFF, 0xFF, 0xFF);
+                Color bottom = Theme.IsDark ? Color.FromArgb(0x0E, 0x10, 0x18) : Color.FromArgb(0xE8, 0xEB, 0xF1);
+                using (var br = new LinearGradientBrush(new Rectangle(tile.X, tile.Y - 1, tile.Width, tile.Height + 2), top, bottom, 90f)) g.FillPath(br, path);
+                using (var pen = new Pen(WStyle.SoftLine, 1f)) g.DrawPath(pen, path);
+            }
+            WIcons.Draw(g, "clipboard", Rectangle.Inflate(tile, -Theme.S(7), -Theme.S(7)), Theme.Accent, 2.2f);
+            Theme.Text1(g, "Clipora", WStyle.Font(16f, true), Theme.Text, new Rectangle(tile.Right + Theme.S(10), tile.Y, Math.Max(1, Width - tile.Right - Theme.S(20)), tile.Height));
+
+            // meio (rola)
+            var state = g.Save();
+            g.SetClip(_middle);
+            int sectionY = int.MinValue;
+            foreach (var h in _hits)
+            {
+                if (!h.Scrolls) continue;
+                if (h.Kind == Kind.Page && h.Index == 0) Section(g, I18n.T("CONFIGURAÇÕES"), h.Bounds.Top - Theme.S(32));
+                if (h.Kind == Kind.Type && sectionY == int.MinValue) { sectionY = h.Bounds.Top; Section(g, I18n.T("TIPOS"), h.Bounds.Top - Theme.S(32)); }
+                if (h.Kind == Kind.Pinned) Section(g, I18n.T("FIXADOS"), h.Bounds.Top - Theme.S(32));
+                DrawRow(g, h);
+            }
+            g.Restore(state);
+            if (_scrollMax > 0)
+            {
+                // indica que há mais itens: barrinha fina à direita
+                float track = _middle.Height, total = track + _scrollMax;
+                float thumb = Math.Max(Theme.S(24), track * track / total);
+                float ty = _middle.Top + (track - thumb) * _scroll / _scrollMax;
+                Theme.FillRound(g, WStyle.SoftLine, new RectangleF(Width - Theme.S(5), ty, Theme.S(3), thumb), Theme.Sf(1.5f));
+            }
+
+            foreach (var h in _hits)
+            {
+                if (h.Kind == Kind.Status) DrawStatus(g, h);
+                else if (h.Kind == Kind.Theme) IconButton(g, h, Theme.IsDark ? "moon" : "sun", false);
+                else if (h.Kind == Kind.Settings) IconButton(g, h, "gear", SettingsMode);
+            }
+            var themeHit = _hits.First(x => x.Kind == Kind.Theme);
+            Theme.Text1(g, Version, WStyle.Font(12.5f, false), Theme.SubText,
+                new Rectangle(Theme.S(18), themeHit.Bounds.Top, Math.Max(1, themeHit.Bounds.Left - Theme.S(22)), themeHit.Bounds.Height));
+        }
+
+        void Section(Graphics g, string text, int y)
+        {
+            var r = new Rectangle(Theme.S(20), y + Theme.S(12), Math.Max(1, Width - Theme.S(30)), Theme.S(18));
+            DrawSpaced(g, text, WStyle.Font(11f, true), Theme.Faint, r);
+        }
+
+        /// <summary>Texto em maiúsculas com espaçamento entre letras (como as seções do design).</summary>
+        public static void DrawSpaced(Graphics g, string text, Font f, Color c, Rectangle r)
+        {
+            float x = r.X, spacing = f.Size * 0.08f;
+            using (var b = new SolidBrush(c))
+            using (var sf = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.MeasureTrailingSpaces })
+            {
+                float y = r.Y + (r.Height - f.GetHeight(g)) / 2f;
+                foreach (char ch in text)
+                {
+                    string s = ch.ToString();
+                    float cw = g.MeasureString(s, f, PointF.Empty, sf).Width;
+                    if (x + cw > r.Right) break;
+                    g.DrawString(s, f, b, x, y, sf);
+                    x += cw + spacing;
+                }
+            }
+        }
+
+        void DrawRow(Graphics g, Hit h)
+        {
+            var r = h.Bounds;
+            bool hov = Same(h, _hover);
+            bool sel = (h.Kind == Kind.Nav && !SettingsMode && h.Index == Selected)
+                || (h.Kind == Kind.Page && h.Index == SettingsPage)
+                || ((h.Kind == Kind.Type || h.Kind == Kind.Pinned) && h.Key == FilterKey && FilterKey != "");
+            float radius = Theme.Sf(10);
+            if (sel)
+                using (var path = WStyle.Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), radius))
+                {
+                    using (var b = new SolidBrush(WStyle.AccentSoft)) g.FillPath(b, path);
+                    using (var pen = new Pen(WStyle.AccentLine, 1f)) g.DrawPath(pen, path);
+                }
+            else if (hov)
+                using (var path = WStyle.Round(r, radius))
+                using (var b = new SolidBrush(WStyle.HoverFill)) g.FillPath(b, path);
+
+            Color fg = sel ? Theme.Text : WStyle.Muted;
+            if (hov && !sel) fg = Theme.Text;
+            string label = null, count = null;
+            int textX;
+            if (h.Kind == Kind.Nav || h.Kind == Kind.Page)
+            {
+                int icon = Theme.S(16);
+                var ir = new Rectangle(r.X + Theme.S(10), r.Y + (r.Height - icon) / 2, icon, icon);
+                if (h.Kind == Kind.Nav) WIcons.Draw(g, h.Index < Glyphs.Length ? Glyphs[h.Index] : "", ir, fg);
+                else Theme.Glyph(g, h.Index < SettingsGlyphs.Length ? SettingsGlyphs[h.Index] : "", Rectangle.Inflate(ir, Theme.S(2), Theme.S(2)), fg);
+                textX = ir.Right + Theme.S(10);
+                label = h.Kind == Kind.Nav ? Items[h.Index] : SettingsPages[h.Index];
+                if (h.Kind == Kind.Nav && h.Index < Counts.Length && Counts[h.Index] >= 0) count = Counts[h.Index].ToString("N0");
+            }
+            else if (h.Kind == Kind.Type)
+            {
+                var t = Types.First(x => x.Key == h.Key);
+                WStyle.Dot(g, new PointF(r.X + Theme.Sf(14), r.Y + r.Height / 2f), t.Color, Theme.Sf(8));
+                textX = r.X + Theme.S(28);
+                label = t.Name;
+                count = t.Count.ToString("N0");
+            }
+            else
+            {
+                int icon = Theme.S(14);
+                var ir = new Rectangle(r.X + Theme.S(10), r.Y + (r.Height - icon) / 2, icon, icon);
+                WIcons.Draw(g, "pin", ir, fg);
+                textX = ir.Right + Theme.S(10);
+                label = I18n.T("Itens fixados");
+                count = PinnedCount.ToString("N0");
+            }
+            var font = h.Kind == Kind.Nav || h.Kind == Kind.Page ? WStyle.Font(13.5f, sel) : WStyle.Font(13f, sel);
+            int countW = 0;
+            if (count != null)
+            {
+                var cf = WStyle.Font(12f, false);
+                countW = TextRenderer.MeasureText(g, count, cf, Size.Empty, TextFormatFlags.NoPadding).Width;
+                Theme.Text1(g, count, cf, sel ? Theme.Blend(Theme.Text, Theme.SubText, 0.4f) : Theme.Faint,
+                    new Rectangle(r.Right - Theme.S(10) - countW, r.Y, countW + 2, r.Height));
+            }
+            Theme.Text1(g, label, font, fg, new Rectangle(textX, r.Y, Math.Max(1, r.Right - textX - countW - Theme.S(16)), r.Height));
+        }
+
+        void DrawStatus(Graphics g, Hit h)
+        {
+            var r = h.Bounds;
+            bool hov = Same(h, _hover);
+            using (var path = WStyle.Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), Theme.Sf(12)))
+            {
+                using (var b = new SolidBrush(WStyle.Inset)) g.FillPath(b, path);
+                if (hov) using (var b = new SolidBrush(WStyle.HoverFill)) g.FillPath(b, path);
+                using (var pen = new Pen(WStyle.Hairline, 1f)) g.DrawPath(pen, path);
+            }
+            int x = r.X + Theme.S(12), w = Math.Max(1, r.Width - Theme.S(24));
+            DrawSpaced(g, I18n.T("ÁREA DE TRANSFERÊNCIA"), WStyle.Font(11f, true), Theme.Faint, new Rectangle(x, r.Y + Theme.S(10), w, Theme.S(18)));
+            int rowY = r.Y + Theme.S(34);
+            WStyle.Dot(g, new PointF(x + Theme.Sf(4), rowY + Theme.S(9)), Paused ? WStyle.Warn : WStyle.Ok, Theme.Sf(8));
+            Theme.Text1(g, StatusTitle, WStyle.Font(13f, true), Theme.Text, new Rectangle(x + Theme.S(16), rowY, w - Theme.S(16), Theme.S(18)));
+            Theme.Text1(g, Paused ? I18n.T("Clique para retomar") : I18n.F("{0} abre o menu rápido", Hotkey), WStyle.Font(12f, false), Theme.SubText,
+                new Rectangle(x, rowY + Theme.S(22), w, Theme.S(18)));
+        }
+
+        void IconButton(Graphics g, Hit h, string icon, bool active)
+        {
+            var r = h.Bounds;
+            bool hov = Same(h, _hover);
+            if (active || hov)
+                using (var path = WStyle.Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), Theme.Sf(9)))
+                {
+                    using (var b = new SolidBrush(active ? WStyle.AccentSoft : WStyle.ButtonHover)) g.FillPath(b, path);
+                    if (active) using (var pen = new Pen(WStyle.AccentLine, 1f)) g.DrawPath(pen, path);
+                }
+            var c = active ? Theme.AccentText : hov ? Theme.Text : Theme.SubText;
+            int s = Theme.S(16);
+            WIcons.Draw(g, icon, new Rectangle(r.X + (r.Width - s) / 2, r.Y + (r.Height - s) / 2, s, s), c);
+        }
+    }
+
+    /// <summary>Título e contagem no topo do cartão da lista (ex.: "Histórico · 60 itens · 6 fixados").</summary>
+    internal class CardHeading : PaintedControl
+    {
+        public string Title = "", Subtitle = "";
+        public CardHeading() { Height = Theme.S(58); Tag = "glass"; }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Fill.Bg(this, g, Theme.Bg);
+            int x = Theme.S(18);
+            Theme.Text1(g, Title, WStyle.Font(20f, true), Theme.Text, new Rectangle(x, Theme.S(10), Math.Max(1, Width - x - Theme.S(10)), Theme.S(28)));
+            Theme.Text1(g, Subtitle, WStyle.Font(12.5f, false), Theme.SubText, new Rectangle(x, Theme.S(36), Math.Max(1, Width - x - Theme.S(10)), Theme.S(18)));
+        }
+    }
+
+    /// <summary>Barra de status no rodapé da janela: histórico salvo, atalhos e proteção dos dados.</summary>
+    internal class StatusStrip : PaintedControl
+    {
+        public string Hotkey = "Alt+C", CaptureKey = "Print Screen";
+        public bool Saved = true;
+        public StatusStrip() { Height = Theme.S(34); Tag = "glass"; }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Fill.Bg(this, g, Theme.Bg);
+            Theme.Smooth(g);
+            var f = WStyle.Font(12f, false);
+            int x = Theme.S(14), h = Height;
+            WStyle.Dot(g, new PointF(x + Theme.Sf(3.5f), h / 2f), Saved ? WStyle.Ok : WStyle.Warn, Theme.Sf(7));
+            x += Theme.S(13);
+            foreach (var part in new[] { I18n.T(Saved ? "Histórico salvo" : "Salvando…"), Hotkey + "  " + I18n.T("menu rápido"), CaptureKey + "  " + I18n.T("captura") })
+            {
+                int w = TextRenderer.MeasureText(g, part, f, Size.Empty, TextFormatFlags.NoPadding).Width;
+                if (x + w > Width - Theme.S(14)) return;
+                Theme.Text1(g, part, f, Theme.SubText, new Rectangle(x, 0, w + 2, h));
+                x += w + Theme.S(16);
+            }
+            string right = I18n.T("Criptografado com sua conta do Windows");
+            int rw = TextRenderer.MeasureText(g, right, f, Size.Empty, TextFormatFlags.NoPadding).Width;
+            if (Width - Theme.S(14) - rw > x)
+                Theme.Text1(g, right, f, Theme.SubText, new Rectangle(Width - Theme.S(14) - rw, 0, rw + 2, h));
+        }
+    }
+}

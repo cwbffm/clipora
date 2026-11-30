@@ -237,33 +237,93 @@ namespace ClclModerno
                 HistoryColumns(g, r, it);
                 return;
             }
-            int iconSz = Theme.S(36);
-            int pad = Theme.S(10);
-            var iconBox = new Rectangle(r.Left + pad, r.Top + (r.Height - iconSz) / 2, iconSz, iconSz);
-            ClipTypes.DrawIcon(g, it, type, iconBox);
+            // linha do design: número, bloco do tipo, título e origem, fixado e há quanto tempo
+            int x = r.Left + Theme.S(8);
+            Theme.Text1(g, (index + 1).ToString(), WStyle.Font(12f, false), Theme.Faint, new Rectangle(x, r.Top, Theme.S(20), r.Height), TextFormatFlags.Right);
+            x += Theme.S(30);
+            int tile = Theme.S(34);
+            var tileBox = new Rectangle(x, r.Top + (r.Height - tile) / 2, tile, tile);
+            DrawTypeTile(g, it, type, tileBox);
+            x = tileBox.Right + Theme.S(12);
 
-            int rightW = Theme.S(52);
-            int rightX = r.Right - rightW - Theme.S(8);
+            string when = WStyle.ShortAgo(it.Time);
+            var tf = WStyle.Font(12f, false);
+            int timeW = TextRenderer.MeasureText(g, when, tf, Size.Empty, TextFormatFlags.NoPadding).Width;
+            int right = r.Right - Theme.S(12);
+            Theme.Text1(g, when, tf, Theme.Faint, new Rectangle(right - timeW, r.Top, timeW + 2, r.Height));
+            right -= timeW + Theme.S(12);
             bool isDir = it.Kind == ClipKind.Files && it.HasLocalDir;
-            Theme.Text1(g, it.Time.ToString("HH:mm"), Theme.Small, Theme.Faint,
-                new Rectangle(rightX, r.Top + Theme.S(8), rightW, Theme.S(18)), TextFormatFlags.Right);
             if (isDir)
-                Theme.Glyph(g, "\uE76C", new Rectangle(r.Right - Theme.S(24), r.Top + Theme.S(29), Theme.S(16), Theme.S(18)), Theme.SubText, Theme.IconSmall);
+            {
+                Theme.Glyph(g, "\uE76C", new Rectangle(right - Theme.S(14), r.Top, Theme.S(14), r.Height), Theme.SubText, Theme.IconSmall);
+                right -= Theme.S(22);
+            }
             if (it.Pinned)
-                Theme.Glyph(g, Theme.GPin, new Rectangle(r.Right - Theme.S(isDir ? 42 : 26), r.Top + Theme.S(29), Theme.S(18), Theme.S(18)), Theme.Pin, Theme.IconSmall);
+            {
+                int pin = Theme.S(14);
+                WIcons.Draw(g, "pin", new Rectangle(right - pin, r.Top + (r.Height - pin) / 2, pin, pin), Theme.Accent);
+                right -= pin + Theme.S(12);
+            }
+            int textW = Math.Max(1, right - x);
+            int mid = r.Top + r.Height / 2;
+            Theme.Text1(g, it.Preview, WStyle.Font(13.5f, sel), Theme.Text, new Rectangle(x, mid - Theme.S(19), textW, Theme.S(19)));
+            Theme.Text1(g, RowMeta(it, type), WStyle.Font(12f, false), Theme.SubText, new Rectangle(x, mid + Theme.S(1), textW, Theme.S(18)));
+        }
 
-            int textX = iconBox.Right + Theme.S(10);
-            int textW = Math.Max(1, rightX - textX - Theme.S(6));
-            Theme.Text1(g, it.Preview, sel ? Theme.UiBold : Theme.Ui, Theme.Text,
-                new Rectangle(textX, r.Top + Theme.S(7), textW, Theme.S(22)));
+        /// <summary>Origem e detalhe do item (sem o horário, que fica à direita).</summary>
+        static string RowMeta(ClipItem it, ClipType type)
+        {
+            if (it.Sensitive)
+            {
+                int mins = Math.Max(0, (int)Math.Ceiling((it.Expires - DateTime.Now).TotalMinutes));
+                return (string.IsNullOrEmpty(it.Source) ? "" : it.Source + " · ") + (it.Pinned ? I18n.T("fixado") : I18n.F("some em {0} min", mins));
+            }
+            var parts = new List<string>();
+            if (!string.IsNullOrEmpty(it.Source)) parts.Add(it.Source);
+            if (it.Kind == ClipKind.Image) parts.Add(it.ImageW + " × " + it.ImageH);
+            else if (!type.Swatch.IsEmpty) parts.Add(string.Format("rgb({0}, {1}, {2})", type.Swatch.R, type.Swatch.G, type.Swatch.B));
+            else if (it.Kind == ClipKind.Files)
+            {
+                var files = (it.Text ?? "").Split('\n');
+                parts.Add(files.Length > 1 ? I18n.F("{0} arquivos", files.Length) : WStyle.Nice(type.Label));
+            }
+            else
+            {
+                parts.Add(WStyle.Nice(type.Label));
+                int lines = it.LineCount;
+                if (lines > 1) parts.Add(I18n.F("{0} linhas", lines));
+            }
+            return string.Join(" · ", parts);
+        }
 
-            int row2CenterY = r.Top + Theme.S(40);
-            int bw = ClipTypes.DrawBadge(g, type, textX, row2CenterY);
-            int metaX = textX + bw + Theme.S(7);
-            int metaW = Math.Max(1, rightX - metaX - Theme.S(6));
-            if (metaW > Theme.S(24))
-                Theme.Text1(g, CardMeta(it, type), Theme.Small, Theme.SubText,
-                    new Rectangle(metaX, r.Top + Theme.S(31), metaW, Theme.S(18)));
+        /// <summary>Bloco do tipo (34 px): fundo tingido pela cor do tipo e o símbolo dele; imagens e cores mostram a miniatura.</summary>
+        static void DrawTypeTile(Graphics g, ClipItem it, ClipType type, Rectangle box)
+        {
+            string f = type.Filter ?? "";
+            if (it.Kind == ClipKind.Image || !type.Swatch.IsEmpty)
+            {
+                ClipTypes.DrawIcon(g, it, type, box);
+                return;
+            }
+            Color c = f == "texto" ? Theme.Text : type.Color;
+            using (var path = WStyle.Round(new RectangleF(box.X + 0.5f, box.Y + 0.5f, box.Width - 1, box.Height - 1), Theme.Sf(10)))
+            {
+                using (var b = new SolidBrush(f == "texto" ? (Theme.IsDark ? Color.FromArgb(15, 255, 255, 255) : Color.FromArgb(12, 0, 0, 0)) : Color.FromArgb(Theme.IsDark ? 36 : 30, c))) g.FillPath(b, path);
+                using (var pen = new Pen(WStyle.Hairline, 1f)) g.DrawPath(pen, path);
+            }
+            string glyph;
+            switch (f)
+            {
+                case "texto": glyph = "Aa"; break;
+                case "codigo": glyph = "</>"; break;
+                case "link": glyph = "↗"; break;
+                case "email": glyph = "@"; break;
+                case "sensivel": glyph = "•••"; break;
+                case "imagem": glyph = "▣"; break;
+                default: glyph = "◧"; break;
+            }
+            Color ink = f == "texto" ? Theme.Blend(Theme.Text, Theme.SubText, 0.2f) : Theme.IsDark ? Theme.Blend(c, Color.White, 0.35f) : Theme.Blend(c, Color.Black, 0.25f);
+            TextRenderer.DrawText(g, glyph, WStyle.Font(12f, true), box, ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
         }
 
         void HistoryColumns(Graphics g, Rectangle r, ClipItem it)
@@ -284,17 +344,15 @@ namespace ClclModerno
             if (pinned) Theme.Glyph(g, Theme.GPin, new Rectangle(time - Theme.S(isDir ? 34 : 18), r.Y, Theme.S(14), r.Height), Theme.Pin);
         }
 
+        /// <summary>Fundo da linha: seleção com tinta do destaque e contorno fino; passar o mouse clareia (sem divisórias).</summary>
         static void DrawListRow(Graphics g, Rectangle r, bool sel, bool hover)
         {
             var row = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1f, r.Height - 1f);
-            if (sel || hover)
+            if (!sel && !hover) return;
+            using (var path = WStyle.Round(row, Theme.Sf(11)))
             {
-                Color border = sel ? Theme.Blend(Theme.DesktopBorder, Theme.Accent, 0.32f) : Theme.DesktopBorder;
-                Theme.FillAndDrawRound(g, sel ? Theme.Selected : Theme.Hover, border, row, Theme.Sf(6));
-            }
-            else
-            {
-                g.DrawLine(Theme.PenOf(Theme.Border), r.Left + Theme.S(8), r.Bottom - 1, r.Right - Theme.S(8), r.Bottom - 1);
+                using (var b = new SolidBrush(sel ? Color.FromArgb(Theme.IsDark ? 36 : 30, Theme.Accent) : WStyle.HoverFill)) g.FillPath(b, path);
+                if (sel) using (var pen = new Pen(Color.FromArgb(Theme.IsDark ? 90 : 110, Theme.Accent), 1f)) g.DrawPath(pen, path);
             }
         }
 

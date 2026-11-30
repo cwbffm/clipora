@@ -24,7 +24,7 @@ namespace ClclModerno
         const int TabHistory = 0, TabTemplates = 1, TabEmoji = 2, TabSymbols = 3;
 
         readonly Store _store;
-        readonly Label _searchCue = new Label { Tag = "searchCue" };
+        readonly Label _searchCue = new Label { Tag = "searchCueInset" };
         readonly SearchBox _search = new SearchBox(true);
         readonly PopupHeader _header = new PopupHeader { Tag = "glass" };
         readonly TabStrip _tabs = new TabStrip();
@@ -33,7 +33,12 @@ namespace ClclModerno
         const int SettingsRow = 4, FirstSettingsRow = 5;
         readonly EdgePanel _sidebar = new EdgePanel { Tag = "glass", UseBackdrop = true };
         readonly SideNav _nav = new SideNav { ShowBrand = false };
-        readonly ItemList _history = new ItemList { ExtraRowGap = 2 };
+        readonly WorkspaceSidebar _side = new WorkspaceSidebar();
+        readonly CardHeading _heading = new CardHeading();
+        readonly StatusStrip _status = new StatusStrip();
+        Rectangle _cardTool, _cardStatus;
+        public event Action ThemeToggleRequested, PauseToggleRequested;
+        readonly ItemList _history = new ItemList { ExtraRowGap = 0 };
         readonly EdgePanel _histPanel = new EdgePanel { Tag = "opaque" };
         readonly EdgePanel _columns = new EdgePanel();
         readonly FilterChips _chips = new FilterChips();
@@ -73,6 +78,7 @@ namespace ClclModerno
             _search.ShowShortcutBadge = true;
             _search.SuppressNativeCue = true;
             _search.GhostBorder = true;
+            _search.ToolbarStyle = true;
             _searchCue.AutoEllipsis = true;
             _searchCue.TextAlign = ContentAlignment.MiddleLeft;
             _searchCue.Font = Theme.Ui;
@@ -88,13 +94,28 @@ namespace ClclModerno
             _tabs.Tabs = new[] { I18n.T("Histórico"), I18n.T("Modelos"), I18n.T("Emojis"), I18n.T("Símbolos") };
             _nav.ShowToggle = false;
             _nav.ShowBrand = false;
-            _nav.Activated += NavigateSidebar;
+            _side.Navigate += NavigateSidebar;
+            _side.SettingsPageClicked += page =>
+            {
+                _settingsPage = page;
+                if (_settings == null) OnFooterButton("settings");
+                else { _settings.SelectPage(page); UpdateSidebar(); }
+            };
+            _side.SettingsClicked += () => { if (_settings != null) _settings.LeavePage(); else OnFooterButton("settings"); };
+            _side.FilterPicked += key =>
+            {
+                if (_tabs.Selected != TabHistory) _tabs.Selected = TabHistory;
+                _filterKey = key ?? "";
+                Refilter();
+            };
+            _side.ThemeClicked += () => { if (ThemeToggleRequested != null) ThemeToggleRequested(); };
+            _side.StatusClicked += () => { if (PauseToggleRequested != null) PauseToggleRequested(); UpdateSidebar(); };
             UpdateSidebar();
             I18n.Changed += ApplyLanguage;
-            _sidebar.Controls.Add(_nav);
+            _sidebar.Controls.Add(_side);
             Controls.Add(_sidebar);
 
-            _history.ItemHeight = Theme.S(Theme.Compact ? 36 : 58);
+            _history.ItemHeight = Theme.S(Theme.Compact ? 36 : 54);
             _history.EmptyTitle = I18n.T("Nada copiado ainda");
             _history.EmptyText = I18n.T("Tudo o que você copiar (Ctrl+C) aparece aqui.");
             _history.DrawItem = DrawHistoryItem;
@@ -164,6 +185,8 @@ namespace ClclModerno
             _preview.SeparatorChanged += () => { if (DataChanged != null) DataChanged(); };
             _preview.ImageOpen += it => RunModal(() => { using (var v = new ImageViewer(it)) v.ShowDialog(this); return 0; });
             _header.CloseClicked += HidePopup;
+            _header.CaptureClicked += () => OnFooterButton("capture");
+            _header.ToolClicked += OnToolbar;
             _header.BackClicked += () => { if (_settings != null) _settings.LeavePage(); };
             _header.MinimizeClicked += HidePopup;
             _split.Dragged += dx =>
@@ -193,6 +216,8 @@ namespace ClclModerno
             Controls.Add(_split);
             Controls.Add(_preview);
             Controls.Add(_footer);
+            Controls.Add(_heading);
+            Controls.Add(_status);
             _tabs.Visible = false;
             Controls.Add(_tabs);
             Controls.Add(_search);
@@ -231,6 +256,7 @@ namespace ClclModerno
             {
                 int k = Theme.Bg.ToArgb() * 31 + Theme.Accent.ToArgb();
                 k = k * 31 + _cardSide.GetHashCode(); k = k * 31 + _cardList.GetHashCode(); k = k * 31 + _cardPreview.GetHashCode();
+                k = k * 31 + _cardTool.GetHashCode(); k = k * 31 + _cardStatus.GetHashCode();
                 k = k * 31 + (_embedded != null ? _cardEmbed.GetHashCode() * 31 + _cardSettingsSide.GetHashCode() : 0) + (Theme.IsDark ? 7 : 0);
                 k = k * 31 + AcrylicLevel;
                 return k * 31 + (PreviewOn ? 1 : 0);
@@ -253,16 +279,18 @@ namespace ClclModerno
                 else g.Clear(Theme.GlassBase);
                 // manchas de cor: com o desfoque da tela atrás elas ficam mais leves, para a tela aparecer
                 Theme.DrawMesh(g, new Rectangle(Point.Empty, size), behind ? 0.7f : 1f);
-                if (_embedded != null)
+                // lateral com a tinta do design (destaque em cima, verde-água embaixo)
+                if (_cardSide.Width > 4)
                 {
-                    // Configurações: lateral com a mesma tinta da lateral do histórico + conteúdo sólido
-                    if (_cardSettingsSide.Width > 4)
-                        Theme.DrawGlassCard(g, _cardSettingsSide, Theme.Blend(Theme.Bg, Theme.Surface, 0.55f), Color.FromArgb(Theme.IsDark ? 30 : 18, 0x28, 0xC8, 0xAA), true);
-                    Theme.DrawGlassCard(g, _cardEmbed, Theme.Bg, null);
+                    Theme.DrawGlassCard(g, _cardSide, Theme.Blend(Theme.Bg, Theme.Surface, 0.55f), null, true);
+                    Theme.Smooth(g);
+                    WStyle.SideTint(g, _cardSide, Theme.Sf(14));
                 }
+                if (_cardTool.Width > 4) Theme.DrawGlassCard(g, _cardTool, Theme.Bg, null, true);
+                if (_cardStatus.Width > 4) Theme.DrawGlassCard(g, _cardStatus, Theme.Bg, null, true);
+                if (_embedded != null) Theme.DrawGlassCard(g, _cardEmbed, Theme.Bg, null);
                 else
                 {
-                    Theme.DrawGlassCard(g, _cardSide, Theme.Blend(Theme.Bg, Theme.Surface, 0.55f), Color.FromArgb(Theme.IsDark ? 30 : 18, 0x28, 0xC8, 0xAA), true);
                     Theme.DrawGlassCard(g, _cardList, Theme.Bg, null, true);
                     if (PreviewOn && _cardPreview.Width > 4)
                         Theme.DrawGlassCard(g, new Rectangle(_cardPreview.X, _cardPreview.Y, _cardPreview.Width - 1, _cardPreview.Height - 1), Theme.Bg, null, true);
@@ -347,10 +375,10 @@ namespace ClclModerno
         /// <summary>Reaplica tamanhos e fontes depois de mudar a escala (DPI) ou o tamanho do texto.</summary>
         public void Rescale()
         {
-            _history.ItemHeight = Theme.S(Theme.Compact ? 36 : 58);
+            _history.ItemHeight = Theme.S(Theme.Compact ? 36 : 54);
             _templates.ItemHeight = Theme.S(Theme.Compact ? 40 : 58);
             _columns.Visible = Theme.Compact;
-            _header.Height = Theme.S(36); _tabs.Height = Theme.S(40); _search.Height = Theme.S(SearchBox.PanelHeight);
+            _header.Height = Theme.S(54); _status.Height = Theme.S(34); _heading.Height = Theme.S(58); _tabs.Height = Theme.S(40); _search.Height = Theme.S(SearchBox.PanelHeight);
             _search.Box.Font = Theme.Ui;
             _cats.RefreshHorizontalLayout(); _crumb.Height = Theme.S(36); _split.Width = Theme.S(10); _navSplit.Width = Theme.S(10);
             _menu.Font = Theme.Ui;
@@ -410,17 +438,76 @@ namespace ClclModerno
 
         void UpdateSidebar()
         {
-            var items = _tabs.Tabs.Concat(new[] { I18n.T("Configurações") });
             var settingsItems = SidebarLock.SettingsItems();
             settingsItems[5] = I18n.T("Opções de captura");
-            _nav.Items = (_settingsExpanded ? items.Concat(settingsItems) : items).ToArray();
-            _nav.Glyphs = new[] { "history", "templates", "emoji", "symbols", "gear",
-                "settings", "palette", "menu", "privacy", "folder", "capture-settings", "info" };
-            _nav.Groups = new[] { I18n.T("Área de trabalho").ToUpperInvariant() };
-            _nav.ExpandableRow = SettingsRow;
-            _nav.Expanded = _settingsExpanded;
-            _nav.Selected = _embedded == null ? _tabs.Selected : FirstSettingsRow + _settingsPage;
-            _nav.Invalidate();
+            _side.Items = _tabs.Tabs;
+            _side.Selected = _tabs.Selected;
+            _side.SettingsMode = _embedded != null;
+            _side.SettingsPages = settingsItems;
+            _side.SettingsGlyphs = new[] { "settings", "palette", "menu", "privacy", "folder", "capture-settings", "info" };
+            _side.SettingsPage = _settingsPage;
+            _side.ShowFilters = _tabs.Selected == TabHistory && !IsBrowsingHistoryFolder;
+            int history = _store.History.Count(h => !h.IsEmojiOrSymbol);
+            _side.Counts = new[] { history, _store.Templates.Count, -1, -1 };
+            _side.PinnedCount = _store.History.Count(h => h.Pinned && !h.IsEmojiOrSymbol);
+            _side.FilterKey = _filterKey;
+            _side.Paused = _store.Settings.Paused;
+            _side.Hotkey = _store.Settings.HotkeyText;
+            _side.Version = "v" + Updater.CurrentVersionText;
+            _side.Invalidate();
+            _status.Hotkey = _store.Settings.HotkeyText;
+            _status.Invalidate();
+            _header.ShowBack = _embedded != null;
+            _header.Caption = I18n.T("Configurações");
+            _header.Invalidate();
+        }
+
+        /// <summary>Ferramentas da barra superior para o item selecionado.</summary>
+        void UpdateToolbar()
+        {
+            _header.Enabled.Clear();
+            int t = _tabs.Selected;
+            var clip = t == TabHistory ? _history.SelectedItem as ClipItem : null;
+            bool multi = HasMulti;
+            if (t == TabHistory && (clip != null || multi))
+            {
+                _header.Enabled.Add("paste");
+                if (!IsBrowsingHistoryFolder)
+                {
+                    _header.Enabled.Add("pin");
+                    _header.Enabled.Add("delete");
+                    if (clip != null && !multi && clip.Kind != ClipKind.Image && !clip.Sensitive) _header.Enabled.Add("save");
+                }
+                _header.PinActive = multi ? MultiItems().All(x => x.Pinned) : clip != null && clip.Pinned;
+            }
+            else if (t == TabTemplates && _templates.SelectedItem != null)
+            {
+                _header.Enabled.Add("paste");
+                _header.Enabled.Add("delete");
+                _header.PinActive = false;
+            }
+            else if (t >= TabEmoji && _grid.SelectedEmoji != null)
+            {
+                _header.Enabled.Add("paste");
+                _header.PinActive = false;
+            }
+            _header.Invalidate();
+        }
+
+        void OnToolbar(string id)
+        {
+            switch (id)
+            {
+                case "paste":
+                    if (_tabs.Selected >= TabEmoji) { if (_grid.SelectedEmoji != null) ChooseEmoji(_grid.SelectedEmoji, PasteMode.Auto); }
+                    else Choose(PasteMode.Auto);
+                    break;
+                case "pin": TogglePin(); break;
+                case "save": SaveHistoryAsTemplate(); break;
+                case "delete": DeleteSelected(); break;
+            }
+            UpdateToolbar();
+            if (Visible && _embedded == null) _search.Box.Focus();
         }
 
         void NavigateSidebar(int index)
@@ -485,7 +572,7 @@ namespace ClclModerno
             foreach (var c in list) host.Controls.Add(c);
             host.Resize += (s, e) => f.LayoutNav();
             f.LayoutNav();
-            foreach (Control c in new Control[] { _search, _navSplit, _histPanel, _tplPanel, _emojiPanel, _preview, _split, _footer }) c.Visible = false;
+            foreach (Control c in new Control[] { _search, _navSplit, _histPanel, _tplPanel, _emojiPanel, _preview, _split, _footer, _heading }) c.Visible = false;
             _embedded = host;
             UpdateSidebar();
             Controls.Add(host);
@@ -514,7 +601,7 @@ namespace ClclModerno
             _header.Caption = "Clipora";
             _header.ShowBack = false;
             _header.Invalidate();
-            foreach (Control c in new Control[] { _search, _sidebar, _footer }) c.Visible = true;
+            foreach (Control c in new Control[] { _search, _sidebar, _footer, _heading }) c.Visible = true;
             _preview.Visible = PreviewOn; _split.Visible = SplitWanted;
 
             ResumeLayout(true);
@@ -590,7 +677,7 @@ namespace ClclModerno
             var cur = Cursor.Position;
             float rel = (float)(cur.X - Left) / Math.Max(1, Width);
             ToggleMaximize();
-            Location = new Point(cur.X - (int)(Width * rel), cur.Y - _header.Height / 2);
+            Location = new Point(cur.X - (int)(Width * rel), cur.Y - _header.Top - _header.Height / 2);
         }
 
         public void ApplyLanguage()
@@ -617,12 +704,7 @@ namespace ClclModerno
         {
             get
             {
-                int need = Math.Max(Theme.S(156), _nav.FitWidth);
-                foreach (var s in _nav.Items)
-                    need = Math.Max(need, TextRenderer.MeasureText(s, Theme.UiBold, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(66));
-                need = Math.Max(need, TextRenderer.MeasureText(I18n.T("Captura de tela"), Theme.Ui, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(84));
-                need = Math.Max(need, TextRenderer.MeasureText(I18n.T("Configurações"), Theme.Ui, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(84));
-                return need;
+                return Math.Max(Theme.S(244), _side.FitWidth);
             }
         }
         int MinNavWidth { get { return NavWidth; } }
@@ -671,11 +753,7 @@ namespace ClclModerno
         /// </summary>
         int NavWidth
         {
-            get
-            {
-                int inner = Math.Max(MinNavTextWidth, SidebarLock.Width);
-                return Theme.Glass ? inner + Theme.S(6) * 2 + Theme.S(10) + Theme.S(10) / 2 : inner + 1;
-            }
+            get { return Theme.S(10) + MinNavTextWidth + Theme.S(10) / 2; } // margem + cartão da lateral + meio espaço
         }
         /// <summary>Divisória entre a lista e a prévia: só no Histórico e em Modelos (Emojis e Símbolos ficam sem ela).</summary>
         bool SplitWanted { get { return PreviewOn && _embedded == null; } }
@@ -808,41 +886,52 @@ namespace ClclModerno
             LayoutWorkspace();
         }
 
-        /// <summary>Disposição do visual "vidro": cada área vira um cartão com respiro entre eles.</summary>
+        /// <summary>
+        /// Disposição em cartões (estilo da área de trabalho): lateral inteira à esquerda; à direita a barra
+        /// superior, a lista e a prévia lado a lado e a barra de status embaixo.
+        /// </summary>
         void LayoutWorkspace()
         {
-            int pad = Theme.S(10), gap = Theme.S(10), inset = Theme.S(6), edge = 1;
+            int pad = Theme.S(10), gap = Theme.S(10);
             int w = ClientSize.Width, h = ClientSize.Height, lw = ListWidth, navWidth = NavWidth;
-            _header.SetBounds(edge, edge, w - edge * 2, Theme.S(34));
-            int top = _header.Bottom + Theme.S(2), bottom = h - pad;
+            _cardSide = new Rectangle(pad, pad, Math.Max(Theme.S(40), navWidth - pad - gap / 2), Math.Max(0, h - pad * 2));
+            int mainX = _cardSide.Right + gap, mainW = Math.Max(Theme.S(60), w - pad - mainX);
+            _cardTool = new Rectangle(mainX, pad, mainW, Theme.S(54));
+            _cardStatus = new Rectangle(mainX, h - pad - Theme.S(34), mainW, Theme.S(34));
+            int top = _cardTool.Bottom + gap, bottom = _cardStatus.Top - gap;
             int cardH = Math.Max(0, bottom - top);
 
-            _cardSide = new Rectangle(pad, top, Math.Max(Theme.S(40), navWidth - pad - gap / 2), cardH);
-            int listLeft = _cardSide.Right + gap;
-            int listRight = PreviewOn ? lw - gap / 2 : w - pad;
-            _cardList = new Rectangle(listLeft, top, Math.Max(Theme.S(60), listRight - listLeft), cardH);
-            _cardPreview = PreviewOn ? new Rectangle(lw + gap / 2, top, Math.Max(0, w - pad - (lw + gap / 2)), cardH) : Rectangle.Empty;
-
-            _sidebar.Bounds = Rectangle.Inflate(_cardSide, -inset, -inset);
-            _nav.SetBounds(0, 0, _sidebar.Width, _sidebar.Height);
+            _header.Bounds = _cardTool;
+            _status.Bounds = _cardStatus;
+            _sidebar.Bounds = _cardSide;
+            _side.SetBounds(0, 0, _sidebar.Width, _sidebar.Height);
             _navSplit.Visible = false;
+            var slot = _header.SearchSlot;
             if (_embedded != null)
             {
                 _cardSettingsSide = _cardSide;
-                _cardEmbed = new Rectangle(listLeft, top, Math.Max(0, w - pad - listLeft), cardH);
-                _embedded.Bounds = Rectangle.Inflate(_cardEmbed, -inset, -inset);
+                _cardList = _cardPreview = Rectangle.Empty;
+                _cardEmbed = new Rectangle(mainX, top, mainW, cardH);
+                _embedded.Bounds = Rectangle.Inflate(_cardEmbed, -Theme.S(6), -Theme.S(6));
                 _split.Visible = false;
+                _search.Visible = false;
                 Invalidate(false);
                 return;
             }
+            _search.Visible = !slot.IsEmpty;
+            if (!slot.IsEmpty) _search.SetBounds(_cardTool.X + slot.X, _cardTool.Y + slot.Y, slot.Width, slot.Height);
+            _search.BringToFront();
 
-            // lista: busca, filtros e itens dentro do cartão
-            var inner = Rectangle.Inflate(_cardList, -inset, -inset);
-            int searchH = Theme.S(SearchBox.PanelHeight);
-            _search.SetBounds(inner.X + Theme.S(7), inner.Y + Theme.S(4), Math.Max(Theme.S(80), inner.Width - Theme.S(10)), searchH);
+            int listRight = PreviewOn ? lw - gap / 2 : w - pad;
+            _cardList = new Rectangle(mainX, top, Math.Max(Theme.S(60), listRight - mainX), cardH);
+            _cardPreview = PreviewOn ? new Rectangle(lw + gap / 2, top, Math.Max(0, w - pad - (lw + gap / 2)), cardH) : Rectangle.Empty;
+
+            // lista: título e contagem no topo do cartão, depois os itens
+            var inner = Rectangle.Inflate(_cardList, -Theme.S(6), -Theme.S(6));
+            _heading.SetBounds(_cardList.X + 1, _cardList.Y + Theme.S(4), Math.Max(1, _cardList.Width - 2), Theme.S(58));
             int fh = _tabs.Selected == TabHistory ? 0 : Theme.S(42);
             _footer.SetBounds(inner.X, inner.Bottom - fh, inner.Width, fh);
-            int ct = _search.Bottom + Theme.S(6);
+            int ct = _heading.Bottom;
             var content = new Rectangle(inner.X, ct, inner.Width, Math.Max(0, _footer.Top - ct));
             _histPanel.Bounds = content; _tplPanel.Bounds = content; _emojiPanel.Bounds = content;
 
@@ -861,12 +950,10 @@ namespace ClclModerno
             {
                 if (_cardSide.Width > 4 && _cardSide.Height > 4)
                     Theme.FillAndDrawRound(g, Theme.Surface, Theme.Border, _cardSide, Theme.Sf(12));
-                Rectangle content = _embedded == null ? _cardList : _cardEmbed;
-                if (content.Width > 4 && content.Height > 4)
-                    Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, content, Theme.Sf(12));
+                foreach (var card in new[] { _cardTool, _cardStatus, _embedded == null ? _cardList : _cardEmbed, _embedded == null ? _cardPreview : Rectangle.Empty })
+                    if (card.Width > 4 && card.Height > 4) Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, card, Theme.Sf(12));
             }
             g.DrawRectangle(Theme.PenOf(Theme.Border), 0, 0, Width - 1, Height - 1);
-            Theme.DrawTopAccentGlow(g, Width, 0);
         }
 
         // ---------------- Exibição ----------------
@@ -1050,7 +1137,7 @@ namespace ClclModerno
                 else
                 {
                     _histCrumb.Visible = false;
-                    _chips.Visible = true;
+                    _chips.Visible = false; // os tipos ficam na lateral
                     var all = _store.History.Where(h => h.Pinned).Concat(_store.History.Where(h => !h.Pinned))
                         .Where(h => !h.IsEmojiOrSymbol)
                         .Where(h => words.Length == 0 || words.All(w => h.SearchText.Contains(w))).ToList();
@@ -1064,7 +1151,16 @@ namespace ClclModerno
                     _chips.SetSelectedSilently(Math.Max(0, _chipKeys.IndexOf(_filterKey)));
                     _chips.UpdateHeight();
                     string fk = _filterKey;
-                    var hist = all.Where(h => fk == "" || h.Type.Filter == fk).Cast<object>().ToList();
+                    if (fk != "" && fk != WorkspaceSidebar.PinnedKey && !counts.ContainsKey(fk)) fk = _filterKey = ""; // tipo sem itens: volta a mostrar tudo
+                    _side.Types = ClipTypes.Filters.Where(f => f[0] != "" && counts.ContainsKey(f[0]))
+                        .Select(f => new SideType { Key = f[0], Name = I18n.T(f[1]), Color = ClipTypes.FilterColor(f[0]), Count = counts[f[0]] }).ToList();
+                    var hist = all.Where(h => fk == "" || (fk == WorkspaceSidebar.PinnedKey ? h.Pinned : h.Type.Filter == fk)).Cast<object>().ToList();
+                    int total = _store.History.Count(h => !h.IsEmojiOrSymbol), pinned = _store.History.Count(h => h.Pinned && !h.IsEmojiOrSymbol);
+                    _heading.Title = I18n.T("Histórico");
+                    string filterName = fk == "" ? null : fk == WorkspaceSidebar.PinnedKey ? I18n.T("Itens fixados") : I18n.T(ClipTypes.Filters.First(f => f[0] == fk)[1]);
+                    _heading.Subtitle = filterName != null ? I18n.F("{0} de {1} itens · {2}", hist.Count, total, filterName)
+                        : words.Length > 0 ? I18n.F("{0} de {1} itens", hist.Count, total)
+                        : I18n.F("{0} itens · {1} fixados", total, pinned);
                     _history.EmptyTitle = I18n.T(words.Length > 0 || fk != "" ? "Nada encontrado" : "Nada copiado ainda");
                     _history.EmptyText = words.Length > 0 || fk != "" ? "" : I18n.T("Tudo o que você copiar (Ctrl+C) aparece aqui.");
                     _history.SetItems(hist, keep);
@@ -1089,10 +1185,15 @@ namespace ClclModerno
                 }
                 _templates.EmptyTitle = I18n.T(words.Length > 0 ? "Nada encontrado" : (_folder.Length > 0 ? "Pasta vazia" : "Nenhum modelo"));
                 _templates.EmptyText = words.Length > 0 ? "" : I18n.T("Modelos são textos fixos que você cola com um clique. Use “+ Modelo” ou “+ Pasta” aqui embaixo.");
+                _heading.Title = I18n.T("Modelos");
+                _heading.Subtitle = I18n.F("{0} modelos · {1} pastas", _store.Templates.Count, _store.Folders.Count);
                 _templates.SetItems(items, keep);
             }
-            else if (t == TabEmoji) BuildEmojiSections(q, keep);
-            else BuildSymbolSections(q, keep);
+            else if (t == TabEmoji) { BuildEmojiSections(q, keep); _heading.Title = I18n.T("Emojis"); _heading.Subtitle = I18n.T("Clique para inserir · botão direito: tons de pele"); }
+            else { BuildSymbolSections(q, keep); _heading.Title = I18n.T("Símbolos"); _heading.Subtitle = I18n.T("Setas, matemática, moedas, marcas e mais"); }
+            if (t != TabHistory) _side.Types = new List<SideType>();
+            _heading.Invalidate();
+            UpdateSidebar();
 
             UpdateBadges();
             UpdateFooter();
@@ -1190,6 +1291,7 @@ namespace ClclModerno
                 UpdateFooter();
             }
             if (t >= TabEmoji) { _footer.Emoji = _grid.SelectedEmoji; _footer.Invalidate(); }
+            UpdateToolbar();
         }
 
         void UpdateFooter()
@@ -1250,6 +1352,19 @@ namespace ClclModerno
                         _preview.Item = em;
                     }
                     break;
+                }
+                case "plain": { var it = _history.SelectedItem as ClipItem; if (it != null && it.Kind == ClipKind.Text && PasteText != null) PasteText(it.Text ?? "", PasteMode.Auto); } break;
+                case "pasteas":
+                {
+                    var it = _history.SelectedItem as ClipItem;
+                    if (it == null) break;
+                    // "Colar como…": as transformações de texto (maiúsculas, sem acentos, uma linha…) num menu
+                    _menu.Items.Clear();
+                    var transforms = TransformMenu(() => it.Text);
+                    var items = transforms.DropDownItems.Cast<ToolStripItem>().ToList();
+                    foreach (var mi in items) _menu.Items.Add(mi);
+                    _menu.Show(Cursor.Position);
+                    return;
                 }
                 case "clearsel": _history.ClearMulti(); break;
                 case "reveal": { var it = _history.SelectedItem as ClipItem; if (it != null) { it.Reveal = !it.Reveal; Refilter(true); } } break;

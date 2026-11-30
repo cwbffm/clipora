@@ -346,6 +346,8 @@ namespace ClclModerno
     internal class DarkButton : PaintedControl
     {
         public bool Primary, Danger;
+        /// <summary>Estilo da janela principal: principal em degradê do destaque, secundário translúcido com borda fina.</summary>
+        public bool DesignStyle;
         public string Glyph;
         bool _hover, _down;
         public DarkButton() { Height = Theme.S(34); Cursor = Cursors.Hand; Font = Theme.Ui; }
@@ -360,6 +362,21 @@ namespace ClclModerno
             Fill.Bg(this, g, Parent != null ? Parent.BackColor : Theme.Bg);
             Theme.Smooth(g);
             var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            if (DesignStyle && Enabled)
+            {
+                if (Primary) WStyle.PrimaryButton(g, new RectangleF(0.5f, 0.5f, Width - 1, Height - Theme.S(4)), _hover, _down);
+                else
+                    using (var path = WStyle.Round(r, Theme.Sf(10)))
+                    {
+                        using (var b = new SolidBrush(_hover ? WStyle.ButtonHover : (Theme.IsDark ? Color.FromArgb(15, 255, 255, 255) : Color.FromArgb(10, 0, 0, 0)))) g.FillPath(b, path);
+                        using (var pen = new Pen(Danger && _hover ? Color.FromArgb(150, Theme.Danger) : WStyle.SoftLine, 1f)) g.DrawPath(pen, path);
+                    }
+                Color dink = Primary ? WStyle.OnPrimary : Danger ? Theme.Danger : Theme.Text;
+                var tr = Primary ? new Rectangle(0, 0, Width, Height - Theme.S(4)) : ClientRectangle;
+                TextRenderer.DrawText(g, Text, Primary ? WStyle.Font(13f, true) : WStyle.Font(12.5f, false), Rectangle.Inflate(tr, -Theme.S(4), 0), dink,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                return;
+            }
             Color bg = !Enabled ? Theme.Surface2 : Primary ? (_hover ? Theme.Accent : Theme.AccentDim) : (_hover ? Theme.Hover : Theme.Surface);
             if (Enabled && _down) bg = Theme.Blend(bg, Theme.IsDark ? Color.Black : Color.Gray, 0.12f);
             Theme.FillRound(g, bg, r, Theme.Sf(8));

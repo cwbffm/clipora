@@ -64,6 +64,8 @@ namespace ClclModerno
             _popup.PasteText += (text, mode) => OnPasteText(text, mode);
             _popup.PasteTextWithCursor += (text, mode, back) => OnPasteText(text, mode, default(IntPtr), back);
             _popup.OpenSettings += ShowSettings;
+            _popup.ThemeToggleRequested += ToggleLightDark;
+            _popup.PauseToggleRequested += TogglePause;
             _popup.VisibleChanged += (s, e) => ScheduleWarmSettings(); // Configurações prontas antes do clique (montadas sem atrapalhar o uso)
             HotkeyBox.EditingChanged += OnHotkeyEditingChanged;
             _popup.DataChanged += ScheduleSave;
@@ -458,6 +460,28 @@ namespace ClclModerno
         }
 
         void TogglePause() { SetPaused(!_store.Settings.Paused, 0); }
+
+        /// <summary>Lua/sol da lateral: alterna entre o tema claro (Branco) e o último tema escuro usado.</summary>
+        void ToggleLightDark()
+        {
+            var st = _store.Settings;
+            const int light = 3;
+            if (Theme.IsDark)
+            {
+                if (st.ThemePreset != light) st.DarkPreset = st.ThemePreset;
+                st.ThemePreset = light;
+                if (st.ThemeMode == (int)ThemeMode.Dark) st.ThemeMode = (int)ThemeMode.Auto;
+            }
+            else
+            {
+                int dark = Theme.NormalizePreset(st.DarkPreset);
+                st.ThemePreset = dark == light ? Theme.DefaultPreset : dark;
+                if (st.ThemeMode == (int)ThemeMode.Light) st.ThemeMode = (int)ThemeMode.Auto;
+                if (!Theme.PresetIsFixed(st.ThemePreset)) st.ThemeMode = (int)ThemeMode.Dark;
+            }
+            ApplyLook(true);
+            ScheduleSave();
+        }
 
         /// <summary>Pausa a captura (minutes = 0: até retomar).</summary>
         void SetPaused(bool paused, int minutes)

@@ -295,6 +295,8 @@ namespace ClclModerno
         public bool AutoUpdate;
         public int Acrylic = 0;        // 0 desligado, 2 acrílico, 3 vidro líquido (1 = antigo vidro suave, lido como 2)
         public int ThemePreset = Theme.DefaultPreset;
+        /// <summary>Tema escuro para onde a lua da lateral volta depois do modo claro.</summary>
+        public int DarkPreset = Theme.DefaultPreset;
         public int TextSize = 1;       // 0 pequeno, 1 normal, 2 grande
         public bool Compact = true;
         public bool Animations = true;
@@ -497,6 +499,7 @@ namespace ClclModerno
                     case "AutoUpdate": s.AutoUpdate = v == "1"; break;
                     case "Acrylic": s.Acrylic = iv == 1 ? 2 : Math.Max(0, Math.Min(3, iv)); break; // "Vidro suave" saiu: vira Acrílico
                     case "ThemePreset": s.ThemePreset = Theme.NormalizePreset(iv); break;
+                    case "DarkPreset": s.DarkPreset = Theme.NormalizePreset(iv); break;
                     case "TextSize": s.TextSize = Math.Max(0, Math.Min(2, iv)); break;
                     case "Compact": s.Compact = v == "1"; break;
                     case "Animations": s.Animations = v == "1"; break;
@@ -587,6 +590,7 @@ namespace ClclModerno
             sb.AppendLine("Redesign5=1");
             sb.AppendLine("Themes4=1");
             sb.AppendLine("ThemePreset=" + s.ThemePreset);
+            sb.AppendLine("DarkPreset=" + s.DarkPreset);
             sb.AppendLine("TextSize=" + s.TextSize);
             sb.AppendLine("Compact=" + (s.Compact ? 1 : 0));
             sb.AppendLine("Animations=" + (s.Animations ? 1 : 0));

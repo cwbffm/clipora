@@ -1,6 +1,13 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.80
+-------------
+• Janela principal no novo estilo de área de trabalho: lateral com Histórico, Modelos, Emojis e Símbolos com contadores, barra superior com Capturar tela, ações do item e busca (Ctrl K), cartões de vidro e barra de status embaixo.
+• Os tipos do histórico (Texto, Código, Imagens, Links, Arquivos…) e os itens fixados ficam na lateral como filtros; os filtros do topo saíram.
+• Histórico com linhas numeradas, bloco colorido do tipo, origem e tempo; prévia com fichas, contagem de linhas e caracteres e os botões Colar · Enter, Texto simples e Colar como….
+• Configurações abertas pela engrenagem no rodapé da lateral, com as páginas na própria lateral; lua/sol alterna entre modo escuro e claro, e o cartão da área de transferência pausa ou retoma a captura.
+
 Versão 1.0.79
 -------------
 • Aparência reorganizada em quatro temas: Verde Menta, Grafite Âmbar, Preto e Branco. Configurações de temas removidos abrem em Verde Menta.
