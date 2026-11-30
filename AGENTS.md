@@ -3,7 +3,7 @@
 ## Project snapshot
 - Clipora is a Windows 10/11 clipboard manager + screenshot/annotation/OCR tool. Stack: C# WinForms on .NET Framework 4.8, no NuGet/packages/`.csproj`/`.sln`.
 - Source lives in `src/` (~30 C# files). Root contains build/install assets and embedded resources: `app.ico`, `emoji_atlas.png`, `emoji_pt.tsv`, `symbol_catalog.tsv`, `CHANGELOG.txt`, `Clipora.iss`.
-- `Clipora.exe` and `Output/Clipora-*-Setup.exe` installers are tracked artifacts; avoid touching them unless the task explicitly involves release/build outputs.
+- `Clipora.exe` and `Output/Clipora-*-Setup.exe` are local build artifacts (gitignored, not versioned); avoid touching them unless the task explicitly involves release/build outputs.
 
 ## Build / verify
 - Build: `powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1` (from repo root). Uses `csc.exe` from `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319` or Framework v4.0.30319; compiles `src\*.cs` into `Clipora.exe`.

@@ -7,12 +7,12 @@ Gerenciador de área de transferência + captura de tela para Windows 10 e 11
 Fork moderno que combina o fluxo ágil de área de transferência do CLCL (Nakka)
 com a captura de tela e anotações instantâneas no estilo Lightshot.
 
-NOVIDADES DANOVIDADES
+NOVIDADES
 ---------
 As mudanças de cada versão estão em CHANGELOG.txt e em Configurações >
 Notas da versão.
 
-- 5 temas prontos (Verde Menta, Cinza Fosco, Preto, Branco e Grafite Âmbar),
+- 4 temas prontos (Verde Menta, Grafite Âmbar, Preto e Branco),
   cor de destaque RGB e visual de vidro com cartões flutuantes.
 - 10 idiomas + modo Automático (Windows).
 - Menu rápido (Alt+C) com busca em todo o histórico, modelos, emojis e
@@ -22,6 +22,7 @@ Notas da versão.
   e atualização automática pelo GitHub com verificação SHA-256.
 
 
+PRIMEIRO USO
 ------------
 
 1. Baixe e execute Clipora-<versão>-Setup.exe. O assistente oferece
