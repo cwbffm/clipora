@@ -668,14 +668,29 @@ namespace ClclModerno
                 if (string.IsNullOrWhiteSpace(value)) return;
                 Func<Rectangle> hoveredBounds = () =>
                 {
-                    if (row.IsDisposed || row.Owner == null || !row.Owner.Visible) return Rectangle.Empty;
-                    var bounds = rowBounds();
-                    return bounds.Contains(Cursor.Position) ? bounds : Rectangle.Empty;
+                    try
+                    {
+                        if (row.IsDisposed || row.Owner == null || row.Owner.IsDisposed || !row.Owner.Visible) return Rectangle.Empty;
+                        var bounds = rowBounds();
+                        return bounds.Contains(Cursor.Position) ? bounds : Rectangle.Empty;
+                    }
+                    catch { return Rectangle.Empty; }
                 };
                 _pendingPreview = () =>
                 {
-                    var near = hoveredBounds();
-                    if (!near.IsEmpty) ShowText(value, near);
+                    try
+                    {
+                        var near = hoveredBounds();
+                        if (near.IsEmpty)
+                        {
+                            // modelos em submenu: não derrubar o pop-up por hit-test momentâneo
+                            Rectangle rb;
+                            try { rb = rowBounds(); } catch { rb = Rectangle.Empty; }
+                            if (!rb.IsEmpty) near = rb;
+                        }
+                        if (!near.IsEmpty) ShowText(value, near);
+                    }
+                    catch { }
                 };
                 _hoverDelay.Start();
             }

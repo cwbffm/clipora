@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.105
+--------------
+• Mais histórico / Modelos / Pasta: hover não fecha. Pop-up protegido contra hit-test e disposição no submenu.
+
 Versão 1.0.104
 --------------
 • Modelos: passar o mouse num modelo abre o mesmo pop-up do histórico, não o tooltip nativo.

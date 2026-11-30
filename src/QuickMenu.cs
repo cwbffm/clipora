@@ -676,6 +676,18 @@ namespace ClclModerno
             return new Rectangle(o.Bounds.X, p.Y, o.Bounds.Width, b.Height);
         }
 
+        Rectangle TemplateBounds(ToolStripItem mi)
+        {
+            var o = mi.Owner;
+            if (o == null || o.IsDisposed) return new Rectangle(Cursor.Position, Size.Empty);
+            try
+            {
+                var p = o.PointToScreen(mi.Bounds.Location);
+                return new Rectangle(p, mi.Bounds.Size);
+            }
+            catch { return new Rectangle(Cursor.Position, Size.Empty); }
+        }
+
         ToolStripMenuItem TemplateEntry(Template t, bool showFolder)
         {
             string name = string.IsNullOrEmpty(t.Name) ? t.Text.Split('\n')[0] : t.Name;
@@ -688,7 +700,7 @@ namespace ClclModerno
             // mesmo pop-up do histórico, não o tooltip nativo
             mi.AutoToolTip = false;
             string tipText = t.Text ?? "";
-            mi.MouseEnter += (s, e) => _tip.QueueText(tipText, mi, () => OwnerBounds(mi));
+            mi.MouseEnter += (s, e) => _tip.QueueText(tipText, mi, () => TemplateBounds(mi));
             mi.MouseLeave += (s, e) => _tip.Hide();
             mi.Click += (s, e) =>
             {
