@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.94.0")]
-[assembly: AssemblyFileVersion("1.0.94.0")]
+[assembly: AssemblyVersion("1.0.95.0")]
+[assembly: AssemblyFileVersion("1.0.95.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -927,6 +927,20 @@ namespace ClclModerno
                         tabsField.Selected = tab; Application.DoEvents(); Application.DoEvents();
                         Save(pe, Path.Combine(outDir, "janela_1300_aba" + tab + ".png"));
                     }
+                if (pw == 900)
+                {
+                    // Rodapé de status em todos os idiomas, largo e estreito: nada pode sair cortado com reticências
+                    string langBefore = I18n.Lang;
+                    foreach (var code in I18n.Codes)
+                    {
+                        if (code == "auto") continue;
+                        I18n.SetLang(code);
+                        foreach (int sw in new[] { 1180, 640 })
+                            using (var strip = new StatusStrip { Width = sw, Hotkey = "Alt + C", CaptureKey = "Print Screen" })
+                                Save(strip, Path.Combine(outDir, "rodape_" + code + "_" + sw + ".png"));
+                    }
+                    I18n.SetLang(langBefore);
+                }
                 if (pw == 900)
                 {
                     var swT = System.Diagnostics.Stopwatch.StartNew();

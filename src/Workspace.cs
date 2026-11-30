@@ -958,26 +958,78 @@ namespace ClclModerno
         public string Hotkey = "Alt+C", CaptureKey = "Print Screen";
         public bool Saved = true;
         public StatusStrip() { Height = Theme.S(34); Tag = "glass"; }
+        // Mede e desenha com as mesmas opções (sem a margem interna do TextRenderer): medir sem margem e
+        // desenhar com margem cortava o fim de cada texto com reticências.
+        const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+            TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.PreserveGraphicsClipping;
+
+        static int Measure(Graphics g, string s, Font f)
+        {
+            return TextRenderer.MeasureText(g, s, f, new Size(int.MaxValue, int.MaxValue), Flags).Width + 1;
+        }
+
+        static void Draw(Graphics g, string s, Font f, Color c, int x, int w, int h)
+        {
+            TextRenderer.DrawText(g, s, f, new Rectangle(x, 0, w + 2, h), c, Flags);
+        }
+
+        struct Part { public string Key, Label; public int Width; }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             Fill.Bg(this, g, Theme.Bg);
             Theme.Smooth(g);
-            var f = WStyle.Font(12f, false);
-            int x = Theme.S(14), h = Height;
-            WStyle.Dot(g, new PointF(x + Theme.Sf(3.5f), h / 2f), Saved ? WStyle.Ok : WStyle.Warn, Theme.Sf(7));
-            x += Theme.S(13);
-            foreach (var part in new[] { I18n.T(Saved ? "Histórico salvo" : "Salvando…"), Hotkey + "  " + I18n.T("menu rápido"), CaptureKey + "  " + I18n.T("captura") })
+            var label = WStyle.Font(12f, false);
+            var key = WStyle.Font(12f, true);
+            int h = Height, pad = Theme.S(14), gap = Theme.S(22), inner = Theme.S(6), dot = Theme.S(16);
+
+            var parts = new System.Collections.Generic.List<Part>();
+            parts.Add(new Part { Label = I18n.T(Saved ? "Histórico salvo" : "Salvando…") });
+            if (!string.IsNullOrEmpty(Hotkey)) parts.Add(new Part { Key = Compact(Hotkey), Label = I18n.T("menu rápido") });
+            if (!string.IsNullOrEmpty(CaptureKey)) parts.Add(new Part { Key = Compact(CaptureKey), Label = I18n.T("captura de tela") });
+            for (int i = 0; i < parts.Count; i++)
             {
-                int w = TextRenderer.MeasureText(g, part, f, Size.Empty, TextFormatFlags.NoPadding).Width;
-                if (x + w > Width - Theme.S(14)) return;
-                Theme.Text1(g, part, f, Theme.SubText, new Rectangle(x, 0, w + 2, h));
-                x += w + Theme.S(16);
+                var p = parts[i];
+                p.Width = Measure(g, p.Label, label) + (p.Key == null ? dot : Measure(g, p.Key, key) + inner);
+                parts[i] = p;
             }
             string right = I18n.T("Criptografado com sua conta do Windows");
-            int rw = TextRenderer.MeasureText(g, right, f, Size.Empty, TextFormatFlags.NoPadding).Width;
-            if (Width - Theme.S(14) - rw > x)
-                Theme.Text1(g, right, f, Theme.SubText, new Rectangle(Width - Theme.S(14) - rw, 0, rw + 2, h));
+            int rightWidth = Measure(g, right, label);
+
+            // Sem espaço para tudo, some primeiro o aviso da direita e depois os atalhos, do último para o primeiro.
+            // Nenhum texto é cortado pela metade.
+            int available = Width - pad * 2;
+            int used = 0;
+            for (int i = 0; i < parts.Count; i++) used += parts[i].Width + (i > 0 ? gap : 0);
+            bool showRight = used + gap * 2 + rightWidth <= available;
+            while (parts.Count > 1 && used > available)
+            {
+                used -= parts[parts.Count - 1].Width + gap;
+                parts.RemoveAt(parts.Count - 1);
+            }
+
+            int x = pad;
+            foreach (var p in parts)
+            {
+                if (x + p.Width > Width - pad) break;
+                if (p.Key == null)
+                {
+                    WStyle.Dot(g, new PointF(x + Theme.Sf(3.5f), h / 2f), Saved ? WStyle.Ok : WStyle.Warn, Theme.Sf(7));
+                    Draw(g, p.Label, label, Theme.SubText, x + dot, p.Width - dot, h);
+                }
+                else
+                {
+                    int kw = Measure(g, p.Key, key);
+                    Draw(g, p.Key, key, Theme.Text, x, kw, h);
+                    Draw(g, p.Label, label, Theme.SubText, x + kw + inner, p.Width - kw - inner, h);
+                }
+                x += p.Width + gap;
+            }
+            if (showRight) Draw(g, right, label, Theme.SubText, Width - pad - rightWidth, rightWidth, h);
         }
+
+        // "Alt + C" vira "Alt+C": o atalho fica num bloco só
+        static string Compact(string hotkey) { return hotkey.Replace(" + ", "+").Trim(); }
     }
 }
