@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.84
+-------------
+• Ícone novo: prancheta em traço moderno sobre um quadrado arredondado, nítido até no tamanho da bandeja.
+• O ícone acompanha o tema: Verde Menta, Grafite Âmbar, Preto, Branco ou a cor de destaque escolhida. Na bandeja e nas janelas ele muda na hora; nos atalhos da área de trabalho e do Menu Iniciar, alguns segundos depois.
+
 Versão 1.0.83
 -------------
 • Alt+C refinado, mantendo o mesmo layout: “Mais histórico” mostra a quantidade num marcador discreto, Modelos e Emojis exibem os atalhos Ctrl+M e Ctrl+E e os separadores ficaram mais suaves.

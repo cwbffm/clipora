@@ -59,6 +59,7 @@ namespace ClclModerno
             SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
             AppIcon = MakeIcon(Math.Max(16, Theme.S(16)));
+            _iconKey = Theme.AppIconKey;
             _popup = new PopupForm(_store);
             _popup.PasteClip += OnPasteClip;
             _popup.PasteText += (text, mode) => OnPasteText(text, mode);
@@ -73,6 +74,7 @@ namespace ClclModerno
             _fgHook = Native.WatchForeground(TrackForeground);
             if (_fgHook == IntPtr.Zero) { _fgTimer.Tick += (s2, e2) => TrackForeground(); _fgTimer.Start(); }
             _popup.Icon = AppIcon;
+            Theme.Changed += OnThemeChangedIcon;
             _popup.ExternalShutdownRequested += ShutdownForInstaller;
             _popup.CurrentClipboardText = () => { try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { return ""; } };
             var _ = _popup.Handle; // cria a janela agora (para BeginInvoke)
@@ -183,6 +185,7 @@ namespace ClclModerno
             _saveTimer.Tick += (s, e) => { _saveTimer.Stop(); SaveInBackground(); };
             Delay(1500, EmojiData.Preload);
             Delay(4000, ScheduleWarmSettings); // primeira abertura das Configurações já pronta
+            Delay(6000, () => AppIconSync.Apply(_store)); // atalhos com o ícone do tema
 
             if (_store.Settings.FirstRun)
             {
@@ -200,6 +203,38 @@ namespace ClclModerno
             else if (CrashLog.PreviousSessionHadFatal)
                 _tray.ShowBalloonTip(8000, I18n.T("Clipora"),
                     I18n.F("O Clipora fechou inesperadamente da última vez. Os detalhes ficaram em {0}.", CrashLog.LogPath), ToolTipIcon.Warning);
+        }
+
+        // ---------- ícone que acompanha o tema ----------
+        string _iconKey;
+        System.Windows.Forms.Timer _iconSyncTimer;
+
+        /// <summary>Tema mudou: troca na hora o ícone da bandeja e das janelas; os atalhos são atualizados logo depois.</summary>
+        void OnThemeChangedIcon()
+        {
+            if (_popup == null || _popup.IsDisposed) return;
+            if (_popup.InvokeRequired) { _popup.BeginInvoke((Action)OnThemeChangedIcon); return; }
+            string key = Theme.AppIconKey;
+            if (key == _iconKey) return;
+            _iconKey = key;
+            var old = AppIcon;
+            AppIcon = MakeIcon(Math.Max(16, Theme.S(16)));
+            try
+            {
+                if (_tray != null) _tray.Icon = AppIcon;
+                _popup.Icon = AppIcon;
+                foreach (Form f in Application.OpenForms) if (f.ShowIcon || f == _popup) f.Icon = AppIcon;
+            }
+            catch { }
+            if (old != null) old.Dispose();
+            // espera um pouco: nas Configurações o tema muda a cada clique até salvar
+            if (_iconSyncTimer == null)
+            {
+                _iconSyncTimer = new System.Windows.Forms.Timer { Interval = 4000 };
+                _iconSyncTimer.Tick += (s, e) => { _iconSyncTimer.Stop(); if (!_settingsOpen) AppIconSync.Apply(_store); else _iconSyncTimer.Start(); };
+            }
+            _iconSyncTimer.Stop();
+            _iconSyncTimer.Start();
         }
 
         static Icon MakeIcon(int size)

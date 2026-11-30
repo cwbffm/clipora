@@ -909,49 +909,102 @@ namespace ClclModerno
             FillRound(g, thumbCol, thumb, tw / 2f);
         }
 
-        /// <summary>Ícone do app (desenhado em vetor, nítido em qualquer tamanho).</summary>
-        public static Bitmap AppBitmap(int size)
+        /// <summary>
+        /// Ícone do app: prancheta em traço sobre um quadrado arredondado, nas cores do tema atual
+        /// (Verde Menta, Grafite Âmbar, Preto, Branco ou o destaque escolhido). Vetor, nítido em qualquer tamanho.
+        /// </summary>
+        public static Bitmap AppBitmap(int size) { return AppBitmap(size, Accent, IsDark); }
+
+        /// <summary>Chave que muda quando o ícone muda (cor do destaque e claro/escuro).</summary>
+        public static string AppIconKey { get { return Accent.ToArgb().ToString("X8") + (IsDark ? "d" : "l"); } }
+
+        public static Bitmap AppBitmap(int size, Color accent, bool dark)
         {
             var bmp = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            Color bg1 = dark ? Blend(H(0x1E2028), accent, 0.14f) : Color.White;
+            Color bg2 = dark ? Blend(H(0x0A0B0F), accent, 0.05f) : H(0xE6EBF2);
+            Color acc = accent;
+            Color acc2 = dark ? Blend(accent, Color.White, 0.55f) : Blend(accent, Color.White, 0.45f);
             using (var g = Graphics.FromImage(bmp))
             {
-                Smooth(g);
-                bool tiny = size <= 20;
-                float s = size / 32f;
-                // quadrado arredondado com degradê diagonal
-                var tile = tiny ? new RectangleF(0.5f, 0.5f, size - 1f, size - 1f) : new RectangleF(1.5f * s, 1.5f * s, 29 * s, 29 * s);
-                using (var p = Round(tile, (tiny ? 4.5f : 7.5f) * s))
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                bool tiny = size <= 24;
+                // grade de 64 unidades; nos tamanhos pequenos o quadrado ocupa tudo e o traço engrossa para continuar legível
+                float s = size / 64f;
+                var tile = tiny ? new RectangleF(0, 0, size, size) : new RectangleF(4 * s, 4 * s, 56 * s, 56 * s);
+                float radius = tiny ? size * 0.26f : 16 * s;
+                using (var p = Round(tile, radius))
                 {
-                    using (var br = new LinearGradientBrush(tile, Color.FromArgb(0x9D, 0x8C, 0xFF), Color.FromArgb(0x55, 0x3F, 0xD9), 55f)) g.FillPath(br, p);
-                    if (!tiny)
-                    {
-                        var hi = new RectangleF(tile.X, tile.Y, tile.Width, tile.Height * 0.5f);
-                        using (var hb = new LinearGradientBrush(hi, Color.FromArgb(60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
-                        {
-                            var st = g.Save(); g.SetClip(p); g.FillRectangle(hb, hi); g.Restore(st);
-                        }
-                        using (var pen = new Pen(Color.FromArgb(70, 255, 255, 255), Math.Max(1f, 0.8f * s))) g.DrawPath(pen, p);
-                    }
+                    using (var br = new LinearGradientBrush(new RectangleF(tile.X, tile.Y - 1, tile.Width, tile.Height + 2), bg1, bg2, 90f)) g.FillPath(br, p);
+                    if (!tiny || !dark)
+                        using (var pen = new Pen(Color.FromArgb(dark ? 90 : 120, acc), Math.Max(1f, s))) g.DrawPath(pen, p);
                 }
-                // folha branca (prancheta)
-                var sheet = tiny ? new RectangleF(size * 0.27f, size * 0.24f, size * 0.46f, size * 0.56f) : new RectangleF(9.5f * s, 8.5f * s, 13f * s, 16.5f * s);
-                using (var p = Round(sheet, (tiny ? 1.2f : 2.2f) * s)) using (var b = new SolidBrush(Color.FromArgb(250, 255, 255, 255))) g.FillPath(b, p);
+                float k = tiny ? size / 52f : s; // nos pequenos o desenho cresce um pouco dentro do quadrado
+                float ox = tiny ? (size - 64 * k) / 2f : 0, oy = tiny ? (size - 64 * k) / 2f + k * 1.5f : 0;
+                Func<float, float> X = v => ox + v * k, Y = v => oy + v * k;
+                float stroke = Math.Max(tiny ? 1.6f : 1.2f, 3.5f * k);
+                // prancheta
+                using (var p = Round(new RectangleF(X(18), Y(17), 28 * k, 33 * k), 6 * k))
+                using (var pen = new Pen(acc, stroke) { LineJoin = LineJoin.Round })
+                    g.DrawPath(pen, p);
                 // presilha
-                var clip = tiny ? new RectangleF(size * 0.38f, size * 0.17f, size * 0.24f, size * 0.13f) : new RectangleF(12.5f * s, 6.5f * s, 7f * s, 4f * s);
-                using (var p = Round(clip, (tiny ? 0.8f : 1.6f) * s)) using (var b = new SolidBrush(Color.FromArgb(0x3A, 0x2D, 0x9C))) g.FillPath(b, p);
+                using (var p = Round(new RectangleF(X(25), Y(12.5f), 14 * k, 8 * k), 3 * k))
+                using (var b = new SolidBrush(acc)) g.FillPath(b, p);
                 // linhas de texto
-                using (var pen = new Pen(Color.FromArgb(0x6A, 0x58, 0xE8), (tiny ? 1.4f : 1.8f) * s) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                using (var pen = new Pen(acc2, stroke) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 {
-                    float x1 = sheet.X + sheet.Width * 0.22f, x2 = sheet.Right - sheet.Width * 0.22f;
-                    float[] ys = tiny ? new[] { 0.42f, 0.66f } : new[] { 0.36f, 0.56f, 0.76f };
-                    for (int i = 0; i < ys.Length; i++)
-                    {
-                        float y = sheet.Y + sheet.Height * ys[i];
-                        g.DrawLine(pen, x1, y, i == ys.Length - 1 ? x1 + (x2 - x1) * 0.6f : x2, y);
-                    }
+                    g.DrawLine(pen, X(24), Y(31), X(40), Y(31));
+                    g.DrawLine(pen, X(24), Y(39), X(34), Y(39));
                 }
             }
             return bmp;
+        }
+
+        static void WriteDib(System.IO.Stream ms, Bitmap b)
+        {
+            int w = b.Width, h = b.Height;
+            var w8 = new System.IO.BinaryWriter(ms);
+            w8.Write(40); w8.Write(w); w8.Write(h * 2); w8.Write((short)1); w8.Write((short)32);
+            w8.Write(0); w8.Write(w * h * 4); w8.Write(0); w8.Write(0); w8.Write(0); w8.Write(0);
+            for (int y = h - 1; y >= 0; y--)
+                for (int x = 0; x < w; x++)
+                {
+                    var c = b.GetPixel(x, y);
+                    w8.Write(c.B); w8.Write(c.G); w8.Write(c.R); w8.Write(c.A);
+                }
+            int maskRow = ((w + 31) / 32) * 4;
+            w8.Write(new byte[maskRow * h]);
+            w8.Flush();
+        }
+
+        /// <summary>Grava um .ico com vários tamanhos (PNG por dentro, aceito pelo Windows Vista em diante).</summary>
+        public static void SaveAppIcon(string path, Color accent, bool dark)
+        {
+            int[] sizes = { 16, 20, 24, 32, 40, 48, 64, 128, 256 };
+            var parts = new System.Collections.Generic.List<byte[]>();
+            foreach (int sz in sizes)
+                using (var b = AppBitmap(sz, accent, dark))
+                using (var ms = new System.IO.MemoryStream())
+                {
+                    if (sz >= 256) b.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                    else WriteDib(ms, b); // tamanhos menores no formato clássico (aceito por qualquer ferramenta)
+                    parts.Add(ms.ToArray());
+                }
+            using (var fs = new System.IO.FileStream(path, System.IO.FileMode.Create, System.IO.FileAccess.Write))
+            using (var w = new System.IO.BinaryWriter(fs))
+            {
+                w.Write((short)0); w.Write((short)1); w.Write((short)sizes.Length);
+                int offset = 6 + 16 * sizes.Length;
+                for (int i = 0; i < sizes.Length; i++)
+                {
+                    w.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i])); w.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i]));
+                    w.Write((byte)0); w.Write((byte)0); w.Write((short)1); w.Write((short)32);
+                    w.Write(parts[i].Length); w.Write(offset);
+                    offset += parts[i].Length;
+                }
+                foreach (var png in parts) w.Write(png);
+            }
         }
     }
 }
