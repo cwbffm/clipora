@@ -421,7 +421,7 @@ namespace ClclModerno
                 var owner = e.Item.Owner as DarkMenu;
                 bool active = e.Item.Enabled && (hovered || (e.Item.Selected && (owner == null || !owner.HasHoveredRow)));
                 bool isClipCard = item != null && !item.ClipColor.IsEmpty;
-                if (!active && (!isClipCard || Theme.Glass)) return; // no vidro, linhas lisas: só a escolhida ganha destaque
+                if (!active) return;
 
                 var bounds = new Rectangle(Point.Empty, e.Item.Bounds.Size);
                 int inset = Math.Max(1, Theme.S(3));
@@ -432,29 +432,12 @@ namespace ClclModerno
                 var state = e.Graphics.Save();
                 Theme.Smooth(e.Graphics);
                 e.Graphics.SetClip(bounds, CombineMode.Intersect);
-                float radius = Math.Min(Theme.Sf(7), row.Height / 2f);
+                float radius = Math.Min(Theme.Sf(9), row.Height / 2f);
                 bool danger = item != null && item.IsDanger;
 
-                if (active)
-                {
-                    Color fill = danger ? Color.FromArgb(Theme.IsDark ? 48 : 26, Theme.Danger) : Theme.Glass ? Color.FromArgb(46, Theme.Accent) : Theme.Selected;
-                    Color border = danger ? Color.FromArgb(145, Theme.Danger) : Color.FromArgb(hovered ? 165 : 135, Theme.Accent);
-                    Theme.FillAndDrawRound(e.Graphics, fill, border, row, radius);
-                }
-                else
-                {
-                    Color fill = Theme.IsDark ? Color.FromArgb(9, 255, 255, 255) : Color.FromArgb(8, 0, 0, 0);
-                    Color border = Color.FromArgb(Theme.IsDark ? 120 : 110, Theme.Border);
-                    Theme.FillAndDrawRound(e.Graphics, fill, border, row, radius);
-                }
-
-                if (isClipCard && !Theme.Glass)
-                {
-                    float stripH = Math.Max(Theme.S(10), row.Height - Theme.S(8));
-                    float stripY = row.Y + (row.Height - stripH) / 2f;
-                    Color stripCol = Color.FromArgb(active ? 255 : 210, item.ClipColor);
-                    Theme.FillRound(e.Graphics, stripCol, new RectangleF(row.X + Theme.Sf(1f), stripY, Theme.Sf(3.5f), stripH), Theme.Sf(2f));
-                }
+                Color fill = danger ? Color.FromArgb(Theme.IsDark ? 48 : 26, Theme.Danger) : Color.FromArgb(Theme.IsDark ? 48 : 36, Theme.Accent);
+                Color border = danger ? Color.FromArgb(145, Theme.Danger) : Color.FromArgb(hovered ? 170 : 150, Theme.Accent);
+                Theme.FillAndDrawRound(e.Graphics, fill, border, row, radius);
                 e.Graphics.Restore(state);
             }
 
@@ -495,12 +478,10 @@ namespace ClclModerno
                     var capRect = new Rectangle(bounds.X, (bounds.Height - capH) / 2, keyWidth, capH);
                     var stCap = e.Graphics.Save();
                     Theme.Smooth(e.Graphics);
-                    bool solidCap = activeRow && Theme.Glass;
-                    Theme.FillRound(e.Graphics, solidCap ? Theme.Accent : activeRow ? Color.FromArgb(Theme.IsDark ? 55 : 34, Theme.Accent) : Theme.Glass ? Color.FromArgb(18, 255, 255, 255) : Theme.Surface2, capRect, Theme.Sf(5));
-                    if (!Theme.Glass) Theme.DrawRound(e.Graphics, activeRow ? Color.FromArgb(145, Theme.Accent) : Theme.Border, capRect, Theme.Sf(5));
+                    Theme.FillRound(e.Graphics, activeRow ? Color.FromArgb(Theme.IsDark ? 72 : 48, Theme.Accent) : Theme.Surface2, capRect, Theme.Sf(5));
                     e.Graphics.Restore(stCap);
                     var flags = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
-                    TextRenderer.DrawText(e.Graphics, row.ClipKey, Theme.BadgeFont, capRect, solidCap ? Theme.OnAccent : activeRow ? Theme.AccentText : Theme.SubText, flags | TextFormatFlags.HorizontalCenter);
+                    TextRenderer.DrawText(e.Graphics, row.ClipKey, Theme.BadgeFont, capRect, activeRow ? Theme.AccentText : Theme.SubText, flags | TextFormatFlags.HorizontalCenter);
                     bounds.X += keyWidth + gap;
                     int rightReserve = Theme.S(row.HasDropDownItems ? 26 : 12) + (row.ClipPinned ? Theme.S(18) : 0);
                     bounds.Width = Math.Max(0, e.Item.Width - bounds.X - rightReserve);
@@ -542,19 +523,21 @@ namespace ClclModerno
                     {
                         var sf = Theme.Small;
                         int sw = TextRenderer.MeasureText(e.Graphics, row.ShortcutKeyDisplayString, sf, Size.Empty, TextFormatFlags.NoPadding).Width;
-                        TextRenderer.DrawText(e.Graphics, row.ShortcutKeyDisplayString, sf, new Rectangle(rx - sw, 0, sw + 2, row.Height), activeRow ? Theme.AccentText : Theme.Faint, flags);
+                        TextRenderer.DrawText(e.Graphics, row.ShortcutKeyDisplayString, sf, new Rectangle(rx - sw, 0, sw + 2, row.Height), activeRow ? Theme.AccentText : Theme.SubText, flags);
                         rx -= sw + Theme.S(10);
                     }
                     if (!string.IsNullOrEmpty(row.Badge))
                     {
                         var bf = Theme.BadgeFont;
                         int bw = Math.Max(Theme.S(22), TextRenderer.MeasureText(e.Graphics, row.Badge, bf, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(12));
-                        var br = new Rectangle(rx - bw, (row.Height - Theme.S(18)) / 2, bw, Theme.S(18));
+                        int labelEnd = left + TextRenderer.MeasureText(e.Graphics, e.Text, e.TextFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
+                        int badgeX = Math.Min(rx - bw, labelEnd + Theme.S(8));
+                        var br = new Rectangle(badgeX, (row.Height - Theme.S(18)) / 2, bw, Theme.S(18));
                         var st = e.Graphics.Save();
                         Theme.Smooth(e.Graphics);
-                        Theme.FillRound(e.Graphics, activeRow ? Color.FromArgb(Theme.IsDark ? 55 : 34, Theme.Accent) : (Theme.IsDark ? Color.FromArgb(18, 255, 255, 255) : Color.FromArgb(14, 0, 0, 0)), br, br.Height / 2f);
+                        Theme.FillRound(e.Graphics, Color.FromArgb(Theme.IsDark ? 48 : 33, Theme.Accent), br, br.Height / 2f);
                         e.Graphics.Restore(st);
-                        TextRenderer.DrawText(e.Graphics, row.Badge, bf, br, activeRow ? Theme.AccentText : Theme.SubText, flags | TextFormatFlags.HorizontalCenter);
+                        TextRenderer.DrawText(e.Graphics, row.Badge, bf, br, Theme.AccentText, flags | TextFormatFlags.HorizontalCenter);
                     }
                     return;
                 }

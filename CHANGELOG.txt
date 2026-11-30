@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.93
+-------------
+• Menu Alt+C refinado com busca mais clara, linhas leves, destaque na seleção, contador junto ao Mais histórico e rodapé com mais espaço entre os ícones.
+
 Versão 1.0.92
 -------------
 • Janela principal refinada: histórico compacto numerado, divisórias discretas, busca com atalho legível e ações de colagem com ícones.

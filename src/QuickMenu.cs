@@ -233,7 +233,7 @@ namespace ClclModerno
             };
             _menu.Shortcut += OpenShortcut;
 
-            var search = new SearchBox(true) { Placeholder = I18n.T("Buscar no histórico"), SuppressNativeCue = true };
+            var search = new SearchBox(true) { Placeholder = I18n.T("Buscar no histórico…") };
             _search = search.Box;
             _search.Font = _font;
             search.Size = new Size(Math.Max(Px(80), MenuW - Px(43)), Math.Max(Theme.S(SearchBox.PanelHeight), _search.PreferredHeight + Theme.S(8)));
@@ -512,7 +512,7 @@ namespace ClclModerno
                 new { Hint = I18n.T("Configurações"), Key = "", Glyph = Theme.GSettings, Run = OpenSettings, Enabled = true, Danger = false }
             };
             int height = Theme.S(30);
-            int gap = Theme.S(4), buttonWidth = Theme.S(32);
+            int gap = Theme.S(8), buttonWidth = Theme.S(34);
             int width = buttonWidth * actions.Length + gap * (actions.Length - 1);
             var panel = new FooterPanel { BackColor = Theme.Bg, Size = new Size(width, height) };
             var tip = new ToolTip();
