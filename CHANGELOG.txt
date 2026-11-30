@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.97
+-------------
+• Status da captura na lateral com ícone de pausar/retomar no lugar do texto, que ficava cortado.
+• Sobre reorganizado: Atualizações logo no topo, o que está incluído em duas colunas e as novidades no fim, sem precisar rolar em Full HD.
+
 Versão 1.0.96
 -------------
 • Janela principal revisada: lista com largura mínima, busca que não some na janela estreita, tipos com indicação de rolagem e status da captura numa linha só.

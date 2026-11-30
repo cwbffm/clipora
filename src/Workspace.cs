@@ -908,14 +908,28 @@ namespace ClclModerno
                 if (hov) using (var b = new SolidBrush(WStyle.HoverFill)) g.FillPath(b, path);
                 using (var pen = new Pen(WStyle.Hairline, 1f)) g.DrawPath(pen, path);
             }
-            int x = r.X + Theme.S(12), w = Math.Max(1, r.Width - Theme.S(24));
-            WStyle.Dot(g, new PointF(x + Theme.Sf(4), r.Y + r.Height / 2f), Paused ? WStyle.Warn : WStyle.Ok, Theme.Sf(8));
-            string action = I18n.T(Paused ? "Retomar" : "Pausar");
-            var small = WStyle.Font(12f, false);
-            int aw = TextRenderer.MeasureText(g, action, small, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(2);
-            bool showAction = hov && aw + Theme.S(80) < w;
-            Theme.Text1(g, StatusTitle, WStyle.Font(13f, true), Theme.Text, new Rectangle(x + Theme.S(16), r.Y, w - Theme.S(16) - (showAction ? aw + Theme.S(8) : 0), r.Height));
-            if (showAction) Theme.Text1(g, action, small, Theme.AccentText, new Rectangle(r.Right - Theme.S(12) - aw, r.Y, aw, r.Height));
+            int x = r.X + Theme.S(12);
+            float cy = r.Y + r.Height / 2f;
+            WStyle.Dot(g, new PointF(x + Theme.Sf(4), cy), Paused ? WStyle.Warn : WStyle.Ok, Theme.Sf(8));
+            // à direita, o ícone do que o clique faz: pausar (‖) ou retomar (▶). Ícone em vez de texto,
+            // para não disputar espaço com o estado nem ser cortado em nenhum idioma.
+            int box = Theme.S(24);
+            var ib = new Rectangle(r.Right - Theme.S(8) - box, (int)(cy - box / 2f), box, box);
+            if (hov) Theme.FillRound(g, WStyle.ButtonHover, ib, Theme.Sf(7));
+            Color ic = hov ? Theme.Text : Theme.SubText;
+            float s = Theme.Sf(10), ix = ib.X + (box - s) / 2f, iy = cy - s / 2f;
+            using (var b = new SolidBrush(ic))
+            {
+                if (Paused)
+                    g.FillPolygon(b, new[] { new PointF(ix + s * 0.12f, iy), new PointF(ix + s * 0.95f, iy + s / 2f), new PointF(ix + s * 0.12f, iy + s) });
+                else
+                {
+                    float bw = s * 0.3f;
+                    Theme.FillRound(g, ic, new RectangleF(ix + s * 0.08f, iy, bw, s), Theme.Sf(1));
+                    Theme.FillRound(g, ic, new RectangleF(ix + s * 0.92f - bw, iy, bw, s), Theme.Sf(1));
+                }
+            }
+            Theme.Text1(g, StatusTitle, WStyle.Font(13f, true), Theme.Text, new Rectangle(x + Theme.S(16), r.Y, Math.Max(1, ib.Left - Theme.S(6) - x - Theme.S(16)), r.Height));
         }
 
         void IconButton(Graphics g, Hit h, string icon, bool active)

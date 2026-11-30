@@ -693,7 +693,7 @@ namespace ClclModerno
                 I18n.F("Menu rápido ({0}), janela completa com cards ricos, busca instantânea, modelos em pastas, variáveis e abreviações.", activeHk));
             addAboutCard("\uE722", "Captura de tela e OCR offline", () => I18n.T("Seleção livre ou de janela, 10 ferramentas de anotação, conta-gotas, fixar na tela e extração de texto (OCR) 100% offline."));
             addAboutCard("\uE899", "Emojis e símbolos", () => I18n.F("{0} itens, com nomes de emojis no idioma da interface, tons de pele, favoritos ★ e 30 categorias de símbolos.", EmojiData.TotalCount.ToString("N0")));
-            addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado (DPAPI), proteção de senhas/tokens, backup completo (.clipora), 4 temas + RGB e 10 idiomas."));
+            addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado, proteção de senhas e tokens, backup completo (.clipora), 4 temas + RGB e 10 idiomas."));
             y = SectionTitle(pg, y, "Atualizações");
             _autoUpdate.Checked = s.AutoUpdate;
             var actions = SettingsCard(pg, y, Theme.S(60));
@@ -853,8 +853,19 @@ namespace ClclModerno
                     : I18n.T("Instalador verificado. Salve outras alterações em Configurações antes de reiniciar.");
             };
             _rebindLang.Add(() => { checkUpd.Text = I18n.T("Verificar atualizações"); installedLabel.Text = I18n.F("Versão instalada: {0}", "v" + Updater.CurrentVersionText); githubUpd.Text = I18n.T("Baixar pelo GitHub"); layoutActions(); });
-            // Mantém a ordem visual fixa. Alturas variáveis só deslocam os itens seguintes.
-            var aboutItems = aboutPage.Controls.Cast<Control>().OrderBy(control => control.Top).ToArray();
+            // Ordem da página: título, resumo, Atualizações (o que mais se usa aqui), o que está incluído
+            // em grade de 2 colunas e, por último, as novidades. Assim, em Full HD, as atualizações
+            // aparecem sem precisar rolar.
+            var created = aboutPage.Controls.Cast<Control>().OrderBy(control => control.Top).ToList();
+            int firstNotes = created.FindIndex(c => c is NotesCard);
+            int lastFeature = created.FindLastIndex(c => c is AboutCard);
+            int featuresLabel = created.FindLastIndex(lastFeature, c => !(c is AboutCard));
+            var head = created.Take(firstNotes >= 0 ? firstNotes : featuresLabel).ToList();
+            var notesBlock = firstNotes >= 0 ? created.Skip(firstNotes).Take(featuresLabel - firstNotes).ToList() : new List<Control>();
+            var featureBlock = created.Skip(featuresLabel).Take(lastFeature - featuresLabel + 1).ToList();
+            var updatesBlock = created.Skip(lastFeature + 1).ToList();
+            var aboutItems = head.Concat(updatesBlock).Concat(featureBlock).Concat(notesBlock).ToArray();
+            foreach (var feature in featureBlock.OfType<AboutCard>()) feature.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             bool layingOutAbout = false;
             Action layoutAbout = () =>
             {
@@ -862,15 +873,28 @@ namespace ClclModerno
                 layingOutAbout = true;
                 try
                 {
-                    int top = Theme.S(20);
-                    foreach (var item in aboutItems)
+                    int top = Theme.S(20), gap = Theme.S(10);
+                    int left = Theme.S(28), full = Math.Max(1, aboutPage.ClientSize.Width - Theme.S(76));
+                    bool twoColumns = full >= Theme.S(640);
+                    int column = twoColumns ? (full - gap) / 2 : full;
+                    for (int i = 0; i < aboutItems.Length; i++)
                     {
+                        var item = aboutItems[i];
                         var notes = item as NotesCard;
                         var feature = item as AboutCard;
                         if (notes != null) item.Height = notes.HeightFor(item.Width);
-                        if (feature != null) item.Height = feature.HeightFor(item.Width);
+                        if (feature != null)
+                        {
+                            var pair = twoColumns && i + 1 < aboutItems.Length ? aboutItems[i + 1] as AboutCard : null;
+                            int h = feature.HeightFor(column);
+                            if (pair != null) h = Math.Max(h, pair.HeightFor(column));
+                            feature.SetBounds(left, top, column, h);
+                            if (pair != null) { pair.SetBounds(left + column + gap, top, full - column - gap, h); i++; }
+                            top += h + gap;
+                            continue;
+                        }
                         item.Top = top;
-                        top = item.Bottom + Theme.S(10);
+                        top = item.Bottom + gap;
                     }
                 }
                 finally { layingOutAbout = false; }
