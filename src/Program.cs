@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.77.0")]
-[assembly: AssemblyFileVersion("1.0.77.0")]
+[assembly: AssemblyVersion("1.0.78.0")]
+[assembly: AssemblyFileVersion("1.0.78.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -310,6 +310,15 @@ namespace ClclModerno
             EmojiData.Load();
             check("EmojiData carregado", EmojiData.All.Count > 1000 && EmojiData.Search("coração", 0).Count > 0);
             check("7 temas padronizados", Theme.PresetNames.Length == 7);
+            int previousMaterial = Theme.AcrylicLevel;
+            Theme.AcrylicLevel = 3;
+            check("Temas foscos e carbono sempre usam material sólido", new[] { 1, 5, 6 }.All(preset =>
+            {
+                Theme.Preset = preset;
+                Theme.Apply();
+                return !Theme.Glass && !Theme.AcrylicOn && !Theme.Liquid;
+            }) && !Theme.UsesSolidMaterial(0));
+            Theme.AcrylicLevel = previousMaterial;
             Theme.Preset = 0; Theme.AccentChoice = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply();
             var darkMint = Theme.Bg;
             Theme.Mode = ThemeMode.Light; Theme.Apply();

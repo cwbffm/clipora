@@ -138,6 +138,7 @@ namespace ClclModerno
             if (p != null && !PresetIsFixed(i) && p.Adaptive && !IsDarkMode() && p.LightAlt != null) return p.LightAlt;
             return p;
         }
+        public static bool UsesSolidMaterial(int preset) { return preset == 1 || preset == 5 || preset == CarbonPreset; }
         public static bool PresetIsFixed(int i) { return i == 0 || i == 4 || i == 5; }
         public static Color PresetPreviewBg(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x1A1A20) : H(0xF7F7FA)) : p.Bg; }
         public static Color PresetPreviewSurface(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x23232B) : Color.White) : p.Surface; }
@@ -297,7 +298,7 @@ namespace ClclModerno
 
         public static bool AmberDesktop { get { return IsDark && Preset == 4; } }
         /// <summary>Visual "vidro": painéis flutuantes sobre um fundo com manchas de cor (Grafite Âmbar escuro).</summary>
-        public static bool Glass { get { return GlassEnabled && !SystemInformation.HighContrast; } }
+        public static bool Glass { get { return GlassEnabled && !UsesSolidMaterial(Preset) && !SystemInformation.HighContrast; } }
 
         /// <summary>Cor de fundo atrás dos cartões (sem o fundo translúcido): um pouco mais escura que os cartões.</summary>
         public static Color GlassBase { get { return IsDark ? Blend(Bg, Color.Black, 0.35f) : Blend(Bg, H(0x5A6070), 0.10f); } }
@@ -330,7 +331,7 @@ namespace ClclModerno
 
         public static void DrawMesh(Graphics g, Rectangle r, float strength)
         {
-            if (r.Width < 4 || r.Height < 4 || AcrylicLevel == 0) return; // material desligado: fundo liso
+            if (r.Width < 4 || r.Height < 4 || UsesSolidMaterial(Preset) || AcrylicLevel == 0) return; // material desligado: fundo liso
             if (!IsDark) strength *= 0.55f; // nos temas claros as manchas são mais suaves
             Func<int, int> a = v => Math.Max(0, Math.Min(255, (int)(v * strength)));
             Blob(g, new RectangleF(r.X - r.Width * 0.35f, r.Y - r.Height * 0.55f, r.Width * 0.95f, r.Height * 1.25f), Color.FromArgb(a(120), Accent));
@@ -483,7 +484,7 @@ namespace ClclModerno
         public static void DrawGlassCard(Graphics g, Rectangle r, Color fill, Color? bottomTint, bool acrylic)
         {
             if (r.Width < 4 || r.Height < 4) return;
-            if (AcrylicLevel == 0) acrylic = false; // material desligado: cartão sólido
+            if (!AcrylicOn) acrylic = false; // material desligado: cartão sólido
             float rad = Sf(14);
             var old = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.AntiAlias;

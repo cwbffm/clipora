@@ -11,6 +11,8 @@ namespace ClclModerno
     {
         readonly Store _store;
         readonly SideNav _nav = new SideNav();
+        int _preferredMaterial;
+        bool _preferredAnimations;
         readonly SplitterBar _navSplit = new SplitterBar();
         int _navSplitStartW;
         Panel _bar;
@@ -305,6 +307,8 @@ namespace ClclModerno
             accentRow.SizeChanged += (sender, args) => arrangeAccent();
             accentCard.Height = _autoHeight[accentCard](accentCard.Width);
             arrangeAccent();
+            _preferredMaterial = s.Acrylic;
+            _preferredAnimations = s.Animations;
             Action<int> activatePreset = index =>
             {
                 Theme.Preset = index;
@@ -314,6 +318,10 @@ namespace ClclModerno
                 _accent.Enabled = rgbBtn.Enabled = editable;
                 accentTitle.Tag = editable ? "desktopCard" : "desktopCardSub";
                 Theme.Restyle(accentTitle);
+                bool solid = Theme.UsesSolidMaterial(index);
+                _acrylic.Enabled = _anims.Enabled = !solid;
+                _acrylic.Selected = solid ? 0 : _preferredMaterial;
+                _anims.Checked = !solid && _preferredAnimations;
                 _accent.Invalidate();
             };
             _presets.Changed += activatePreset;
@@ -325,8 +333,8 @@ namespace ClclModerno
             _density.TileGlyphs = new[] { Theme.GDoc, "menu" };
             _acrylic.Options = I18n.TA(new[] { "Desligado", "Vidro suave", "Acrílico", "Vidro líquido" });
             _acrylic.ShowMaterialTiles = true;
-            _acrylic.Selected = Math.Max(0, Math.Min(3, s.Acrylic));
-            _anims.Checked = s.Animations;
+            _acrylic.Changed += i => { if (_acrylic.Enabled) _preferredMaterial = i; };
+            _anims.CheckedChanged += (sender, args) => { if (_anims.Enabled) _preferredAnimations = _anims.Checked; };
             _preview.Checked = s.ShowPreview;
 
             var material = SettingsCard(pg, y, Theme.S(128));
@@ -1353,9 +1361,9 @@ namespace ClclModerno
             s.Language = _lang.SelectedIndex >= 0 && _lang.SelectedIndex < I18n.Codes.Length ? I18n.Codes[_lang.SelectedIndex] : "auto";
             s.ThemePreset = _presets.Selected;
             s.Compact = _density.Selected == 1;
-            s.Acrylic = _acrylic.Selected;
+            s.Acrylic = _preferredMaterial;
             if (_autoUpdate.Enabled) s.AutoUpdate = _autoUpdate.Checked;
-            s.Animations = _anims.Checked;
+            s.Animations = _preferredAnimations;
             s.AccentChoice = _accent.Selected;
             s.CustomAccent = _customAccent.ToArgb();
             s.SkinTone = _tone.Selected;

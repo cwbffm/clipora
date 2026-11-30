@@ -170,13 +170,14 @@ namespace ClclModerno
             {
                 if (_splitStartW == 0) _splitStartW = PreviewWidth;
                 int width = Math.Max(MinPreviewWidth, Math.Min(MaxPreviewWidth, _splitStartW - dx));
-                if (_tabs.Selected == TabSymbols) _symbolPreviewWidth = width;
+                if (_tabs.Selected == TabEmoji) _emojiPreviewWidth = width;
+                else if (_tabs.Selected == TabSymbols) _symbolPreviewWidth = width;
                 else _store.Settings.PreviewW = width;
                 PerformLayout();
                 Update();
             };
             _split.DragEnded += () => { _splitStartW = 0; if (DataChanged != null) DataChanged(); };
-            _split.Reset += () => { if (_tabs.Selected == TabSymbols) _symbolPreviewWidth = 0; else _store.Settings.PreviewW = 0; PerformLayout(); Invalidate(true); if (DataChanged != null) DataChanged(); };
+            _split.Reset += () => { if (_tabs.Selected == TabEmoji) _emojiPreviewWidth = 0; else if (_tabs.Selected == TabSymbols) _symbolPreviewWidth = 0; else _store.Settings.PreviewW = 0; PerformLayout(); Invalidate(true); if (DataChanged != null) DataChanged(); };
             _navSplit.Dragged += dx => { if (_navSplitStartW == 0) _navSplitStartW = NavWidth; int maxN = MaxNavWidth; _store.Settings.SidebarW = Math.Max(MinNavWidth, Math.Min(maxN, _navSplitStartW + dx)); PerformLayout(); Update(); };
             _navSplit.DragEnded += () => { _navSplitStartW = 0; if (DataChanged != null) DataChanged(); };
             _navSplit.Reset += () => { _store.Settings.SidebarW = 0; PerformLayout(); Invalidate(true); if (DataChanged != null) DataChanged(); };
@@ -271,7 +272,7 @@ namespace ClclModerno
             _scene = b; _sceneSize = size; _sceneKey = key; _sceneBase = _backdrop;
             return _scene;
         }
-        int AcrylicLevel { get { return _store.Settings.Acrylic; } }
+        int AcrylicLevel { get { return Theme.UsesSolidMaterial(Theme.Preset) ? 0 : _store.Settings.Acrylic; } }
         DateTime _lastBackdrop;
 
         /// <summary>Lê o que está atrás da janela, desfoca e monta o fundo.</summary>
@@ -639,16 +640,18 @@ namespace ClclModerno
         int MaxNavWidth { get { return Math.Max(MinNavTextWidth, Math.Min(Theme.S(300), ClientSize.Width - PreviewWidth - MinListWidth - Theme.S(16))); } }
         int MinW { get { return NavWidth + MinListWidth + (PreviewOn ? MinPreviewWidth : 0) + Theme.S(24); } }
         int MinH { get { return Theme.S(420); } }
-        int _symbolPreviewWidth;
+        int _emojiPreviewWidth, _symbolPreviewWidth;
         int PreviewWidth
         {
             get
             {
                 if (!PreviewOn) return 0;
                 if (_tabs.Selected >= TabEmoji)
-                    return _tabs.Selected == TabSymbols && _symbolPreviewWidth > 0
-                        ? Math.Min(MaxPreviewWidth, _symbolPreviewWidth)
+                {
+                    int customWidth = _tabs.Selected == TabSymbols ? _symbolPreviewWidth : _emojiPreviewWidth;
+                    return customWidth > 0 ? Math.Min(MaxPreviewWidth, customWidth)
                         : Math.Max(MinPreviewWidth, Math.Min(Theme.S(320), ClientSize.Width / 4));
+                }
                 // limite pela lateral recolhida: usar NavWidth aqui faria NavWidth -> CanExpandNav -> PreviewWidth em laço infinito
                 int max = Math.Max(MinPreviewWidth, Math.Min(Math.Max(Theme.S(Maximized ? 960 : 720), (int)(ClientSize.Width * 0.62)),
                     ClientSize.Width - MinNavWidth - MinListWidth - Theme.S(16)));
@@ -675,7 +678,7 @@ namespace ClclModerno
             }
         }
         /// <summary>Divisória entre a lista e a prévia: só no Histórico e em Modelos (Emojis e Símbolos ficam sem ela).</summary>
-        bool SplitWanted { get { return PreviewOn && _embedded == null && _tabs.Selected != TabEmoji; } }
+        bool SplitWanted { get { return PreviewOn && _embedded == null; } }
         int ListWidth { get { return ClientSize.Width - PreviewWidth; } }
         bool _applyingSize;
 

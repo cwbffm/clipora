@@ -256,7 +256,7 @@ namespace ClclModerno
         {
             get
             {
-                if (!Theme.Animations) return false;
+                if (!Theme.Animations || Theme.UsesSolidMaterial(Theme.Preset)) return false;
                 if (!Native.IsWindows) return true;
                 if (_winAnimCache >= 0) return _winAnimCache == 1;
                 try { bool v; if (SystemParametersInfo(0x1042 /*SPI_GETCLIENTAREAANIMATION*/, 0, out v, 0)) { _winAnimCache = v ? 1 : 0; return v; } } catch { }
