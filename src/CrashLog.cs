@@ -89,8 +89,12 @@ namespace ClclModerno
         static string _lastSignature;
         static DateTime _lastAt;
 
+        /// <summary>Nos testes internos os erros simulados não vão para o erros.log do usuário.</summary>
+        public static bool Muted;
+
         public static void Write(string kind, Exception error)
         {
+            if (Muted) return;
             // o mesmo erro repetido (por exemplo a cada pintura) entra uma vez a cada 30 segundos
             string signature = kind + "|" + (error == null ? "" : error.GetType().FullName + "|" + error.Message + "|" + error.StackTrace);
             lock (Gate)

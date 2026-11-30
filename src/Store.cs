@@ -391,20 +391,22 @@ namespace ClclModerno
                 Directory.CreateDirectory(Dir);
                 foreach (var f in Directory.GetFiles(old)) File.Copy(f, Path.Combine(Dir, Path.GetFileName(f)), false);
             }
-            catch { }
+            catch (Exception ex) { CrashLog.Write("Migração da pasta antiga", ex); }
         }
 
         public void Load()
         {
-            try { LoadSettings(); } catch { }
+            try { LoadSettings(); } catch (Exception ex) { CrashLog.Write("LoadSettings", ex); }
             try { LoadHistory(); }
-            catch (HistoryImageReadException)
+            catch (HistoryImageReadException ex)
             {
+                CrashLog.Write("LoadHistory (imagens)", ex);
                 History.Clear();
                 HistoryReadFailed = true;
             }
-            catch
+            catch (Exception ex)
             {
+                CrashLog.Write("LoadHistory", ex);
                 History.Clear();
                 // guarda o arquivo com outro nome (nada é apagado) e começa um histórico novo, que volta a ser salvo
                 try
@@ -413,10 +415,10 @@ namespace ClclModerno
                     File.Move(P("historico.dat"), bad);
                     HistoryQuarantine = bad;
                 }
-                catch { HistoryReadFailed = true; } // não deu para renomear: não sobrescreve o original
+                catch (Exception moveError) { HistoryReadFailed = true; CrashLog.Write("Quarentena do histórico", moveError); } // não deu para renomear: não sobrescreve o original
             }
-            try { RemoveDuplicates(); } catch { }
-            try { LoadTemplates(); } catch { }
+            try { RemoveDuplicates(); } catch (Exception ex) { CrashLog.Write("RemoveDuplicates", ex); }
+            try { LoadTemplates(); } catch (Exception ex) { CrashLog.Write("LoadTemplates", ex); }
             if (!File.Exists(P("modelos.dat")) && Templates.Count == 0)
             {
                 EnsureFolder("Exemplos");
@@ -926,7 +928,7 @@ namespace ClclModerno
                 else File.Move(tmp, f);
                 Settings.SyncStamp = File.GetLastWriteTimeUtc(f).Ticks;
             }
-            catch { }
+            catch (Exception ex) { CrashLog.Write("Sincronização de modelos (gravar)", ex); }
         }
 
         /// <summary>Se outro PC atualizou o arquivo da pasta de sincronização, carrega os modelos de lá.</summary>
@@ -959,7 +961,7 @@ namespace ClclModerno
         {
             var f = SyncFile;
             if (f == null) return;
-            try { if (File.Exists(f)) ImportTemplates(f); } catch { }
+            try { if (File.Exists(f)) ImportTemplates(f); } catch (Exception ex) { CrashLog.Write("Sincronização de modelos (importar)", ex); }
             SaveTemplates();
         }
 

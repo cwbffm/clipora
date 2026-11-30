@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.93.0")]
-[assembly: AssemblyFileVersion("1.0.93.0")]
+[assembly: AssemblyVersion("1.0.94.0")]
+[assembly: AssemblyFileVersion("1.0.94.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -23,6 +23,7 @@ namespace ClclModerno
     {
         static int SelfTest()
         {
+            CrashLog.Muted = true;
             int passed = 0, failed = 0;
             Action<string, bool> check = (name, ok) =>
             {

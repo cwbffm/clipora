@@ -238,7 +238,6 @@ namespace ClclModerno
             });
         }
 
-        /// <summary>Libera a memória da imagem dos emojis (recarrega sozinha quando precisar).</summary>
         /// <summary>Quem está usando os emojis agora (janela aberta ou menu aberto).</summary>
         public static Func<bool> InUse;
         static System.Windows.Forms.Timer _idle;

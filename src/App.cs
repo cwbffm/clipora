@@ -1348,7 +1348,7 @@ namespace ClclModerno
         void ShutdownForInstaller()
         {
             if (_exiting) return;
-            try { SaveAll(); } catch { }
+            try { SaveAll(); } catch (Exception ex) { CrashLog.Write("SaveAll ao fechar", ex); }
             Shutdown();
         }
 
@@ -1388,7 +1388,7 @@ namespace ClclModerno
                 if (m.Msg == Native.WM_QUERYENDSESSION) { m.Result = new IntPtr(1); return; }
                 if (m.Msg == Native.WM_ENDSESSION) { if (m.WParam != IntPtr.Zero) _app.ShutdownForInstaller(); m.Result = IntPtr.Zero; return; }
                 if (m.Msg == Native.WM_CLOSE) { _app.ShutdownForInstaller(); m.Result = IntPtr.Zero; return; }
-                if (m.Msg == Native.WM_CLIPBOARDUPDATE) { try { _app.OnClipboardUpdate(); } catch { } }
+                if (m.Msg == Native.WM_CLIPBOARDUPDATE) { try { _app.OnClipboardUpdate(); } catch (Exception ex) { CrashLog.Write("Leitura da área de transferência", ex); } }
                 else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == HOTKEY_ID) _app.OpenPopup(true);
                 else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == FULL_ID) _app.OpenFullFromHotkey();
                 else if (m.Msg == Native.WM_HOTKEY && m.WParam.ToInt32() == PLAIN_ID) _app.PastePlain();

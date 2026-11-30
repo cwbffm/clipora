@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.94
+-------------
+• Atalhos de texto, Print Screen e Win+C rodam numa linha própria: uma pausa do Clipora não trava mais o mouse e o teclado do Windows nem desliga os atalhos.
+• Falhas ao carregar configurações, histórico e modelos e na sincronização de modelos agora ficam registradas no erros.log.
+
 Versão 1.0.93
 -------------
 • Menu Alt+C refinado com busca mais clara, linhas leves, destaque na seleção, contador junto ao Mais histórico e rodapé com mais espaço entre os ícones.

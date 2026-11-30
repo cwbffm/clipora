@@ -26,6 +26,75 @@ namespace ClclModerno
     }
 
     /// <summary>
+    /// Linha de execução só dos ganchos globais de teclado e mouse. O Windows chama o gancho a cada tecla e
+    /// a cada movimento do mouse, no laço de mensagens de quem o instalou. Se fosse a janela do Clipora,
+    /// qualquer pausa dela (sincronização numa pasta de rede, pintura pesada) travaria o mouse e o teclado
+    /// do sistema inteiro e, passado o limite, o Windows desligaria o gancho sem avisar.
+    /// Aqui o laço só atende os ganchos; o trabalho de verdade vai para a janela por BeginInvoke.
+    /// </summary>
+    internal static class HookThread
+    {
+        static readonly object Gate = new object();
+        static Control _host;
+        static bool _failed;
+
+        static Control Host
+        {
+            get
+            {
+                lock (Gate)
+                {
+                    if (_host != null || _failed) return _host;
+                    Control created = null;
+                    using (var ready = new System.Threading.ManualResetEvent(false))
+                    {
+                        try
+                        {
+                            var thread = new System.Threading.Thread(() =>
+                            {
+                                try
+                                {
+                                    var control = new Control();
+                                    var handle = control.Handle; // cria a janela nesta linha de execução
+                                    created = control;
+                                }
+                                catch (Exception ex) { CrashLog.Write("Linha dos ganchos", ex); }
+                                ready.Set();
+                                if (created != null) Application.Run();
+                            });
+                            thread.IsBackground = true;
+                            thread.Name = "Clipora - ganchos de teclado e mouse";
+                            thread.Priority = System.Threading.ThreadPriority.AboveNormal;
+                            thread.SetApartmentState(System.Threading.ApartmentState.STA);
+                            thread.Start();
+                            ready.WaitOne(5000);
+                        }
+                        catch (Exception ex) { CrashLog.Write("Linha dos ganchos", ex); }
+                    }
+                    _host = created;
+                    _failed = created == null; // sem a linha própria, os ganchos ficam na janela como antes
+                    return _host;
+                }
+            }
+        }
+
+        /// <summary>Executa na linha dos ganchos e espera o resultado (no máximo 3 segundos).</summary>
+        public static T Run<T>(Func<T> work)
+        {
+            var host = Host;
+            if (host == null || !host.InvokeRequired) return work();
+            try
+            {
+                var pending = host.BeginInvoke(work);
+                if (!pending.AsyncWaitHandle.WaitOne(3000)) return default(T);
+                return (T)host.EndInvoke(pending);
+            }
+            catch (ObjectDisposedException) { return work(); }
+            catch (InvalidOperationException) { return work(); }
+        }
+    }
+
+    /// <summary>
     /// Expansor de abreviações: observa o que é digitado (em qualquer programa) e, quando o fim do texto
     /// bate com a abreviação de um modelo, apaga a abreviação e cola o modelo.
     /// Usa ToUnicodeEx com a opção "não alterar o estado do teclado", para não estragar acentos (ABNT2).
@@ -41,7 +110,7 @@ namespace ClclModerno
         const int WM_LBUTTONDOWN = 0x201, WM_RBUTTONDOWN = 0x204, WM_MBUTTONDOWN = 0x207;
 
         readonly HookNative.HookProc _kbProc, _mouseProc; // mantidos vivos (não podem ser coletados)
-        IntPtr _kbHook, _mouseHook;
+        volatile IntPtr _kbHook, _mouseHook;
         readonly StringBuilder _buf = new StringBuilder(64);
         readonly byte[] _kbState = new byte[256];
         readonly StringBuilder _charBuf = new StringBuilder(8);
@@ -62,16 +131,25 @@ namespace ClclModerno
         public void Start()
         {
             if (!Native.IsWindows || _kbHook != IntPtr.Zero) return;
-            var mod = HookNative.GetModuleHandle(null);
-            _kbHook = HookNative.SetWindowsHookEx(WH_KEYBOARD_LL, _kbProc, mod, 0);
-            _mouseHook = HookNative.SetWindowsHookEx(WH_MOUSE_LL, _mouseProc, mod, 0);
+            HookThread.Run(() =>
+            {
+                var mod = HookNative.GetModuleHandle(null);
+                _kbHook = HookNative.SetWindowsHookEx(WH_KEYBOARD_LL, _kbProc, mod, 0);
+                _mouseHook = HookNative.SetWindowsHookEx(WH_MOUSE_LL, _mouseProc, mod, 0);
+                return true;
+            });
         }
 
         public void Stop()
         {
-            if (_kbHook != IntPtr.Zero) { HookNative.UnhookWindowsHookEx(_kbHook); _kbHook = IntPtr.Zero; }
-            if (_mouseHook != IntPtr.Zero) { HookNative.UnhookWindowsHookEx(_mouseHook); _mouseHook = IntPtr.Zero; }
-            _buf.Clear();
+            if (_kbHook == IntPtr.Zero && _mouseHook == IntPtr.Zero) return;
+            HookThread.Run(() =>
+            {
+                if (_kbHook != IntPtr.Zero) { HookNative.UnhookWindowsHookEx(_kbHook); _kbHook = IntPtr.Zero; }
+                if (_mouseHook != IntPtr.Zero) { HookNative.UnhookWindowsHookEx(_mouseHook); _mouseHook = IntPtr.Zero; }
+                _buf.Clear(); // o texto digitado só é mexido na linha dos ganchos
+                return true;
+            });
         }
 
         public void Dispose() { Stop(); }
@@ -254,12 +332,12 @@ namespace ClclModerno
     internal class KeyboardShortcutOverride : IDisposable
     {
         readonly HookNative.HookProc _proc;
-        IntPtr _hook;
+        volatile IntPtr _hook;
         readonly Control _ui;
         bool _swallowUp;
         readonly uint _key;
         public int Mods;
-        public bool Paused;         // enquanto o usuário escolhe um atalho
+        public volatile bool Paused; // enquanto o usuário escolhe um atalho
         public Action Pressed;
 
         public KeyboardShortcutOverride(Control ui, uint key) { _ui = ui; _key = key; _proc = Proc; }
@@ -268,11 +346,24 @@ namespace ClclModerno
         public bool Start()
         {
             if (!Native.IsWindows) return false;
-            if (_hook == IntPtr.Zero) _hook = HookNative.SetWindowsHookEx(13, _proc, HookNative.GetModuleHandle(null), 0);
-            return _hook != IntPtr.Zero;
+            if (_hook != IntPtr.Zero) return true;
+            return HookThread.Run(() =>
+            {
+                if (_hook == IntPtr.Zero) _hook = HookNative.SetWindowsHookEx(13, _proc, HookNative.GetModuleHandle(null), 0);
+                return _hook != IntPtr.Zero;
+            });
         }
 
-        public void Stop() { _swallowUp = false; if (_hook != IntPtr.Zero) { HookNative.UnhookWindowsHookEx(_hook); _hook = IntPtr.Zero; } }
+        public void Stop()
+        {
+            if (_hook == IntPtr.Zero) { _swallowUp = false; return; }
+            HookThread.Run(() =>
+            {
+                _swallowUp = false;
+                if (_hook != IntPtr.Zero) { HookNative.UnhookWindowsHookEx(_hook); _hook = IntPtr.Zero; }
+                return true;
+            });
+        }
         public void Dispose() { Stop(); }
 
         int CurrentMods()
@@ -319,14 +410,31 @@ namespace ClclModerno
     internal class ClickOutsideHook : IDisposable
     {
         readonly HookNative.HookProc _proc;
-        IntPtr _hook;
+        volatile IntPtr _hook;
         readonly Control _ui;
         public Action<Point> Clicked;
 
         public ClickOutsideHook(Control ui) { _ui = ui; _proc = Proc; }
 
-        public void Start() { if (Native.IsWindows && _hook == IntPtr.Zero) _hook = HookNative.SetWindowsHookEx(14, _proc, HookNative.GetModuleHandle(null), 0); }
-        public void Stop() { if (_hook != IntPtr.Zero) { HookNative.UnhookWindowsHookEx(_hook); _hook = IntPtr.Zero; } }
+        public void Start()
+        {
+            if (!Native.IsWindows || _hook != IntPtr.Zero) return;
+            HookThread.Run(() =>
+            {
+                if (_hook == IntPtr.Zero) _hook = HookNative.SetWindowsHookEx(14, _proc, HookNative.GetModuleHandle(null), 0);
+                return true;
+            });
+        }
+
+        public void Stop()
+        {
+            if (_hook == IntPtr.Zero) return;
+            HookThread.Run(() =>
+            {
+                if (_hook != IntPtr.Zero) { HookNative.UnhookWindowsHookEx(_hook); _hook = IntPtr.Zero; }
+                return true;
+            });
+        }
         public void Dispose() { Stop(); }
 
         IntPtr Proc(int code, IntPtr w, IntPtr l)
