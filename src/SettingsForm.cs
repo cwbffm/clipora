@@ -699,11 +699,14 @@ namespace ClclModerno
             data.Click += (o, e) => { try { Process.Start(store.Dir); } catch { } };
             _rebindLang.Add(() => data.Text = I18n.T("Abrir pasta de dados"));
             var checkUpd = new DarkButton { Text = I18n.T("Verificar atualizações"), Glyph = "\uE72C", Primary = true };
+            var installedLabel = MakeLabel(I18n.F("Versão instalada: {0}", "v" + Updater.CurrentVersionText), Theme.UiBold, "desktopCard");
             var updateStatus = MakeLabel("", Theme.Small, "desktopCardSub");
             var installUpd = new DarkButton { Text = I18n.T("Atualizar agora"), Glyph = "", Primary = true, Visible = false };
             var githubUpd = new DarkButton { Text = I18n.T("Baixar pelo GitHub"), Visible = false };
             var autoLabel = CardLabel(actions, "Atualizar automaticamente", 12);
             var autoTip = new ToolTip();
+            var separator = new Panel { Height = Theme.S(1) };
+            separator.Paint += (sender, e) => e.Graphics.DrawLine(Theme.PenOf(Theme.Border), 0, 0, separator.Width, 0);
             Action updateAutoHelp = () =>
             {
                 string description = I18n.T("Baixa a atualização em segundo plano e reinicia o Clipora quando o computador está ocioso.");
@@ -715,7 +718,7 @@ namespace ClclModerno
             _rebindLang.Add(updateAutoHelp);
             updateAutoHelp();
             Disposed += (o, e) => autoTip.Dispose();
-            actions.Controls.AddRange(new Control[] { _autoUpdate, data, checkUpd, updateStatus, installUpd, githubUpd });
+            actions.Controls.AddRange(new Control[] { installedLabel, updateStatus, checkUpd, installUpd, githubUpd, separator, _autoUpdate, data });
 
             bool arrangingUpdates = false;
             Action layoutActions = () =>
@@ -724,50 +727,54 @@ namespace ClclModerno
                 arrangingUpdates = true;
                 try
                 {
-                    int pad = Theme.S(12), gap = Theme.S(8), height = Theme.S(36);
+                    int pad = Theme.S(16), gap = Theme.S(8), height = Theme.S(36);
                     int width = Math.Max(1, actions.ClientSize.Width - 2 * pad);
-                    int x = pad, top = pad, rowHeight = height;
-                    Action<int> wrap = w =>
+                    var buttons = new List<DarkButton> { checkUpd };
+                    if (installUpd.Visible) buttons.Add(installUpd);
+                    if (githubUpd.Visible) buttons.Add(githubUpd);
+                    var widths = buttons.Select(button => Math.Min(width, Math.Max(Theme.S(126),
+                        TextRenderer.MeasureText(button.Text, Theme.Ui).Width + Theme.S(!string.IsNullOrEmpty(button.Glyph) ? 42 : 24)))).ToArray();
+                    int buttonStrip = widths.Sum() + gap * (widths.Length - 1);
+                    bool beside = width >= Theme.S(230) + gap * 2 + buttonStrip;
+                    int infoWidth = beside ? width - buttonStrip - gap * 2 : width;
+
+                    installedLabel.SetBounds(pad, pad, infoWidth, Theme.S(22));
+                    installedLabel.AutoEllipsis = true;
+                    bool hasStatus = !string.IsNullOrWhiteSpace(updateStatus.Text);
+                    updateStatus.Visible = hasStatus;
+                    int infoBottom = installedLabel.Bottom;
+                    if (hasStatus)
                     {
-                        if (x == pad || x + w <= pad + width) return;
-                        x = pad;
-                        top += rowHeight + gap;
-                        rowHeight = height;
-                    };
-                    Action<Control, int, int> place = (control, desiredWidth, controlHeight) =>
+                        int statusHeight = TextRenderer.MeasureText(updateStatus.Text, Theme.Small, new Size(infoWidth, int.MaxValue),
+                            TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + Theme.S(5);
+                        updateStatus.SetBounds(pad, infoBottom + Theme.S(2), infoWidth, statusHeight);
+                        infoBottom = updateStatus.Bottom;
+                    }
+
+                    int top = beside ? pad + Math.Max(0, (infoBottom - pad - height) / 2) : infoBottom + gap;
+                    int x = beside ? pad + width - buttonStrip : pad;
+                    for (int i = 0; i < buttons.Count; i++)
                     {
-                        int w = Math.Min(width, desiredWidth);
-                        wrap(w);
-                        control.SetBounds(x, top, w, controlHeight);
-                        x += w + gap;
-                        rowHeight = Math.Max(rowHeight, controlHeight);
-                    };
-                    int switchW = Theme.S(42);
+                        if (x > pad && x + widths[i] > pad + width) { x = pad; top += height + gap; }
+                        buttons[i].SetBounds(x, top, widths[i], height);
+                        x += widths[i] + gap;
+                    }
+
+                    int dividerY = Math.Max(top + height, infoBottom) + Theme.S(12);
+                    separator.SetBounds(pad, dividerY, width, Theme.S(1));
+                    int footerY = separator.Bottom + gap;
+                    int switchW = Math.Min(width, Theme.S(42));
                     int autoW = Math.Min(width, TextRenderer.MeasureText(autoLabel.Text, Theme.UiBold).Width + gap + switchW);
                     autoLabel.AutoSize = false;
                     autoLabel.AutoEllipsis = true;
                     autoLabel.TextAlign = ContentAlignment.MiddleLeft;
-                    autoLabel.SetBounds(x, top, Math.Max(1, autoW - switchW - gap), height);
-                    _autoUpdate.SetBounds(x + autoW - switchW, top + Theme.S(7), switchW, Theme.S(22));
-                    x += autoW + gap * 2;
-
-                    Action<DarkButton, int, int> placeButton = (button, minimum, padding) =>
-                        place(button, Math.Max(Theme.S(minimum), TextRenderer.MeasureText(button.Text, Theme.Ui).Width + Theme.S(padding)), height);
-                    placeButton(checkUpd, 165, 42);
-                    bool hasStatus = !string.IsNullOrWhiteSpace(updateStatus.Text);
-                    updateStatus.Visible = hasStatus;
-                    if (hasStatus)
-                    {
-                        int statusWidth = Math.Min(width, TextRenderer.MeasureText(updateStatus.Text, Theme.Small).Width + Theme.S(12));
-                        int statusHeight = TextRenderer.MeasureText(updateStatus.Text, Theme.Small,
-                            new Size(Math.Max(1, statusWidth - Theme.S(4)), int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
-                        updateStatus.TextAlign = ContentAlignment.MiddleLeft;
-                        place(updateStatus, statusWidth, Math.Max(height, statusHeight + Theme.S(8)));
-                    }
-                    if (installUpd.Visible) placeButton(installUpd, 148, 42);
-                    if (githubUpd.Visible) placeButton(githubUpd, 148, 26);
-                    placeButton(data, 148, 42);
-                    actions.Height = top + rowHeight + pad;
+                    autoLabel.SetBounds(pad, footerY, Math.Max(1, autoW - switchW - gap), height);
+                    _autoUpdate.SetBounds(pad + autoW - switchW, footerY + Theme.S(7), switchW, Theme.S(22));
+                    int dataWidth = Math.Min(width, Math.Max(Theme.S(145), TextRenderer.MeasureText(data.Text, Theme.Ui).Width + Theme.S(42)));
+                    bool footerBeside = autoW + gap + dataWidth <= width;
+                    data.SetBounds(footerBeside ? pad + width - dataWidth : pad,
+                        footerBeside ? footerY : footerY + height + gap, dataWidth, height);
+                    actions.Height = data.Bottom + pad;
                     _pageHosts[6].SyncContent();
                 }
                 finally { arrangingUpdates = false; }
@@ -843,7 +850,7 @@ namespace ClclModerno
                     ? I18n.F("Falha na etapa de {0}. Tente novamente ou baixe pelo GitHub.", I18n.T(failure ?? ""))
                     : I18n.T("Instalador verificado. Salve outras alterações em Configurações antes de reiniciar.");
             };
-            _rebindLang.Add(() => { checkUpd.Text = I18n.T("Verificar atualizações"); githubUpd.Text = I18n.T("Baixar pelo GitHub"); layoutActions(); });
+            _rebindLang.Add(() => { checkUpd.Text = I18n.T("Verificar atualizações"); installedLabel.Text = I18n.F("Versão instalada: {0}", "v" + Updater.CurrentVersionText); githubUpd.Text = I18n.T("Baixar pelo GitHub"); layoutActions(); });
             // Mantém a ordem visual fixa. Alturas variáveis só deslocam os itens seguintes.
             var aboutItems = aboutPage.Controls.Cast<Control>().OrderBy(control => control.Top).ToArray();
             bool layingOutAbout = false;
