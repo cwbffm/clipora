@@ -6,6 +6,10 @@ Versão 1.0.106
 • Mais histórico e Modelos: a prévia ao passar o mouse não fecha mais o submenu nem volta para o menu principal.
 • Pastas de modelos com o mesmo ícone em quadradinho dos modelos e do histórico, e prévia dos modelos sempre no pop-up escuro.
 
+Versão 1.0.106
+--------------
+• PreviewTip protegido no Mais histórico, Modelos e Pasta. Hover não derruba.
+
 Versão 1.0.105
 --------------
 • Mais histórico / Modelos / Pasta: hover não fecha. Pop-up protegido contra hit-test e disposição no submenu.

@@ -627,7 +627,7 @@ namespace ClclModerno
                     _hoverDelay.Stop();
                     var action = _pendingPreview;
                     _pendingPreview = null;
-                    if (action != null) action();
+                    if (action != null) { try { action(); } catch { } }
                 };
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             }
@@ -642,26 +642,38 @@ namespace ClclModerno
 
             public void Queue(ClipItem item, ToolStripItem row, Func<Rectangle> rowBounds)
             {
-                Hide();
-                if (item.Sensitive && !item.Reveal) return;
-                Func<Rectangle> hoveredBounds = () =>
+                try
                 {
-                    if (row.IsDisposed || row.Owner == null || !row.Owner.Visible || item.Sensitive && !item.Reveal)
-                        return Rectangle.Empty;
-                    var bounds = rowBounds();
-                    return bounds.Contains(Cursor.Position) ? bounds : Rectangle.Empty;
-                };
-                _pendingPreview = () =>
-                {
-                    if (ImagePreview.CanShow(item))
+                    Hide();
+                    if (item.Sensitive && !item.Reveal) return;
+                    Func<Rectangle> hoveredBounds = () =>
                     {
-                        ShowImage(item, row, hoveredBounds);
-                        return;
-                    }
-                    var near = hoveredBounds();
-                    if (!near.IsEmpty && !string.IsNullOrWhiteSpace(item.Text)) ShowText(item.Text, near);
-                };
-                _hoverDelay.Start();
+                        try
+                        {
+                            if (row.IsDisposed || row.Owner == null || row.Owner.IsDisposed || !row.Owner.Visible || item.Sensitive && !item.Reveal)
+                                return Rectangle.Empty;
+                            var bounds = rowBounds();
+                            return bounds.Contains(Cursor.Position) ? bounds : Rectangle.Empty;
+                        }
+                        catch { return Rectangle.Empty; }
+                    };
+                    _pendingPreview = () =>
+                    {
+                        try
+                        {
+                            if (ImagePreview.CanShow(item))
+                            {
+                                ShowImage(item, row, hoveredBounds);
+                                return;
+                            }
+                            var near = hoveredBounds();
+                            if (!near.IsEmpty && !string.IsNullOrWhiteSpace(item.Text)) ShowText(item.Text, near);
+                        }
+                        catch { }
+                    };
+                    _hoverDelay.Start();
+                }
+                catch { }
             }
 
             public void QueueText(string value, ToolStripItem row, Func<Rectangle> rowBounds)
