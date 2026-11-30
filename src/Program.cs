@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.78.0")]
-[assembly: AssemblyFileVersion("1.0.78.0")]
+[assembly: AssemblyVersion("1.0.79.0")]
+[assembly: AssemblyFileVersion("1.0.79.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -277,7 +277,7 @@ namespace ClclModerno
             var previousMode = Theme.Mode;
             var previousCustom = Theme.CustomAccent;
             bool fixedColors = true, editableColors = true;
-            foreach (int preset in Enumerable.Range(0, Theme.PresetNames.Length))
+            foreach (int preset in Theme.PresetNames.Keys)
             {
                 Theme.Preset = preset;
                 Theme.Mode = ThemeMode.Dark;
@@ -309,23 +309,15 @@ namespace ClclModerno
 
             EmojiData.Load();
             check("EmojiData carregado", EmojiData.All.Count > 1000 && EmojiData.Search("coração", 0).Count > 0);
-            check("7 temas padronizados", Theme.PresetNames.Length == 7);
-            int previousMaterial = Theme.AcrylicLevel;
-            Theme.AcrylicLevel = 3;
-            check("Temas foscos e carbono sempre usam material sólido", new[] { 1, 5, 6 }.All(preset =>
-            {
-                Theme.Preset = preset;
-                Theme.Apply();
-                return !Theme.Glass && !Theme.AcrylicOn && !Theme.Liquid;
-            }) && !Theme.UsesSolidMaterial(0));
-            Theme.AcrylicLevel = previousMaterial;
+            check("Quatro temas e fallback de temas removidos",
+                Theme.PresetNames.Count == 4 &&
+                new[] { 0, 4, 2, 3 }.All(preset => Theme.NormalizePreset(preset) == preset) &&
+                new[] { 1, 5, 6, -1, 999 }.All(preset => Theme.NormalizePreset(preset) == Theme.DefaultPreset));
             Theme.Preset = 0; Theme.AccentChoice = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply();
             var darkMint = Theme.Bg;
             Theme.Mode = ThemeMode.Light; Theme.Apply();
             var lightMint = Theme.Bg;
             check("Verde Menta mantém sua paleta", darkMint == lightMint && Theme.IsDark);
-            Theme.Preset = 1; Theme.Mode = ThemeMode.Dark; Theme.Apply();
-            check("Cinza Fosco com laranja aplicado", Theme.IsDark && Theme.Accent == Color.FromArgb(0xF9, 0x73, 0x16));
             Theme.Preset = 2; Theme.Mode = ThemeMode.Light; Theme.Apply();
             check("Preto sempre escuro", Theme.IsDark && Theme.Bg == Color.FromArgb(0x08, 0x08, 0x0A));
             Theme.Preset = 3; Theme.Mode = ThemeMode.Dark; Theme.Apply();
@@ -454,7 +446,7 @@ namespace ClclModerno
             }
             int savedIconPreset = Theme.Preset;
             bool iconContrast = true;
-            for (int preset = 0; preset < Theme.PresetNames.Length; preset++)
+            foreach (int preset in Theme.PresetNames.Keys)
             {
                 Theme.Preset = preset;
                 Theme.Apply();
@@ -469,7 +461,7 @@ namespace ClclModerno
             }
             Theme.Preset = savedIconPreset;
             Theme.Apply();
-            check("Ícones da barra lateral mantêm contraste nos sete temas", iconContrast);
+            check("Ícones da barra lateral mantêm contraste nos quatro temas", iconContrast);
             var recentSymbols = SymbolData.RecentSection(new Settings { RecentSymbols = "♥\u001F☆\u001F♥" });
             check("Símbolos recentes preservam ordem e removem duplicados",
                 recentSymbols.Items.Select(e => e.Char).SequenceEqual(new[] { "♥", "☆" }) && recentSymbols.Items.All(e => e.IsText));
@@ -488,7 +480,7 @@ namespace ClclModerno
                 try
                 {
                     var st1 = new Store(bkDir1);
-                    st1.Settings.ThemePreset = 1;
+                    st1.Settings.ThemePreset = 4;
                     st1.Settings.Language = "en";
                     st1.Settings.FavEmojis = "🔥|❤️";
                     st1.EnsureFolder("Trabalho/VIP");
@@ -498,7 +490,7 @@ namespace ClclModerno
                     var st2 = new Store(bkDir2);
                     int impN = st2.ImportBackup(bkFile);
                     check("Backup completo export/import roundtrip",
-                        impN == 1 && st2.Settings.ThemePreset == 1 && st2.Settings.Language == "en"
+                        impN == 1 && st2.Settings.ThemePreset == 4 && st2.Settings.Language == "en"
                         && st2.Settings.FavEmojis == "🔥|❤️" && st2.Folders.Contains("Trabalho/VIP")
                         && st2.Templates.Count == 1 && st2.Templates[0].Abbrev == ";ass");
 
@@ -510,7 +502,7 @@ namespace ClclModerno
                         bool badThrew = false;
                         try { st2.ImportBackup(badBk); } catch { badThrew = true; }
                         check("Backup corrompido faz rollback sem perder modelos",
-                            badThrew && st2.Templates.Count == 1 && st2.Folders.Contains("Trabalho/VIP") && st2.Settings.ThemePreset == 1);
+                            badThrew && st2.Templates.Count == 1 && st2.Folders.Contains("Trabalho/VIP") && st2.Settings.ThemePreset == 4);
                     }
                     finally { try { if (File.Exists(badBk)) File.Delete(badBk); } catch { } }
 
@@ -820,7 +812,7 @@ namespace ClclModerno
                 g.FillRectangle(Brushes.White, 60, 620, 500, 260);
             }
             store.Settings.LastTab = 0;
-            for (int preset = 0; preset < Theme.PresetNames.Length; preset++)
+            foreach (int preset in Theme.PresetNames.Keys)
             {
                 Theme.Mode = ThemeMode.Dark; Theme.Preset = preset; Theme.AccentChoice = 0; Theme.Apply();
                 var pp = new PopupForm(store);

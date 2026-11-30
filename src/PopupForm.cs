@@ -272,7 +272,7 @@ namespace ClclModerno
             _scene = b; _sceneSize = size; _sceneKey = key; _sceneBase = _backdrop;
             return _scene;
         }
-        int AcrylicLevel { get { return Theme.UsesSolidMaterial(Theme.Preset) ? 0 : _store.Settings.Acrylic; } }
+        int AcrylicLevel { get { return _store.Settings.Acrylic; } }
         DateTime _lastBackdrop;
 
         /// <summary>Lê o que está atrás da janela, desfoca e monta o fundo.</summary>

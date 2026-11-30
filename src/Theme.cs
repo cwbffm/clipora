@@ -23,11 +23,10 @@ namespace ClclModerno
 
         // ---------- Temas padronizados ----------
         public const int DefaultPreset = 0;
-        public const int CarbonPreset = 6;
         public static int Preset = DefaultPreset;
-        public static readonly string[] PresetNames =
+        public static readonly System.Collections.Generic.Dictionary<int, string> PresetNames = new System.Collections.Generic.Dictionary<int, string>
         {
-            "Verde Menta", "Cinza Fosco Laranja", "Preto", "Branco", "Grafite Âmbar", "Cinza Fosco", "Fibra de Carbono"
+            { 0, "Verde Menta" }, { 4, "Grafite Âmbar" }, { 2, "Preto" }, { 3, "Branco" }
         };
         class Pal
         {
@@ -53,20 +52,7 @@ namespace ClclModerno
                     Accent = H(0x059669), AccentText = H(0x047857), Pin = H(0xD97706), Danger = H(0xDC2626)
                 }
             },
-            // 1: Cinza Fosco (com laranja)
-            new Pal
-            {
-                Dark = true, Adaptive = false,
-                Bg = H(0x191A1D), Surface = H(0x222428), Surface2 = H(0x2C2F35), Hover = H(0x31353C), Selected = H(0x38271B),
-                Border = H(0x383C44), Text = H(0xF3F4F6), Sub = H(0xA4A9B3), Faint = H(0x717782),
-                Accent = H(0xF97316), AccentText = H(0xFDBA74), Pin = H(0xFBBF24), Danger = H(0xF87171),
-                LightAlt = new Pal
-                {
-                    Dark = false, Bg = H(0xECEEF1), Surface = H(0xF7F8FA), Surface2 = H(0xE1E4E8), Hover = H(0xE6E9EE), Selected = H(0xFFEDD5),
-                    Border = H(0xCFD4DC), Text = H(0x1D2025), Sub = H(0x5B616C), Faint = H(0x888F9B),
-                    Accent = H(0xEA580C), AccentText = H(0xC2410C), Pin = H(0xD97706), Danger = H(0xDC2626)
-                }
-            },
+            null, // ID 1 reservado para configurações antigas
             // 2: Preto (sempre escuro)
             new Pal
             {
@@ -96,50 +82,18 @@ namespace ClclModerno
                     Border = H(0xDDD6CC), Text = H(0x242228), Sub = H(0x57545D), Faint = H(0x68636C),
                     Accent = H(0x9B570A), AccentText = H(0x794004), Pin = H(0xA45D0A), Danger = H(0xB42331)
                 }
-            },
-            new Pal
-            {
-                Dark = true,
-                Bg = H(0x191A1D), Surface = H(0x242629), Surface2 = H(0x303237), Hover = H(0x34373D), Selected = H(0x36393E),
-                Border = H(0x41444B), Text = H(0xF3F4F6), Sub = H(0xB7BDC6), Faint = H(0x8D949F),
-                Accent = H(0xC1C8D0), AccentText = H(0xE0E5EB), Pin = H(0xFBBF24), Danger = H(0xF87171)
-            },
-            new Pal
-            {
-                Dark = true,
-                Bg = H(0x101216), Surface = H(0x181C23), Surface2 = H(0x222935), Hover = H(0x2A3443), Selected = H(0x26374B),
-                Border = H(0x333E4D), Text = H(0xECF1F8), Sub = H(0xACB8C9), Faint = H(0x8796AA),
-                Accent = H(0x82AEDB), AccentText = H(0xB7D7F7), Pin = H(0xFBBF24), Danger = H(0xF87171)
             }
         };
-        static readonly Lazy<Bitmap> CarbonWeave = new Lazy<Bitmap>(() =>
-        {
-            var tile = new Bitmap(8, 8);
-            for (int y = 0; y < tile.Height; y++)
-                for (int x = 0; x < tile.Width; x++)
-                {
-                    bool vertical = (x / 4 + y / 4) % 2 == 0;
-                    int strand = (vertical ? x : y) % 4;
-                    tile.SetPixel(x, y, strand < 2 ? Color.FromArgb(11, Color.White) : Color.FromArgb(19, Color.Black));
-                }
-            return tile;
-        });
-        public static void DrawCarbonWeave(Graphics g, Rectangle bounds)
-        {
-            if (SystemInformation.HighContrast) return;
-            using (var brush = new TextureBrush(CarbonWeave.Value, WrapMode.Tile))
-                g.FillRectangle(brush, bounds);
-        }
+        public static int NormalizePreset(int i) { return PresetNames.ContainsKey(i) ? i : DefaultPreset; }
 
         static Pal ResolvePreset(int i)
         {
-            if (i < 0 || i >= Presets.Length) return Presets[0];
+            i = NormalizePreset(i);
             var p = Presets[i];
             if (p != null && !PresetIsFixed(i) && p.Adaptive && !IsDarkMode() && p.LightAlt != null) return p.LightAlt;
             return p;
         }
-        public static bool UsesSolidMaterial(int preset) { return preset == 1 || preset == 5 || preset == CarbonPreset; }
-        public static bool PresetIsFixed(int i) { return i == 0 || i == 4 || i == 5; }
+        public static bool PresetIsFixed(int i) { return i == 0 || i == 4; }
         public static Color PresetPreviewBg(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x1A1A20) : H(0xF7F7FA)) : p.Bg; }
         public static Color PresetPreviewSurface(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x23232B) : Color.White) : p.Surface; }
         public static Color PresetPreviewBorder(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x363642) : H(0xD5DCE6)) : p.Border; }
@@ -298,7 +252,7 @@ namespace ClclModerno
 
         public static bool AmberDesktop { get { return IsDark && Preset == 4; } }
         /// <summary>Visual "vidro": painéis flutuantes sobre um fundo com manchas de cor (Grafite Âmbar escuro).</summary>
-        public static bool Glass { get { return GlassEnabled && !UsesSolidMaterial(Preset) && !SystemInformation.HighContrast; } }
+        public static bool Glass { get { return GlassEnabled && !SystemInformation.HighContrast; } }
 
         /// <summary>Cor de fundo atrás dos cartões (sem o fundo translúcido): um pouco mais escura que os cartões.</summary>
         public static Color GlassBase { get { return IsDark ? Blend(Bg, Color.Black, 0.35f) : Blend(Bg, H(0x5A6070), 0.10f); } }
@@ -331,7 +285,7 @@ namespace ClclModerno
 
         public static void DrawMesh(Graphics g, Rectangle r, float strength)
         {
-            if (r.Width < 4 || r.Height < 4 || UsesSolidMaterial(Preset) || AcrylicLevel == 0) return; // material desligado: fundo liso
+            if (r.Width < 4 || r.Height < 4 || AcrylicLevel == 0) return; // material desligado: fundo liso
             if (!IsDark) strength *= 0.55f; // nos temas claros as manchas são mais suaves
             Func<int, int> a = v => Math.Max(0, Math.Min(255, (int)(v * strength)));
             Blob(g, new RectangleF(r.X - r.Width * 0.35f, r.Y - r.Height * 0.55f, r.Width * 0.95f, r.Height * 1.25f), Color.FromArgb(a(120), Accent));
@@ -484,7 +438,7 @@ namespace ClclModerno
         public static void DrawGlassCard(Graphics g, Rectangle r, Color fill, Color? bottomTint, bool acrylic)
         {
             if (r.Width < 4 || r.Height < 4) return;
-            if (!AcrylicOn) acrylic = false; // material desligado: cartão sólido
+            if (AcrylicLevel == 0) acrylic = false; // material desligado: cartão sólido
             float rad = Sf(14);
             var old = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.AntiAlias;

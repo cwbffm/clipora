@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.79
+-------------
+• Aparência reorganizada em quatro temas: Verde Menta, Grafite Âmbar, Preto e Branco. Configurações de temas removidos abrem em Verde Menta.
+
 Versão 1.0.78
 -------------
 • O painel direito de Emojis pode ser redimensionado. Cinza Fosco, Cinza Fosco Laranja e Fibra de Carbono usam visual sólido, sem acrílico nem animações.

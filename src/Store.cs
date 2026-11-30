@@ -430,7 +430,6 @@ namespace ClclModerno
             if (!File.Exists(P("config.ini"))) return;
             var s = Settings;
             bool layoutSaved = false, menuScaleSaved = false, redesignSaved = false, themes4Saved = false, menuVisibleSaved = false;
-            int rawPreset = -1;
             foreach (var line in File.ReadAllLines(P("config.ini"), Encoding.UTF8))
             {
                 int eq = line.IndexOf('=');
@@ -497,7 +496,7 @@ namespace ClclModerno
                     case "AlwaysOnTop": s.AlwaysOnTop = v == "1"; break;
                     case "AutoUpdate": s.AutoUpdate = v == "1"; break;
                     case "Acrylic": s.Acrylic = iv == 1 ? 2 : Math.Max(0, Math.Min(3, iv)); break; // "Vidro suave" saiu: vira Acrílico
-                    case "ThemePreset": rawPreset = iv; s.ThemePreset = Math.Max(0, Math.Min(Theme.PresetNames.Length - 1, iv)); break;
+                    case "ThemePreset": s.ThemePreset = Theme.NormalizePreset(iv); break;
                     case "TextSize": s.TextSize = Math.Max(0, Math.Min(2, iv)); break;
                     case "Compact": s.Compact = v == "1"; break;
                     case "Animations": s.Animations = v == "1"; break;
@@ -521,11 +520,7 @@ namespace ClclModerno
             if (!layoutSaved) { s.ThemePreset = 0; s.AccentChoice = 0; s.Acrylic = 0; s.ShowPreview = true; s.PreviewW = 0; }
             if (!redesignSaved) { s.ThemePreset = 0; s.AccentChoice = 0; s.Compact = true; s.ShowPreview = true; }
             if (!menuVisibleSaved) s.MenuVisibleItems = s.MenuItems >= 20 ? 20 : 10;
-            if (!themes4Saved)
-            {
-                if (rawPreset == 3) s.ThemePreset = 1; // antigo Ember Slate -> Cinza Fosco com Laranja
-                else s.ThemePreset = 0; // Verde Menta (padrão)
-            }
+            if (!themes4Saved) s.ThemePreset = Theme.DefaultPreset;
         }
 
         public void SaveSettings()

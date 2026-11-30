@@ -11,8 +11,6 @@ namespace ClclModerno
     {
         readonly Store _store;
         readonly SideNav _nav = new SideNav();
-        int _preferredMaterial;
-        bool _preferredAnimations;
         readonly SplitterBar _navSplit = new SplitterBar();
         int _navSplitStartW;
         Panel _bar;
@@ -234,7 +232,7 @@ namespace ClclModerno
 
             // ---------- Aparência ----------
             pg = _pages[1]; y = PageTitle(pg, "Aparência");
-            _presets.Choices = new[] { 0, 5, 4, 2, 3, 1, 6 };
+            _presets.Choices = new[] { 0, 4, 2, 3 };
             _presets.Selected = s.ThemePreset;
             int themePadding = Theme.S(24);
             Func<int, int> themeHeight = w => Theme.S(44) + _presets.HeightFor(w - themePadding);
@@ -307,8 +305,6 @@ namespace ClclModerno
             accentRow.SizeChanged += (sender, args) => arrangeAccent();
             accentCard.Height = _autoHeight[accentCard](accentCard.Width);
             arrangeAccent();
-            _preferredMaterial = s.Acrylic;
-            _preferredAnimations = s.Animations;
             Action<int> activatePreset = index =>
             {
                 Theme.Preset = index;
@@ -318,10 +314,6 @@ namespace ClclModerno
                 _accent.Enabled = rgbBtn.Enabled = editable;
                 accentTitle.Tag = editable ? "desktopCard" : "desktopCardSub";
                 Theme.Restyle(accentTitle);
-                bool solid = Theme.UsesSolidMaterial(index);
-                _acrylic.Enabled = _anims.Enabled = !solid;
-                _acrylic.Selected = solid ? 0 : _preferredMaterial;
-                _anims.Checked = !solid && _preferredAnimations;
                 _accent.Invalidate();
             };
             _presets.Changed += activatePreset;
@@ -333,8 +325,8 @@ namespace ClclModerno
             _density.TileGlyphs = new[] { Theme.GDoc, "menu" };
             _acrylic.Options = I18n.TA(new[] { "Desligado", "Vidro suave", "Acrílico", "Vidro líquido" });
             _acrylic.ShowMaterialTiles = true;
-            _acrylic.Changed += i => { if (_acrylic.Enabled) _preferredMaterial = i; };
-            _anims.CheckedChanged += (sender, args) => { if (_anims.Enabled) _preferredAnimations = _anims.Checked; };
+            _acrylic.Selected = s.Acrylic;
+            _anims.Checked = s.Animations;
             _preview.Checked = s.ShowPreview;
 
             var material = SettingsCard(pg, y, Theme.S(128));
@@ -349,11 +341,9 @@ namespace ClclModerno
             historyStyle.Controls.Add(_density);
             historyStyle.SizeChanged += (sender, e) => _density.Width = Math.Max(1, Math.Min(Theme.S(420), historyStyle.Width - Theme.S(24)));
 
-            var animations = SettingsCard(pg, historyStyle.Bottom + Theme.S(10), Theme.S(50));
-            CardSwitch(animations, "Animações", _anims, 15);
-            var previewCard = SettingsCard(pg, animations.Bottom + Theme.S(10), Theme.S(50));
-            CardSwitch(previewCard, "Painel de prévia", _preview, 15);
-            var layout = previewCard;
+            var layout = SettingsCard(pg, historyStyle.Bottom + Theme.S(10), Theme.S(88));
+            CardSwitch(layout, "Animações", _anims, 12);
+            CardSwitch(layout, "Painel de prévia", _preview, 49);
 
             _tone.Colors = EmojiData.ToneColors;
             _tone.Names = I18n.TA(EmojiData.ToneNames);
@@ -658,7 +648,7 @@ namespace ClclModerno
                 I18n.F("Menu rápido ({0}), janela completa com cards ricos, busca instantânea, modelos em pastas, variáveis e abreviações.", activeHk));
             addAboutCard("\uE722", "Captura de tela e OCR offline", () => I18n.T("Seleção livre ou de janela, 10 ferramentas de anotação, conta-gotas, fixar na tela e extração de texto (OCR) 100% offline."));
             addAboutCard("\uE899", "Emojis e símbolos", () => I18n.F("{0} itens, com nomes de emojis no idioma da interface, tons de pele, favoritos ★ e 30 categorias de símbolos.", EmojiData.TotalCount.ToString("N0")));
-            addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado (DPAPI), proteção de senhas/tokens, backup completo (.clipora), 7 temas + RGB e 10 idiomas."));
+            addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado (DPAPI), proteção de senhas/tokens, backup completo (.clipora), 4 temas + RGB e 10 idiomas."));
             y = SectionTitle(pg, y, "Atualizações");
             _autoUpdate.Checked = s.AutoUpdate;
             y = Row(pg, y, "Atualizar automaticamente",
@@ -1361,9 +1351,9 @@ namespace ClclModerno
             s.Language = _lang.SelectedIndex >= 0 && _lang.SelectedIndex < I18n.Codes.Length ? I18n.Codes[_lang.SelectedIndex] : "auto";
             s.ThemePreset = _presets.Selected;
             s.Compact = _density.Selected == 1;
-            s.Acrylic = _preferredMaterial;
+            s.Acrylic = _acrylic.Selected;
             if (_autoUpdate.Enabled) s.AutoUpdate = _autoUpdate.Checked;
-            s.Animations = _preferredAnimations;
+            s.Animations = _anims.Checked;
             s.AccentChoice = _accent.Selected;
             s.CustomAccent = _customAccent.ToArgb();
             s.SkinTone = _tone.Selected;

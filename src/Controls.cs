@@ -807,7 +807,7 @@ namespace ClclModerno
             int captionX = _showBack ? BackRect.Right + Theme.S(8) : Theme.S(38);
             Theme.Text1(g, Caption, Theme.UiBold, Theme.Text,
                 new Rectangle(captionX, 0, Math.Max(1, MinRect.Left - captionX - Theme.S(8)), Height));
-            if (Caption == "Clipora" && Theme.Preset >= 0 && Theme.Preset < Theme.PresetNames.Length)
+            if (Caption == "Clipora" && Theme.PresetNames.ContainsKey(Theme.Preset))
             {
                 string pill = I18n.T(Theme.PresetNames[Theme.Preset]);
                 int pw = TextRenderer.MeasureText(g, pill, Theme.BadgeFont, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(12);

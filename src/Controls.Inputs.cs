@@ -284,7 +284,6 @@ namespace ClclModerno
                 int sideW = Math.Max(Theme.S(20), mini.Width / 4);
                 var sideR = new RectangleF(mini.X + 1, mini.Y + 1, sideW, mini.Height - 2);
                 Theme.FillRound(g, sf, sideR, Theme.Sf(5));
-                if (preset == Theme.CarbonPreset) Theme.DrawCarbonWeave(g, Rectangle.Truncate(sideR));
                 g.DrawLine(Theme.PenOf(bd), mini.X + sideW, mini.Y + 1, mini.X + sideW, mini.Bottom - 1);
                 Theme.FillRound(g, ac, new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(8), sideW - Theme.S(8), Theme.S(4)), Theme.Sf(2));
                 Theme.FillRound(g, Color.FromArgb(95, tx), new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(16), sideW - Theme.S(10), Theme.S(3)), Theme.Sf(1.5f));

@@ -705,7 +705,6 @@ namespace ClclModerno
             var g = e.Graphics;
             Fill.Bg(this, g, Theme.Surface);
             Theme.DrawDesktopTint(g, ClientRectangle, 90f);
-            if (Theme.Preset == Theme.CarbonPreset) Theme.DrawCarbonWeave(g, ClientRectangle);
             Theme.Smooth(g);
             var host = Parent as EdgePanel;
             if (ExpandableRow < 0 && (!Theme.Glass || host == null || !host.UseBackdrop)) g.DrawLine(Theme.PenOf(Theme.Border), Width - 1, 0, Width - 1, Height);
