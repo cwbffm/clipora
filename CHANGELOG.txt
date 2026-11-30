@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.88
+-------------
+• Ícones duotone nas quatro abas e nas sete páginas de configurações da barra lateral, com detalhes que acompanham a cor de destaque.
+
 Versão 1.0.87
 -------------
 • Itens sensíveis não podem ser fixados e expiram mesmo quando já estavam fixados.

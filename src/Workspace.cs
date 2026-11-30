@@ -189,6 +189,124 @@ namespace ClclModerno
             finally { g.Restore(state); }
         }
 
+        internal static Color DetailInk(Color neutral, Color background)
+        {
+            if (SystemInformation.HighContrast) return neutral;
+            return Theme.IconContrast(Theme.Accent, background) >= 3 ? Theme.Accent
+                : Theme.IconContrast(Theme.AccentText, background) >= 3 ? Theme.AccentText : neutral;
+        }
+
+        internal static void DrawDuotone(Graphics g, string name, RectangleF r, Color neutral, Color detail)
+        {
+            float size = Math.Min(r.Width, r.Height);
+            if (size < 3) return;
+            var state = g.Save();
+            try
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TranslateTransform(r.X + (r.Width - size) / 2f, r.Y + (r.Height - size) / 2f);
+                g.ScaleTransform(size / 24f, size / 24f);
+                using (var pen = new Pen(neutral, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                using (var accent = new Pen(detail, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                    NavigationShape(g, name, pen, accent);
+            }
+            finally { g.Restore(state); }
+        }
+
+        static void NavigationShape(Graphics g, string name, Pen pen, Pen accent)
+        {
+            switch (name)
+            {
+                case "history":
+                    g.DrawArc(pen, 3, 3, 18, 18, 228, 300);
+                    g.DrawLines(accent, new[] { new PointF(3, 3), new PointF(3, 8), new PointF(8, 8) });
+                    g.DrawLines(pen, new[] { new PointF(12, 7), new PointF(12, 12), new PointF(15, 14) });
+                    break;
+                case "templates":
+                    Theme.DrawRound(g, pen.Color, new RectangleF(3, 3, 13, 14), 2, 2);
+                    DrawDocument(g, accent, pen, 8, 7);
+                    break;
+                case "emoji":
+                    g.DrawEllipse(pen, 3, 3, 18, 18);
+                    g.DrawArc(accent, 8, 10, 8, 6, 20, 140);
+                    g.FillEllipse(pen.Brush, 8, 8, 2, 2);
+                    g.FillEllipse(pen.Brush, 14, 8, 2, 2);
+                    break;
+                case "symbols":
+                    g.FillPolygon(pen.Brush, new[] { new PointF(7, 2), new PointF(12, 7), new PointF(7, 12), new PointF(2, 7) });
+                    g.DrawEllipse(accent, 15, 4, 6, 6);
+                    g.DrawLine(accent, 12, 14, 12, 22);
+                    g.DrawLine(accent, 8, 18, 16, 18);
+                    break;
+                case "settings":
+                    for (int i = 0; i < 3; i++)
+                    {
+                        int knob = i == 1 ? 16 : i == 0 ? 10 : 7;
+                        int y = 5 + i * 7;
+                        g.DrawLine(pen, 3, y, knob - 2, y);
+                        g.DrawLine(pen, knob + 2, y, 21, y);
+                        g.FillEllipse(accent.Brush, knob - 2.5f, y - 2.5f, 5, 5);
+                    }
+                    break;
+                case "palette":
+                    using (var path = new GraphicsPath())
+                    {
+                        path.AddBezier(12, 3, 2, 3, 0, 15, 6, 19);
+                        path.AddBezier(6, 19, 10, 22, 13, 21, 13, 18);
+                        path.AddBezier(13, 18, 13, 15, 14, 14, 18, 14);
+                        path.AddBezier(18, 14, 24, 14, 22, 3, 12, 3);
+                        path.CloseFigure();
+                        g.DrawPath(pen, path);
+                    }
+                    g.FillEllipse(pen.Brush, 6, 9, 3, 3);
+                    g.FillEllipse(pen.Brush, 10, 6, 3, 3);
+                    g.FillEllipse(accent.Brush, 15, 7, 3, 3);
+                    break;
+                case "menu":
+                    Theme.DrawRound(g, pen.Color, new RectangleF(2, 5, 20, 14), 3, 2);
+                    g.FillPolygon(accent.Brush, new[] { new PointF(12, 7), new PointF(8, 13), new PointF(12, 13),
+                        new PointF(11, 17), new PointF(16, 11), new PointF(12, 11) });
+                    break;
+                case "privacy":
+                    g.DrawPolygon(pen, new[] { new PointF(12, 2), new PointF(20, 6), new PointF(19, 15),
+                        new PointF(16, 19), new PointF(12, 22), new PointF(8, 19), new PointF(5, 15), new PointF(4, 6) });
+                    g.DrawArc(accent, 9.5f, 7, 5, 6, 180, 180);
+                    Theme.FillRound(g, accent.Color, new RectangleF(8, 11, 8, 6), 1);
+                    break;
+                case "folder":
+                    g.DrawLines(pen, new[] { new PointF(9, 19), new PointF(3, 19), new PointF(3, 5), new PointF(9, 5),
+                        new PointF(11, 7), new PointF(20, 7), new PointF(20, 9) });
+                    DrawDocument(g, accent, pen, 9, 9);
+                    break;
+                case "capture-settings":
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var state = g.Save();
+                        g.TranslateTransform(12, 12);
+                        g.RotateTransform(i * 90);
+                        g.DrawLines(pen, new[] { new PointF(-9, -5), new PointF(-9, -9), new PointF(-5, -9) });
+                        g.Restore(state);
+                    }
+                    g.FillEllipse(accent.Brush, 9, 9, 6, 6);
+                    break;
+                case "info":
+                    g.DrawEllipse(pen, 3, 3, 18, 18);
+                    g.FillEllipse(accent.Brush, 10.7f, 6.7f, 2.6f, 2.6f);
+                    g.DrawLine(accent, 12, 12, 12, 17);
+                    break;
+            }
+        }
+
+        static void DrawDocument(Graphics g, Pen accent, Pen ink, int x, int y)
+        {
+            var paper = new RectangleF(x, y, 13, 13);
+            Theme.FillRound(g, accent.Color, paper, 2);
+            Color lines = Theme.IconContrast(Color.Black, accent.Color) >= Theme.IconContrast(Color.White, accent.Color)
+                ? Color.Black : Color.White;
+            using (var pen = new Pen(lines, 1.25f) { StartCap = ink.StartCap, EndCap = ink.EndCap })
+                for (int i = 0; i < 2; i++) g.DrawLine(pen, x + 3, y + 4 + i * 3, x + 9 - i * 2, y + 4 + i * 3);
+        }
+
         static void Shape(Graphics g, string name, Pen pen, Brush fill)
         {
             switch (name)
@@ -721,11 +839,12 @@ namespace ClclModerno
             int textX;
             if (h.Kind == Kind.Nav || h.Kind == Kind.Page)
             {
-                int icon = Theme.S(16);
+                int icon = Theme.S(18);
                 var ir = new Rectangle(r.X + Theme.S(10), r.Y + (r.Height - icon) / 2, icon, icon);
-                if (h.Kind == Kind.Nav) WIcons.Draw(g, h.Index < Glyphs.Length ? Glyphs[h.Index] : "", ir, fg);
-                else Theme.Glyph(g, h.Index < SettingsGlyphs.Length ? SettingsGlyphs[h.Index] : "", Rectangle.Inflate(ir, Theme.S(2), Theme.S(2)), fg);
-                textX = ir.Right + Theme.S(10);
+                var icons = h.Kind == Kind.Nav ? Glyphs : SettingsGlyphs;
+                Color background = sel ? Theme.Blend(Theme.Surface, Theme.Accent, WStyle.AccentSoft.A / 255f) : Theme.Surface;
+                if (h.Index < icons.Length) WIcons.DrawDuotone(g, icons[h.Index], ir, fg, WIcons.DetailInk(fg, background));
+                textX = r.X + Theme.S(36);
                 label = h.Kind == Kind.Nav ? Items[h.Index] : SettingsPages[h.Index];
                 if (h.Kind == Kind.Nav && h.Index < Counts.Length && Counts[h.Index] >= 0) count = Counts[h.Index].ToString("N0");
             }
