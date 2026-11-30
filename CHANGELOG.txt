@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.90
+-------------
+• Protege o instalador durante a verificação e abertura, limita a decodificação de imagens ampliadas e avisa que a sincronização de modelos grava arquivos sem criptografia.
+
 Versão 1.0.89
 -------------
 • O aviso de nova versão e as ações de instalação e download aparecem ao lado do botão de verificação quando há espaço. Em janelas estreitas, os controles passam para a próxima linha.

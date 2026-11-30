@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text.RegularExpressions;
@@ -86,7 +87,7 @@ namespace ClclModerno
                 VerifyReleaseSignature(asset.browser_download_url, version, hash);
                 stage = I18n.T("download do instalador");
                 dir = Path.Combine(Path.GetTempPath(), "Clipora-update-" + Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(dir);
+                CreatePrivateDirectory(dir);
                 string setup = Path.Combine(dir, "Setup.exe");
                 using (var response = Request(asset.browser_download_url).GetResponse())
                 using (var input = response.GetResponseStream())
@@ -159,9 +160,32 @@ namespace ClclModerno
             }
         }
 
+        static void CreatePrivateDirectory(string dir)
+        {
+            var security = new DirectorySecurity();
+            security.SetAccessRuleProtection(true, false);
+            using (var identity = WindowsIdentity.GetCurrent())
+                security.AddAccessRule(new FileSystemAccessRule(identity.User, FileSystemRights.FullControl,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+                FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                PropagationFlags.None, AccessControlType.Allow));
+            Directory.CreateDirectory(dir, security);
+        }
+
+        internal static FileStream OpenInstallerReadOnly(string file)
+        {
+            return new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        }
+
         public static bool Verify(string file, string expected)
         {
-            using (var stream = File.OpenRead(file))
+            using (var stream = OpenInstallerReadOnly(file))
+                return Verify(stream, expected);
+        }
+
+        internal static bool Verify(Stream stream, string expected)
+        {
             using (var sha = SHA256.Create())
                 return string.Equals(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", ""),
                     expected, StringComparison.OrdinalIgnoreCase);
@@ -260,14 +284,19 @@ namespace ClclModerno
 
         public static int Install(string setup, string hash, string exe, Version version, bool portable)
         {
-            if (!Verify(setup, hash)) return 2;
             string dir = Path.GetDirectoryName(exe);
             var before = FileVersionInfo.GetVersionInfo(exe);
             if (version <= new Version(before.FileMajorPart, before.FileMinorPart, before.FileBuildPart)) return 3;
             string mode = !portable && DetectScope(exe) == InstallScope.Machine ? "/ALLUSERS" : "/CURRENTUSER";
             string args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RESTARTEXITCODE=3010 " + mode + " /NOFORCECLOSEAPPLICATIONS /DIR=" +
                 Quote(dir) + " /CLIPORAUPDATE" + (portable ? " /PORTABLE" : "");
-            using (var process = Process.Start(new ProcessStartInfo(setup, args) { UseShellExecute = false, CreateNoWindow = true }))
+            Process installer;
+            using (var stream = OpenInstallerReadOnly(setup))
+            {
+                if (!Verify(stream, hash)) return 2;
+                installer = Process.Start(new ProcessStartInfo(setup, args) { UseShellExecute = false, CreateNoWindow = true });
+            }
+            using (var process = installer)
             {
                 if (process == null) return 4;
                 if (!process.WaitForExit(5 * 60 * 1000)) return InstallerTimedOut;

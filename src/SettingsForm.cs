@@ -480,7 +480,14 @@ namespace ClclModerno
             pickSync.Click += (o, e) =>
             {
                 using (var d = new FolderBrowserDialog { Description = I18n.T("Sincronizar modelos com uma pasta"), SelectedPath = _syncFolder })
-                    if (d.ShowDialog(DlgOwner) == DialogResult.OK) { _syncFolder = d.SelectedPath; syncL.Text = _syncFolder; SyncChanged = true; }
+                    if (d.ShowDialog(DlgOwner) == DialogResult.OK &&
+                        !string.Equals(d.SelectedPath, _syncFolder, StringComparison.OrdinalIgnoreCase) &&
+                        DarkDialog.Confirm(DlgOwner, I18n.T("Os modelos são gravados sem criptografia. Pessoas com acesso à pasta poderão ler o conteúdo. Ativar sincronização?")))
+                    {
+                        _syncFolder = d.SelectedPath;
+                        syncL.Text = _syncFolder;
+                        SyncChanged = true;
+                    }
             };
             offSync.Click += (o, e) => { _syncFolder = ""; syncL.Text = I18n.T("(desligado)"); SyncChanged = true; };
             backup.Click += (o, e) => doExportBackup();

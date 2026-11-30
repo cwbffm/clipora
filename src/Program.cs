@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.89.0")]
-[assembly: AssemblyFileVersion("1.0.89.0")]
+[assembly: AssemblyVersion("1.0.90.0")]
+[assembly: AssemblyFileVersion("1.0.90.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -125,6 +125,21 @@ namespace ClclModerno
                 check("Atualizador verifica o SHA-256 do instalador",
                     AutomaticUpdate.Verify(boundedPath, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") &&
                     !AutomaticUpdate.Verify(boundedPath, new string('0', 64)));
+
+                using (var lease = AutomaticUpdate.OpenInstallerReadOnly(boundedPath))
+                {
+                    bool writeBlocked = false, deleteBlocked = false;
+                    try { using (File.Open(boundedPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite)) { } }
+                    catch (IOException) { writeBlocked = true; }
+                    try { File.Move(boundedPath, boundedPath + ".moved"); }
+                    catch (IOException) { deleteBlocked = true; }
+                    check("Instalador verificado permanece protegido contra escrita e troca", writeBlocked && deleteBlocked &&
+                        AutomaticUpdate.Verify(lease, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+                }
+                using (var full = new ClipItem { ImagePng = File.ReadAllBytes(Path.Combine(tempDir, "preview.jpg")) }.FullImage())
+                    check("Imagem ampliada preserva dimensões e rejeita conteúdo inválido",
+                        full != null && full.Width == 80 && full.Height == 40 &&
+                        new ClipItem { ImagePng = new byte[] { 1, 2, 3 } }.FullImage() == null);
 
                 var st = new Store(tempDir);
                 st.EnsureFolder("A/B"); st.EnsureFolder("C");

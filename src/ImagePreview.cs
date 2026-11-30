@@ -87,7 +87,17 @@ namespace ClclModerno
             catch (ExternalException) { return null; }
         }
 
-        static Bitmap Decode(Stream stream, int maxWidth, int maxHeight, out bool exceedsDimensions)
+        internal static Bitmap DecodeFull(byte[] bytes)
+        {
+            if (bytes == null || bytes.LongLength > MaxSourceBytes) return null;
+            using (var stream = new MemoryStream(bytes, false))
+            {
+                bool exceedsDimensions;
+                return Decode(stream, int.MaxValue, int.MaxValue, out exceedsDimensions, true);
+            }
+        }
+
+        static Bitmap Decode(Stream stream, int maxWidth, int maxHeight, out bool exceedsDimensions, bool fullSize = false)
         {
             exceedsDimensions = false;
             try
@@ -96,7 +106,7 @@ namespace ClclModerno
                 {
                     exceedsDimensions = (long)source.Width * source.Height > MaxSourcePixels;
                     if (exceedsDimensions) return null;
-                    return Resize(source, maxWidth, maxHeight);
+                    return fullSize ? new Bitmap(source) : Resize(source, maxWidth, maxHeight);
                 }
             }
             catch (ArgumentException) { return null; }

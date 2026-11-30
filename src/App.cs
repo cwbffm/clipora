@@ -657,7 +657,9 @@ namespace ClclModerno
             var data = new DataObject();
             if (item.Kind == ClipKind.Image)
             {
-                using (var img = item.FullImage()) if (img != null) data.SetImage(new Bitmap(img));
+                var image = item.FullImage();
+                if (image == null) throw new InvalidDataException(I18n.T("Imagem inválida ou grande demais para abrir."));
+                data.SetImage(image);
             }
             else if (item.Kind == ClipKind.Files)
             {

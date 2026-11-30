@@ -91,10 +91,7 @@ namespace ClclModerno
 
         public Image FullImage()
         {
-            if (ImagePng == null) return null;
-            using (var ms = new MemoryStream(ImagePng))
-            using (var img = Image.FromStream(ms))
-                return new Bitmap(img);
+            return ImagePreview.DecodeFull(ImagePng);
         }
 
         string _previewCache;
