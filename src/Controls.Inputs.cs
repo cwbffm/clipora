@@ -240,16 +240,24 @@ namespace ClclModerno
         public int[] Choices;
         public PresetPicker() { Cursor = Cursors.Hand; }
         public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; Invalidate(); if (Changed != null) Changed(value); } } }
-        public int NeededHeight { get { return Theme.S(86); } }
+        int ColumnsFor(int width) { return Math.Max(1, Math.Min(4, width / Theme.S(106))); }
+
+        public int HeightFor(int width)
+        {
+            if (Choices == null) return 0;
+            int columns = ColumnsFor(width);
+            return (Choices.Length + columns - 1) / columns * Theme.S(88);
+        }
 
         void Arrange()
         {
             _r.Clear();
             if (Choices == null || Choices.Length == 0) return;
             int gap = Theme.S(8);
-            int width = Math.Max(1, (Width - gap * (Choices.Length - 1)) / Choices.Length);
+            int columns = ColumnsFor(Width);
+            int width = Math.Max(1, (Width - gap * (columns - 1)) / columns);
             for (int i = 0; i < Choices.Length; i++)
-                _r.Add(new Rectangle(i * (width + gap), 0, width, Theme.S(80)));
+                _r.Add(new Rectangle(i % columns * (width + gap), i / columns * Theme.S(88), width, Theme.S(81)));
         }
         protected override void OnResize(EventArgs e) { base.OnResize(e); Arrange(); Invalidate(); }
         protected override void OnMouseMove(MouseEventArgs e) { int h = _r.FindIndex(r => r.Contains(e.Location)); if (h != _hover) { _hover = h; Invalidate(); } }
@@ -267,6 +275,7 @@ namespace ClclModerno
                 int preset = Choices[i];
                 bool sel = preset == _sel;
                 var mini = new Rectangle(r.X + Theme.S(6), r.Y + Theme.S(6), r.Width - Theme.S(12), Theme.S(46));
+                if (mini.Width < Theme.S(34)) continue;
                 Color bg = Theme.PresetPreviewBg(preset), sf = Theme.PresetPreviewSurface(preset), bd = Theme.PresetPreviewBorder(preset), ac = Theme.PresetPreviewAccent(preset), tx = Theme.PresetPreviewText(preset);
                 Theme.FillAndDrawRound(g, sel ? Theme.Selected : (i == _hover ? Theme.Hover : Theme.Surface), sel ? Theme.Accent : Theme.Border, r, Theme.Sf(10), sel ? Theme.Sf(1.8f) : 1f);
                 Theme.FillAndDrawRound(g, bg, bd, mini, Theme.Sf(6), 1f);
@@ -275,6 +284,7 @@ namespace ClclModerno
                 int sideW = Math.Max(Theme.S(20), mini.Width / 4);
                 var sideR = new RectangleF(mini.X + 1, mini.Y + 1, sideW, mini.Height - 2);
                 Theme.FillRound(g, sf, sideR, Theme.Sf(5));
+                if (preset == Theme.CarbonPreset) Theme.DrawCarbonWeave(g, Rectangle.Truncate(sideR));
                 g.DrawLine(Theme.PenOf(bd), mini.X + sideW, mini.Y + 1, mini.X + sideW, mini.Bottom - 1);
                 Theme.FillRound(g, ac, new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(8), sideW - Theme.S(8), Theme.S(4)), Theme.Sf(2));
                 Theme.FillRound(g, Color.FromArgb(95, tx), new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(16), sideW - Theme.S(10), Theme.S(3)), Theme.Sf(1.5f));
@@ -306,7 +316,7 @@ namespace ClclModerno
                 TextRenderer.DrawText(g, I18n.T(Theme.PresetNames[preset]), sel ? Theme.SmallBold : Theme.Small,
                     new Rectangle(labelX, mini.Bottom + Theme.S(2), Math.Max(1, r.Right - labelX - Theme.S(4)), r.Bottom - mini.Bottom - Theme.S(3)),
                     sel ? Theme.AccentText : Theme.SubText,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
         }
     }

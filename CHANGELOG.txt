@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.77
+-------------
+• Grade compacta com sete temas, incluindo Cinza Fosco Laranja e Fibra de Carbono. Cor RGB disponível para os temas personalizáveis.
+
 Versão 1.0.76
 -------------
 • Ícones maiores na barra lateral, com cores e contraste que se adaptam ao tema.

@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.76.0")]
-[assembly: AssemblyFileVersion("1.0.76.0")]
+[assembly: AssemblyVersion("1.0.77.0")]
+[assembly: AssemblyFileVersion("1.0.77.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -277,7 +277,7 @@ namespace ClclModerno
             var previousMode = Theme.Mode;
             var previousCustom = Theme.CustomAccent;
             bool fixedColors = true, editableColors = true;
-            foreach (int preset in new[] { 0, 1, 4, 2, 3 })
+            foreach (int preset in Enumerable.Range(0, Theme.PresetNames.Length))
             {
                 Theme.Preset = preset;
                 Theme.Mode = ThemeMode.Dark;
@@ -297,7 +297,7 @@ namespace ClclModerno
             Theme.Mode = previousMode;
             Theme.CustomAccent = previousCustom;
             Theme.Apply();
-            check("Temas fixos preservam a paleta e Preto e Branco aceitam RGB", fixedColors && editableColors);
+            check("Temas fixos preservam a paleta e os demais aceitam RGB", fixedColors && editableColors);
 
             string langBeforeNotes = I18n.ActiveLang;
             I18n.SetLang("pt-BR"); // base em português, qualquer que seja o idioma da máquina de teste
@@ -309,7 +309,7 @@ namespace ClclModerno
 
             EmojiData.Load();
             check("EmojiData carregado", EmojiData.All.Count > 1000 && EmojiData.Search("coração", 0).Count > 0);
-            check("5 temas padronizados", Theme.PresetNames.Length == 5);
+            check("7 temas padronizados", Theme.PresetNames.Length == 7);
             Theme.Preset = 0; Theme.AccentChoice = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply();
             var darkMint = Theme.Bg;
             Theme.Mode = ThemeMode.Light; Theme.Apply();
@@ -460,7 +460,7 @@ namespace ClclModerno
             }
             Theme.Preset = savedIconPreset;
             Theme.Apply();
-            check("Ícones da barra lateral mantêm contraste nos cinco temas", iconContrast);
+            check("Ícones da barra lateral mantêm contraste nos sete temas", iconContrast);
             var recentSymbols = SymbolData.RecentSection(new Settings { RecentSymbols = "♥\u001F☆\u001F♥" });
             check("Símbolos recentes preservam ordem e removem duplicados",
                 recentSymbols.Items.Select(e => e.Char).SequenceEqual(new[] { "♥", "☆" }) && recentSymbols.Items.All(e => e.IsText));

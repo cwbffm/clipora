@@ -232,13 +232,23 @@ namespace ClclModerno
 
             // ---------- Aparência ----------
             pg = _pages[1]; y = PageTitle(pg, "Aparência");
-            _presets.Choices = new[] { 0, 1, 4, 2, 3 };
+            _presets.Choices = new[] { 0, 5, 4, 2, 3, 1, 6 };
             _presets.Selected = s.ThemePreset;
-            var themeCard = SettingsCard(pg, y, Theme.S(202));
+            int themePadding = Theme.S(24);
+            Func<int, int> themeHeight = w => Theme.S(44) + _presets.HeightFor(w - themePadding);
+            var themeCard = SettingsCard(pg, y, themeHeight(pg.Width - Theme.S(76)));
+            _autoHeight[themeCard] = themeHeight;
             CardLabel(themeCard, "Tema", 12);
-            _presets.SetBounds(Theme.S(12), Theme.S(38), Math.Max(1, themeCard.Width - Theme.S(24)), _presets.NeededHeight);
             _presets.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             themeCard.Controls.Add(_presets);
+            Action arrangePresets = () =>
+            {
+                int width = Math.Max(1, themeCard.Width - themePadding);
+                _presets.SetBounds(Theme.S(12), Theme.S(36), width, _presets.HeightFor(width));
+            };
+            themeCard.SizeChanged += (sender, args) => arrangePresets();
+            arrangePresets();
+            var accentCard = SettingsCard(pg, themeCard.Bottom + Theme.S(10), Theme.S(90));
             _accent.Colors = new[]
             {
                 Theme.PresetPreviewAccent(s.ThemePreset), Color.Empty,
@@ -266,22 +276,35 @@ namespace ClclModerno
             _accent.Changed += i => { Theme.AccentChoice = i; Theme.CustomAccent = _customAccent; Theme.Apply(); };
             _accent.Clicked += i => { if (i == 7) pickRgb(); };
             var accentRow = new Panel { Tag = "desktopCard" };
-            var accentTitle = CardLabel(themeCard, "Cor de destaque", 126);
-            accentRow.SetBounds(Theme.S(10), Theme.S(148), Math.Max(1, themeCard.Width - Theme.S(20)), Theme.S(48));
+            var accentTitle = CardLabel(accentCard, "Cor de destaque", 12);
+            accentRow.SetBounds(Theme.S(10), Theme.S(34), Math.Max(1, accentCard.Width - Theme.S(20)), Theme.S(48));
             accentRow.Anchor = _presets.Anchor;
-            themeCard.Controls.Add(accentRow);
+            accentCard.Controls.Add(accentRow);
             _accent.Location = new Point(0, Theme.S(5));
             var rgbBtn = new DarkButton { Text = I18n.T("Cor RGB…"), Glyph = "" };
             // largura pelo texto no idioma atual (sem cortar "Cor RGB…")
             rgbBtn.SetBounds(_accent.Right + Theme.S(10), Theme.S(10), Math.Max(Theme.S(106), TextRenderer.MeasureText(rgbBtn.Text, Theme.Ui).Width + Theme.S(52)), Theme.S(34));
             rgbBtn.Click += (o, e) => pickRgb();
             accentRow.Controls.AddRange(new Control[] { _accent, rgbBtn });
-            accentRow.Resize += (sender, e) =>
+            int rgbWidth = rgbBtn.Width;
+            int swatchWidth = Theme.S(282);
+            int accentGap = Theme.S(10);
+            _autoHeight[accentCard] = width => width >= Theme.S(20) + swatchWidth + accentGap + rgbWidth
+                ? Theme.S(90) : Theme.S(122);
+            Action arrangeAccent = () =>
             {
-                int available = accentRow.ClientSize.Width - rgbBtn.Width - Theme.S(30);
-                _accent.Width = Math.Max(Theme.S(144), Math.Min(Theme.S(288), available));
-                rgbBtn.Left = _accent.Right + Theme.S(10);
+                bool inline = accentRow.ClientSize.Width >= swatchWidth + accentGap + rgbWidth;
+                accentRow.Height = inline ? Theme.S(48) : Theme.S(80);
+                int slotGap = Theme.S(6);
+                int swatchSize = Math.Max(Theme.S(12), Math.Min(Theme.S(30),
+                    (accentRow.ClientSize.Width - slotGap * (_accent.Colors.Length - 1)) / _accent.Colors.Length));
+                _accent.Size = new Size(swatchSize * _accent.Colors.Length + slotGap * (_accent.Colors.Length - 1), swatchSize);
+                rgbBtn.Location = inline ? new Point(_accent.Right + accentGap, Theme.S(3))
+                    : new Point(0, Theme.S(42));
             };
+            accentRow.SizeChanged += (sender, args) => arrangeAccent();
+            accentCard.Height = _autoHeight[accentCard](accentCard.Width);
+            arrangeAccent();
             Action<int> activatePreset = index =>
             {
                 Theme.Preset = index;
@@ -295,7 +318,7 @@ namespace ClclModerno
             };
             _presets.Changed += activatePreset;
             activatePreset(s.ThemePreset);
-            y = themeCard.Bottom + Theme.S(10);
+            y = accentCard.Bottom + Theme.S(10);
 
             _density.Options = I18n.TA(new[] { "Cartões", "Lista compacta" });
             _density.Selected = s.Compact ? 1 : 0;
@@ -627,7 +650,7 @@ namespace ClclModerno
                 I18n.F("Menu rápido ({0}), janela completa com cards ricos, busca instantânea, modelos em pastas, variáveis e abreviações.", activeHk));
             addAboutCard("\uE722", "Captura de tela e OCR offline", () => I18n.T("Seleção livre ou de janela, 10 ferramentas de anotação, conta-gotas, fixar na tela e extração de texto (OCR) 100% offline."));
             addAboutCard("\uE899", "Emojis e símbolos", () => I18n.F("{0} itens, com nomes de emojis no idioma da interface, tons de pele, favoritos ★ e 30 categorias de símbolos.", EmojiData.TotalCount.ToString("N0")));
-            addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado (DPAPI), proteção de senhas/tokens, backup completo (.clipora), 5 temas + RGB e 10 idiomas."));
+            addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado (DPAPI), proteção de senhas/tokens, backup completo (.clipora), 7 temas + RGB e 10 idiomas."));
             y = SectionTitle(pg, y, "Atualizações");
             _autoUpdate.Checked = s.AutoUpdate;
             y = Row(pg, y, "Atualizar automaticamente",

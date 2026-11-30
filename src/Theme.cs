@@ -23,10 +23,11 @@ namespace ClclModerno
 
         // ---------- Temas padronizados ----------
         public const int DefaultPreset = 0;
+        public const int CarbonPreset = 6;
         public static int Preset = DefaultPreset;
         public static readonly string[] PresetNames =
         {
-            "Verde Menta", "Cinza Fosco", "Preto", "Branco", "Grafite Âmbar"
+            "Verde Menta", "Cinza Fosco Laranja", "Preto", "Branco", "Grafite Âmbar", "Cinza Fosco", "Fibra de Carbono"
         };
         class Pal
         {
@@ -55,7 +56,7 @@ namespace ClclModerno
             // 1: Cinza Fosco (com laranja)
             new Pal
             {
-                Dark = true, Adaptive = true,
+                Dark = true, Adaptive = false,
                 Bg = H(0x191A1D), Surface = H(0x222428), Surface2 = H(0x2C2F35), Hover = H(0x31353C), Selected = H(0x38271B),
                 Border = H(0x383C44), Text = H(0xF3F4F6), Sub = H(0xA4A9B3), Faint = H(0x717782),
                 Accent = H(0xF97316), AccentText = H(0xFDBA74), Pin = H(0xFBBF24), Danger = H(0xF87171),
@@ -95,8 +96,41 @@ namespace ClclModerno
                     Border = H(0xDDD6CC), Text = H(0x242228), Sub = H(0x57545D), Faint = H(0x68636C),
                     Accent = H(0x9B570A), AccentText = H(0x794004), Pin = H(0xA45D0A), Danger = H(0xB42331)
                 }
+            },
+            new Pal
+            {
+                Dark = true,
+                Bg = H(0x191A1D), Surface = H(0x242629), Surface2 = H(0x303237), Hover = H(0x34373D), Selected = H(0x36393E),
+                Border = H(0x41444B), Text = H(0xF3F4F6), Sub = H(0xB7BDC6), Faint = H(0x8D949F),
+                Accent = H(0xC1C8D0), AccentText = H(0xE0E5EB), Pin = H(0xFBBF24), Danger = H(0xF87171)
+            },
+            new Pal
+            {
+                Dark = true,
+                Bg = H(0x101216), Surface = H(0x181C23), Surface2 = H(0x222935), Hover = H(0x2A3443), Selected = H(0x26374B),
+                Border = H(0x333E4D), Text = H(0xECF1F8), Sub = H(0xACB8C9), Faint = H(0x8796AA),
+                Accent = H(0x82AEDB), AccentText = H(0xB7D7F7), Pin = H(0xFBBF24), Danger = H(0xF87171)
             }
         };
+        static readonly Lazy<Bitmap> CarbonWeave = new Lazy<Bitmap>(() =>
+        {
+            var tile = new Bitmap(8, 8);
+            for (int y = 0; y < tile.Height; y++)
+                for (int x = 0; x < tile.Width; x++)
+                {
+                    bool vertical = (x / 4 + y / 4) % 2 == 0;
+                    int strand = (vertical ? x : y) % 4;
+                    tile.SetPixel(x, y, strand < 2 ? Color.FromArgb(11, Color.White) : Color.FromArgb(19, Color.Black));
+                }
+            return tile;
+        });
+        public static void DrawCarbonWeave(Graphics g, Rectangle bounds)
+        {
+            if (SystemInformation.HighContrast) return;
+            using (var brush = new TextureBrush(CarbonWeave.Value, WrapMode.Tile))
+                g.FillRectangle(brush, bounds);
+        }
+
         static Pal ResolvePreset(int i)
         {
             if (i < 0 || i >= Presets.Length) return Presets[0];
@@ -104,7 +138,7 @@ namespace ClclModerno
             if (p != null && !PresetIsFixed(i) && p.Adaptive && !IsDarkMode() && p.LightAlt != null) return p.LightAlt;
             return p;
         }
-        public static bool PresetIsFixed(int i) { return i == 0 || i == 1 || i == 4; }
+        public static bool PresetIsFixed(int i) { return i == 0 || i == 4 || i == 5; }
         public static Color PresetPreviewBg(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x1A1A20) : H(0xF7F7FA)) : p.Bg; }
         public static Color PresetPreviewSurface(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x23232B) : Color.White) : p.Surface; }
         public static Color PresetPreviewBorder(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x363642) : H(0xD5DCE6)) : p.Border; }
