@@ -261,10 +261,8 @@ namespace ClclModerno
                 else if (e.KeyCode == Keys.Enter)
                 {
                     e.SuppressKeyPress = true;
-                    var rows = _menu.Items.OfType<ToolStripMenuItem>().Where(x => x.Enabled);
-                    // histórico/modelo continuam sendo o Enter; emoji só quando a busca não achou item copiado
-                    var first = rows.FirstOrDefault(x => x.Tag is ClipItem || x.Tag is Template)
-                        ?? rows.FirstOrDefault(x => x.Tag is EmojiEntry);
+                    // Enter segue a ordem visível: histórico, emoji, modelo
+                    var first = _menu.Items.OfType<ToolStripMenuItem>().FirstOrDefault(x => x.Enabled && (x.Tag is ClipItem || x.Tag is EmojiEntry || x.Tag is Template));
                     if (first != null) first.PerformClick();
                 }
                 else if (e.KeyCode == Keys.Down)
@@ -453,14 +451,17 @@ namespace ClclModerno
             }
             if (q.Length > 0)
             {
-                var emojiHits = EmojiSymbolMenuHits(q, s.SkinTone);
+                int k = 1;
+                foreach (var c in clips) _menu.Items.Add(ClipEntry(c, k++));
+
+                bool moreEmoji;
+                var emojiHits = EmojiSymbolMenuHits(q, s.SkinTone, out moreEmoji);
                 if (emojiHits.Count > 0)
                 {
                     _menu.Items.Add(Caption(I18n.T("Emojis e símbolos")));
                     foreach (var em in emojiHits) _menu.Items.Add(EmojiHitItem(em));
+                    if (moreEmoji) _menu.Items.Add(MoreEmojiItem(q));
                 }
-                int k = 1;
-                foreach (var c in clips) _menu.Items.Add(ClipEntry(c, k++));
 
                 if (tps.Count > 0)
                 {
@@ -1086,18 +1087,32 @@ namespace ClclModerno
             return b;
         }
 
-        List<EmojiEntry> EmojiSymbolMenuHits(string term, int tone)
+        List<EmojiEntry> EmojiSymbolMenuHits(string term, int tone, out bool more)
         {
+            more = false;
             var hits = new List<EmojiEntry>();
             if (string.IsNullOrWhiteSpace(term)) return hits;
             try
             {
                 EmojiData.Load();
-                hits.AddRange(EmojiData.Search(term, tone).Take(6));
-                hits.AddRange(SymbolData.Search(term).Take(6));
+                var emoji = EmojiData.Search(term, tone);
+                var symbols = SymbolData.Search(term);
+                more = emoji.Count > 6 || symbols.Count > 6;
+                hits.AddRange(emoji.Take(6));
+                hits.AddRange(symbols.Take(6));
             }
             catch { }
             return hits;
+        }
+
+        ToolStripMenuItem MoreEmojiItem(string query)
+        {
+            var more = EmojiMenu("");
+            more.Text = I18n.T("Mais emojis e símbolos");
+            more.ShortcutKeyDisplayString = "";
+            more.Tag = "more-emoji";
+            more.DropDownOpening += (s, e) => { if (_panel != null) _panel.SetQuery(query); };
+            return more;
         }
 
         ToolStripMenuItem EmojiHitItem(EmojiEntry em)

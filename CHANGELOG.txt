@@ -1,6 +1,11 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.103
+--------------
+• Alt+C: o histórico fica acima dos emojis na busca, e o Enter cola o primeiro item visível.
+• Se a busca achar mais emojis ou símbolos do que cabem, “Mais emojis e símbolos” abre o painel já filtrado.
+
 Versão 1.0.102
 --------------
 • Alt+C (menu compacto): a busca no topo também encontra emojis e símbolos. Enter cola o item do histórico; se não houver, cola o emoji.

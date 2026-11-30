@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.102.0")]
-[assembly: AssemblyFileVersion("1.0.102.0")]
+[assembly: AssemblyVersion("1.0.103.0")]
+[assembly: AssemblyFileVersion("1.0.103.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -370,8 +370,15 @@ namespace ClclModerno
                 qm.SearchForTest("coracao");
                 bool emojiHit = qm.MenuForTest.Items.OfType<ToolStripMenuItem>().Any(i => i.Tag is EmojiEntry && !((EmojiEntry)i.Tag).IsText);
                 qm.SearchForTest("seta");
-                bool symbolHit = qm.MenuForTest.Items.OfType<ToolStripMenuItem>().Any(i => i.Tag is EmojiEntry && ((EmojiEntry)i.Tag).IsText);
-                check("Alt+C compacto busca emoji e símbolo no topo", emojiHit && symbolHit);
+                var setaRows = qm.MenuForTest.Items.OfType<ToolStripMenuItem>().ToList();
+                bool symbolHit = setaRows.Any(i => i.Tag is EmojiEntry && ((EmojiEntry)i.Tag).IsText);
+                bool moreEmoji = setaRows.Any(i => (i.Tag as string) == "more-emoji");
+                qmStore.Add(new ClipItem { Text = "coracao copiado" });
+                qm.SearchForTest("coracao");
+                var mixed = qm.MenuForTest.Items.OfType<ToolStripMenuItem>().Where(i => i.Enabled).ToList();
+                int clipAt = mixed.FindIndex(i => i.Tag is ClipItem);
+                int emojiAt = mixed.FindIndex(i => i.Tag is EmojiEntry);
+                check("Alt+C compacto busca emoji e símbolo no topo", emojiHit && symbolHit && moreEmoji && clipAt >= 0 && emojiAt > clipAt);
                 qm.DisposeForTest();
                 try { Directory.Delete(qmStore.Dir, true); } catch { }
             }

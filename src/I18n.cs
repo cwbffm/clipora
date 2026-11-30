@@ -546,6 +546,7 @@ namespace ClclModerno
             A(" (cópia)", null, " (copy)", " (copia)", " (copie)", " (Kopie)", " (copia)", " (副本)", " (コピー)", " (копия)");
             A("Emojis e símbolos", null, "Emojis & symbols", "Emojis y símbolos", "Émojis et symboles", "Emojis & Symbole", "Emoji e simboli", "表情与符号", "絵文字と記号", "Эмодзи и символы");
             A("Mais histórico", null, "More history", "Más historial", "Plus d'historique", "Mehr Verlauf", "Altra cronologia", "更多历史", "その他の履歴", "Ещё из истории");
+            A("Mais emojis e símbolos", null, "More emoji and symbols", "Más emojis y símbolos", "Plus d'émojis et de symboles", "Mehr Emojis und Symbole", "Altri emoji e simboli", "更多表情和符号", "その他の絵文字と記号", "Ещё эмодзи и символы");
             A("Colar pasta", null, "Paste folder", "Pegar carpeta", "Coller le dossier", "Ordner einfügen", "Incolla cartella", "粘贴文件夹", "フォルダを貼り付け", "Вставить папку");
             A("Colar itens copiados", null, "Paste copied items", "Pegar elementos copiados", "Coller les éléments copiés", "Kopierte Elemente einfügen", "Incolla elementi copiati", "粘贴已复制项", "コピーした項目を貼り付け", "Вставить скопированное");
             A("Abrir janela completa", null, "Open full window", "Abrir ventana completa", "Ouvrir la fenêtre complète", "Vollständiges Fenster öffnen", "Apri finestra completa", "打开完整窗口", "フルウィンドウを開く", "Открыть полное окно");
