@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora — Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.86.0")]
-[assembly: AssemblyFileVersion("1.0.86.0")]
+[assembly: AssemblyVersion("1.0.87.0")]
+[assembly: AssemblyFileVersion("1.0.87.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -494,6 +494,22 @@ namespace ClclModerno
                         && st2.Settings.FavEmojis == "🔥|❤️" && st2.Folders.Contains("Trabalho/VIP")
                         && st2.Templates.Count == 1 && st2.Templates[0].Abbrev == ";ass");
 
+                    string protectedFile = Path.Combine(bkDir1, "protected.clipora");
+                    st1.ExportBackup(protectedFile, "teste portátil aleatório");
+                    bool invalidPassword = false, tamperedBackup = false;
+                    try { st2.ImportBackup(protectedFile, "senha diferente"); } catch (InvalidDataException) { invalidPassword = true; }
+                    int protectedCount = st2.ImportBackup(protectedFile, "teste portátil aleatório");
+                    var corrupt = File.ReadAllBytes(protectedFile);
+                    corrupt[corrupt.Length - 1] ^= 1;
+                    File.WriteAllBytes(protectedFile, corrupt);
+                    try { st2.ImportBackup(protectedFile, "teste portátil aleatório"); } catch (InvalidDataException) { tamperedBackup = true; }
+                    check("Backup protegido valida senha e integridade", invalidPassword && tamperedBackup &&
+                        protectedCount == 1 && st2.Templates.Count == 1 && st2.Templates[0].Abbrev == ";ass");
+
+                    var pinnedSecret = new ClipItem { Sensitive = true, Pinned = true, Expires = DateTime.Now.AddMinutes(-1) };
+                    st2.History.Add(pinnedSecret);
+                    check("Expiração remove segredo fixado", st2.ExpireSecrets().Contains(pinnedSecret) && !st2.History.Contains(pinnedSecret));
+
                     // Backup com XML de modelos corrompido/XXE deve falhar sem perder os modelos atuais
                     string badBk = Path.Combine(Path.GetTempPath(), "clipora_badbk_" + Guid.NewGuid().ToString("N") + ".clipora");
                     try
@@ -601,6 +617,18 @@ namespace ClclModerno
                 }
             }
 
+            using (var rsa = new System.Security.Cryptography.RSACryptoServiceProvider(2048))
+            {
+                rsa.PersistKeyInCsp = false;
+                var version = new Version(1, 2, 3);
+                var hash = new string('a', 64);
+                string publicKey = rsa.ToXmlString(false);
+                var signature = rsa.SignData(AutomaticUpdate.ReleaseManifest(version, hash), "SHA256");
+                check("Assinatura de atualização vincula versão e hash",
+                    AutomaticUpdate.VerifyReleaseSignature(publicKey, version, hash, signature) &&
+                    !AutomaticUpdate.VerifyReleaseSignature(publicKey, new Version(1, 2, 4), hash, signature) &&
+                    !AutomaticUpdate.VerifyReleaseSignature(publicKey, version, new string('b', 64), signature));
+            }
             Console.WriteLine("Resultado: " + passed + " passou, " + failed + " falhou.");
             return failed == 0 ? 0 : 1;
         }

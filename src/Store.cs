@@ -429,12 +429,15 @@ namespace ClclModerno
         }
 
         // ---------- Configurações (INI simples) ----------
+        const int MaxConfigBytes = 2 * 1024 * 1024;
+
         void LoadSettings()
         {
             if (!File.Exists(P("config.ini"))) return;
             var s = Settings;
             bool layoutSaved = false, menuScaleSaved = false, redesignSaved = false, themes4Saved = false, menuVisibleSaved = false;
-            foreach (var line in File.ReadAllLines(P("config.ini"), Encoding.UTF8))
+            string ini = Encoding.UTF8.GetString(ReadBounded(P("config.ini"), MaxConfigBytes)).TrimStart('\uFEFF');
+            foreach (var line in ini.Split('\n'))
             {
                 int eq = line.IndexOf('=');
                 if (eq <= 0) continue;
@@ -964,10 +967,14 @@ namespace ClclModerno
         }
 
         /// <summary>Exporta um arquivo único de backup completo (todas as configurações, temas, atalhos, favoritos, pastas e modelos).</summary>
-        public void ExportBackup(string file)
+        public void ExportBackup(string file, string password = null)
         {
-            SaveSettings();
-            string cfgText = File.Exists(P("config.ini")) ? File.ReadAllText(P("config.ini"), Encoding.UTF8) : "";
+            PrepareBackupExport(file, password)();
+        }
+
+        internal Action PrepareBackupExport(string file, string password, Settings settings = null)
+        {
+            string cfgText = SettingsText(settings);
             string tplText;
             using (var sw = new StringWriter())
             {
@@ -989,11 +996,15 @@ namespace ClclModerno
             tplEl.InnerText = tplText;
             root.AppendChild(tplEl);
 
-            using (var ms = new MemoryStream())
+            return () =>
             {
-                doc.Save(ms);
-                SafeWrite(file, ms.ToArray());
-            }
+                using (var ms = new MemoryStream())
+                {
+                    doc.Save(ms);
+                    var bytes = ms.ToArray();
+                    SafeWrite(file, string.IsNullOrEmpty(password) ? bytes : BackupProtection.Encrypt(bytes, password));
+                }
+            };
         }
 
         /// <summary>Valida um caminho de pasta local (rejeita UNC, caminhos relativos e traversal "..").</summary>
@@ -1021,13 +1032,28 @@ namespace ClclModerno
         }
 
         /// <summary>Importa um arquivo único de backup completo, restaurando configurações, pastas e modelos com rollback em erro.</summary>
-        public int ImportBackup(string file)
+        public int ImportBackup(string file, string password = null)
+        {
+            return ImportBackup(ReadBackup(file, password));
+        }
+
+        internal static System.Xml.XmlDocument ReadBackup(string file, string password)
         {
             var doc = new System.Xml.XmlDocument { XmlResolver = null };
-            using (var r = System.Xml.XmlReader.Create(file, SafeXmlSettings())) doc.Load(r);
+            byte[] bytes = ReadBounded(file, BackupProtection.MaxBytes);
+            if (BackupProtection.IsEncrypted(bytes)) bytes = BackupProtection.Decrypt(bytes, password);
+            using (var stream = new MemoryStream(bytes, false))
+            using (var r = System.Xml.XmlReader.Create(stream, SafeXmlSettings())) doc.Load(r);
             if (doc.DocumentElement == null || doc.DocumentElement.Name != "clipora-backup")
                 throw new InvalidDataException("Arquivo de backup inválido.");
+            var config = doc.SelectSingleNode("/clipora-backup/config");
+            if (config != null && Encoding.UTF8.GetByteCount(config.InnerText) > MaxConfigBytes)
+                throw new InvalidDataException("Configuração do backup muito grande.");
+            return doc;
+        }
 
+        internal int ImportBackup(System.Xml.XmlDocument doc)
+        {
             var cfgNode = doc.SelectSingleNode("/clipora-backup/config");
             var tplNode = doc.SelectSingleNode("/clipora-backup/templates");
 
@@ -1047,11 +1073,10 @@ namespace ClclModerno
                     newTemplates = Templates;
                     newFolders = Folders;
                 }
-                catch
+                finally
                 {
                     Templates = oldTemplates;
                     Folders = oldFolders;
-                    throw;
                 }
             }
 
@@ -1333,7 +1358,7 @@ namespace ClclModerno
             {
                 var old = History[idx];
                 History.RemoveAt(idx);
-                item.Pinned = old.Pinned;
+                item.Pinned = !item.Sensitive && old.Pinned;
             }
             History.Insert(0, item);
             return true;
@@ -1343,7 +1368,7 @@ namespace ClclModerno
         public List<ClipItem> ExpireSecrets()
         {
             var now = DateTime.Now;
-            var gone = History.Where(h => h.Sensitive && !h.Pinned && h.Expires <= now).ToList();
+            var gone = History.Where(h => h.Sensitive && h.Expires <= now).ToList();
             foreach (var g in gone) History.Remove(g);
             return gone;
         }
@@ -1356,7 +1381,7 @@ namespace ClclModerno
             foreach (var h in History)
             {
                 ClipItem first;
-                if (seen.TryGetValue(h.Key, out first)) { if (h.Pinned) first.Pinned = true; continue; }
+                if (seen.TryGetValue(h.Key, out first)) { if (h.Pinned && !first.Sensitive) first.Pinned = true; continue; }
                 seen[h.Key] = h; keep.Add(h);
             }
             int removed = History.Count - keep.Count;

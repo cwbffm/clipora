@@ -394,13 +394,14 @@ namespace ClclModerno
             if (IsBrowsingHistoryFolder) return;
             if (HasMulti)
             {
-                bool all = MultiItems().All(x => x.Pinned);
-                foreach (var x in MultiItems()) x.Pinned = !all;
+                var pinnable = MultiItems().Where(x => !x.Sensitive).ToList();
+                bool all = pinnable.All(x => x.Pinned);
+                foreach (var x in pinnable) x.Pinned = !all;
                 Changed();
                 return;
             }
             var it = _history.SelectedItem as ClipItem;
-            if (it == null) return;
+            if (it == null || it.Sensitive) return;
             it.Pinned = !it.Pinned;
             Changed();
         }
@@ -554,6 +555,7 @@ namespace ClclModerno
                 if (_store.Settings.ProtectSecrets && Secrets.IsSecret(edited, it.Source))
                 {
                     it.Sensitive = true;
+                    it.Pinned = false;
                     it.Expires = DateTime.Now.AddMinutes(Math.Max(1, _store.Settings.SecretMinutes));
                 }
                 Changed();

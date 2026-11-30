@@ -1,6 +1,13 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.87
+-------------
+• Itens sensíveis não podem ser fixados e expiram mesmo quando já estavam fixados.
+• Backups podem ser protegidos por senha, com leitura e criptografia em segundo plano.
+• As ferramentas do Print Screen se adaptam a espaços menores e os atalhos preservam os ícones de temas anteriores.
+• Adiciona suporte a manifestos de atualização assinados em builds configuradas com chave pública.
+
 Versão 1.0.86
 -------------
 • Print Screen com seleção mais fina, alças de redimensionamento acessíveis durante a anotação e barras de ferramentas e ações reorganizadas.

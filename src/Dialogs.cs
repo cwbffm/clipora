@@ -63,7 +63,7 @@ namespace ClclModerno
             using (var d = new DarkDialog(text, infoOnly)) return d.ShowDialog(owner) == DialogResult.OK;
         }
 
-        public static string Prompt(IWin32Window owner, string title, string label, string value)
+        public static string Prompt(IWin32Window owner, string title, string label, string value, bool password = false)
         {
             using (var d = new DarkForm())
             {
@@ -72,6 +72,7 @@ namespace ClclModerno
                 var l = MakeLabel(label, Theme.Small, "sub");
                 l.SetBounds(Theme.S(20), Theme.S(16), Theme.S(360), Theme.S(20));
                 var t = MakeText(false);
+                t.UseSystemPasswordChar = password;
                 t.Text = value ?? "";
                 t.SetBounds(Theme.S(20), Theme.S(40), Theme.S(360), t.PreferredHeight);
                 var ok = new DarkButton { Text = "OK", Primary = true };

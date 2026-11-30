@@ -862,7 +862,7 @@ namespace ClclModerno
             else m.Items.Add(Cmd(I18n.T("Colar"), null, "", () => { if (PickClip != null) PickClip(it); }));
 
             m.Items.Add(new ToolStripSeparator());
-            if (TogglePinClip != null)
+            if (TogglePinClip != null && !it.Sensitive)
                 m.Items.Add(Cmd(I18n.T(it.Pinned ? "Desafixar" : "Fixar no topo"), Theme.GPin, "", () => TogglePinClip(it)));
             if (it.Sensitive && ToggleRevealClip != null)
                 m.Items.Add(Cmd(I18n.T(it.Reveal ? "Ocultar segredo" : "Mostrar segredo"), "\uE72E", "", () => ToggleRevealClip(it)));

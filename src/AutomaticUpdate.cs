@@ -81,6 +81,9 @@ namespace ClclModerno
                 Version version;
                 var asset = FindPackage(json, Updater.CurrentVersion, out version);
                 if (asset == null) throw new IOException(I18n.T("Pacote compatível indisponível."));
+                string hash = asset.digest.Substring(7);
+                stage = I18n.T("Verificação da assinatura da atualização");
+                VerifyReleaseSignature(asset.browser_download_url, version, hash);
                 stage = I18n.T("download do instalador");
                 dir = Path.Combine(Path.GetTempPath(), "Clipora-update-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(dir);
@@ -105,7 +108,6 @@ namespace ClclModerno
                     if (total != asset.size) throw new IOException("Download incompleto.");
                 }
                 stage = I18n.T("verificação SHA-256");
-                string hash = asset.digest.Substring(7);
                 if (!Verify(setup, hash)) throw new IOException("SHA-256 divergente.");
                 return new Package(dir, hash, version);
             }
@@ -114,6 +116,46 @@ namespace ClclModerno
                 error = stage;
                 if (dir != null) Clean(dir);
                 return null;
+            }
+        }
+
+        static void VerifyReleaseSignature(string assetUrl, Version version, string hash)
+        {
+            using (var key = typeof(AutomaticUpdate).Assembly.GetManifestResourceStream("Clipora.UpdatePublicKey"))
+            {
+                if (key == null) return; // build de transição, sem chave de publicação configurada
+                string publicKey;
+                using (var reader = new StreamReader(key)) publicKey = reader.ReadToEnd();
+                byte[] signature = new byte[1025];
+                int length = 0;
+                using (var response = Request(assetUrl + ".sig").GetResponse())
+                using (var input = response.GetResponseStream())
+                    while (length < signature.Length)
+                    {
+                        int count = input.Read(signature, length, signature.Length - length);
+                        if (count == 0) break;
+                        length += count;
+                    }
+                if (length < 256 || length > 1024) throw new InvalidDataException("Assinatura de atualização inválida.");
+                Array.Resize(ref signature, length);
+                if (!VerifyReleaseSignature(publicKey, version, hash, signature))
+                    throw new InvalidDataException("Assinatura de atualização inválida.");
+            }
+        }
+
+        internal static byte[] ReleaseManifest(Version version, string hash)
+        {
+            return System.Text.Encoding.ASCII.GetBytes("Clipora update v1\n" + version + "\n" + hash.ToLowerInvariant() + "\n");
+        }
+
+        internal static bool VerifyReleaseSignature(string publicKey, Version version, string hash, byte[] signature)
+        {
+            using (var rsa = new RSACryptoServiceProvider())
+            {
+                rsa.PersistKeyInCsp = false;
+                rsa.FromXmlString(publicKey);
+                return rsa.PublicOnly && rsa.KeySize >= 2048 &&
+                    rsa.VerifyData(ReleaseManifest(version, hash), CryptoConfig.MapNameToOID("SHA256"), signature);
             }
         }
 

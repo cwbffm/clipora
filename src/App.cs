@@ -96,7 +96,7 @@ namespace ClclModerno
                 StartCapture = () => _snip.Begin(),
                 SettingsChanged = ScheduleSave,
                 ClearHistory = ClearQuickHistory,
-                TogglePinClip = it => { it.Pinned = !it.Pinned; ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory(); },
+                TogglePinClip = it => { if (it.Sensitive) return; it.Pinned = !it.Pinned; ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory(); },
                 DeleteClip = it => { _store.History.Remove(it); ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory(); },
                 ToggleRevealClip = it => { it.Reveal = !it.Reveal; _popup.RefreshData(); _quick.RefreshHistory(); },
                 SaveAsTemplate = it => { OpenPopup(false, true); _popup.SaveClipAsTemplate(it); },

@@ -35,7 +35,7 @@ namespace ClclModerno
                 _menu.Items.Add(TransformMenu(() => it.Text));
             if (!IsBrowsingHistoryFolder)
             {
-                Add(_menu.Items, I18n.T(it.Pinned ? "Desafixar" : "Fixar no topo"), TogglePin, "Ctrl+P");
+                if (!it.Sensitive) Add(_menu.Items, I18n.T(it.Pinned ? "Desafixar" : "Fixar no topo"), TogglePin, "Ctrl+P");
                 if (it.Kind == ClipKind.Text && (!it.Sensitive || it.Reveal)) Add(_menu.Items, I18n.T("Editar texto…"), EditHistoryText, "F2");
                 if (it.Kind != ClipKind.Image && !it.Sensitive) Add(_menu.Items, I18n.T("Salvar em Modelos…"), SaveHistoryAsTemplate, "Ctrl+S");
             }

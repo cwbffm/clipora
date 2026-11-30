@@ -34,10 +34,7 @@ namespace ClclModerno
                 int changed = 0;
                 foreach (var lnk in Shortcuts())
                     if (Point(lnk, exe, iconPath)) changed++;
-                // remove os ícones de temas antigos
-                foreach (var old in Directory.GetFiles(dir, "icone-*.ico"))
-                    if (!string.Equals(old, iconPath, StringComparison.OrdinalIgnoreCase))
-                        try { File.Delete(old); } catch { }
+                // Atalhos de outros usuários podem continuar apontando para ícones anteriores.
                 if (changed > 0) SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); // SHCNE_ASSOCCHANGED: o Explorer redesenha os ícones
             }
             catch (Exception ex) { CrashLog.Write("ERRO ao atualizar o ícone dos atalhos", ex); }

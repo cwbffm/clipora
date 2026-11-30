@@ -14,6 +14,7 @@ namespace ClclModerno
         readonly SplitterBar _navSplit = new SplitterBar();
         int _navSplitStartW;
         Panel _bar;
+        bool _backupBusy;
         readonly List<Panel> _pages = new List<Panel>();
         readonly Dictionary<Control, Func<int, int>> _autoHeight = new Dictionary<Control, Func<int, int>>();
         readonly List<ThemedScrollHost> _pageHosts = new List<ThemedScrollHost>();
@@ -190,26 +191,59 @@ namespace ClclModerno
             _rebindLang.Add(() => { expBk.Text = I18n.T("Exportar backup…"); impBk.Text = I18n.T("Importar backup…"); });
             expBk.SetBounds(Theme.S(28), y, Theme.S(185), Theme.S(34));
             impBk.SetBounds(expBk.Right + Theme.S(10), y, Theme.S(185), Theme.S(34));
-            Action doExportBackup = () =>
+            Action<bool> backupBusy = busy =>
             {
-                if (!DarkDialog.Confirm(DlgOwner, I18n.T("O backup inclui configurações e modelos em um arquivo sem criptografia. O histórico da área de transferência fica fora do arquivo. Deseja exportar?"))) return;
-                Apply(_store.Settings);
+                _backupBusy = busy;
+                UseWaitCursor = busy;
+                expBk.Enabled = impBk.Enabled = !busy;
+            };
+            Action doExportBackup = async () =>
+            {
+                if (_backupBusy) return;
+                string password = DarkDialog.Prompt(DlgOwner, I18n.T("Exportar backup…"), I18n.T("Senha do backup (opcional)"), "", true);
+                if (password == null) return;
+                if (password.Length == 0 && !DarkDialog.Confirm(DlgOwner, I18n.T("O backup inclui configurações e modelos em um arquivo sem criptografia. O histórico da área de transferência fica fora do arquivo. Deseja exportar?"))) return;
+                if (password.Length > 0)
+                {
+                    string confirm = DarkDialog.Prompt(DlgOwner, I18n.T("Exportar backup…"), I18n.T("Confirme a senha do backup"), "", true);
+                    if (confirm == null) return;
+                    if (confirm != password) { DarkDialog.Confirm(DlgOwner, I18n.T("As senhas não coincidem."), true); return; }
+                }
+                var snapshot = _store.Settings.Copy();
+                Apply(snapshot);
                 using (var d = new SaveFileDialog { Filter = I18n.T("Backup do Clipora") + "|*.clipora;*.xml", FileName = "clipora-backup-" + DateTime.Now.ToString("yyyy-MM-dd") + ".clipora" })
                     if (d.ShowDialog(DlgOwner) == DialogResult.OK)
                     {
-                        try { store.ExportBackup(d.FileName); DarkDialog.Confirm(DlgOwner, I18n.T("Backup completo exportado com sucesso!"), true); }
-                        catch (Exception ex) { DarkDialog.Confirm(DlgOwner, I18n.F("Erro no backup: {0}", ex.Message), true); }
+                        backupBusy(true);
+                        try
+                        {
+                            var write = store.PrepareBackupExport(d.FileName, password, snapshot);
+                            await System.Threading.Tasks.Task.Run(write);
+                            if (!IsDisposed) DarkDialog.Confirm(DlgOwner, I18n.T("Backup completo exportado com sucesso!"), true);
+                        }
+                        catch (Exception ex) { if (!IsDisposed) DarkDialog.Confirm(DlgOwner, I18n.F("Erro no backup: {0}", ex.Message), true); }
+                        finally { if (!IsDisposed) backupBusy(false); }
                     }
             };
-            Action doImportBackup = () =>
+            Action doImportBackup = async () =>
             {
+                if (_backupBusy) return;
                 using (var d = new OpenFileDialog { Filter = I18n.T("Backup do Clipora") + "|*.clipora;*.xml|" + I18n.T("Todos os arquivos") + "|*.*" })
                     if (d.ShowDialog(DlgOwner) == DialogResult.OK)
                     {
                         if (!DarkDialog.Confirm(DlgOwner, I18n.T("Restaurar este backup? Suas configurações e modelos atuais serão substituídos."))) return;
                         try
                         {
-                            int n = store.ImportBackup(d.FileName);
+                            string password = null;
+                            if (BackupProtection.IsEncryptedFile(d.FileName))
+                            {
+                                password = DarkDialog.Prompt(DlgOwner, I18n.T("Importar backup…"), I18n.T("Senha do backup"), "", true);
+                                if (password == null) return;
+                            }
+                            backupBusy(true);
+                            var document = await System.Threading.Tasks.Task.Run(() => Store.ReadBackup(d.FileName, password));
+                            if (IsDisposed) return;
+                            int n = store.ImportBackup(document);
                             TemplatesImported = true;
                             BackupRestored = true;
                             var ns = store.Settings;
@@ -221,9 +255,11 @@ namespace ClclModerno
                             Theme.Apply();
                             I18n.SetLang(ns.Language);
                             DarkDialog.Confirm(DlgOwner, I18n.F("Backup restaurado com sucesso! ({0} modelo(s) e todas as configurações aplicadas.)", n), true);
+                            backupBusy(false);
                             Complete(true);
                         }
-                        catch (Exception ex) { DarkDialog.Confirm(DlgOwner, I18n.F("Arquivo inválido: {0}", ex.Message), true); }
+                        catch (Exception ex) { if (!IsDisposed) DarkDialog.Confirm(DlgOwner, I18n.F("Arquivo inválido: {0}", ex.Message), true); }
+                        finally { if (!IsDisposed) backupBusy(false); }
                     }
             };
             expBk.Click += (o, e) => doExportBackup();
@@ -929,7 +965,7 @@ namespace ClclModerno
 
         internal void LeavePage()
         {
-            if (_finished) return;
+            if (_finished || _backupBusy) return;
             if (BackupRestored || ClearRequested || SyncChanged || EditableValues() != _openedValues)
             {
                 GoBack();
@@ -942,6 +978,7 @@ namespace ClclModerno
 
         void Complete(bool save)
         {
+            if (_backupBusy) return;
             if (save)
             {
                 string conflict = HotkeyConflict(_hotkey.Mods, _hotkey.Key);

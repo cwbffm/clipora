@@ -541,7 +541,7 @@ namespace ClclModerno
                 badgeY = _sel.Top + Px(8);
                 badgeX += Px(4);
             }
-            Badge(g, _sel.Width + " × " + _sel.Height, new Point(badgeX, badgeY));
+            Badge(g, _sel.Width + " × " + _sel.Height, new Point(badgeX, badgeY), false, monitor);
 
             if (_drag == Drag.None) DrawToolbars(g);
 
@@ -556,6 +556,9 @@ namespace ClclModerno
             // grade lateral compacta em 2 colunas (à direita; se não couber, à esquerda; senão, por dentro)
             int toolRows = (Tools.Length + 1) / 2;
             int sepH = Px(9);
+            int availableHeight = Math.Max(1, mon.Height - Px(8) - Px(50));
+            int maxToolSize = (availableHeight - (toolRows + 1) * gap - sepH * 2 - pad * 2) / (toolRows + 2);
+            b = Math.Max(12, Math.Min(b, maxToolSize));
             int vw = 2 * b + gap + pad * 2;
             int vh = (toolRows + 2) * b + (toolRows + 1) * gap + sepH * 2 + pad * 2;
             int vx = _sel.Right + Px(10);
@@ -603,7 +606,8 @@ namespace ClclModerno
             // paleta de cores + botão RGB personalizado
             if (_palette)
             {
-                int pd = Px(26), cols = 5, rgbH = Px(26);
+                int cols = 5, rgbH = Px(26);
+                int pd = Math.Max(12, Math.Min(Px(26), (mon.Width - Px(8) - (cols - 1) * gap - pad * 2) / cols));
                 int pw = cols * (pd + gap) - gap + pad * 2, ph = 2 * (pd + gap) + rgbH + pad * 2 + Px(4);
                 int px = vbar.X - pw - Px(8) >= mon.Left + Px(4) ? vbar.X - pw - Px(8) : vbar.Right + Px(8);
                 px = Math.Max(mon.Left + Px(4), Math.Min(px, mon.Right - pw - Px(4)));
@@ -630,11 +634,27 @@ namespace ClclModerno
             var widths = acts.Select(a => a[1].Length == 0 ? ab : TextRenderer.MeasureText(g, a[1], Theme.Ui).Width + Px(38)).ToList();
             int closeGap = Px(6);
             int hw = widths.Sum() + gap * (acts.Length - 1) + hpad * 2 + closeGap, hh = ab + hpad * 2;
+            bool iconsOnly = hw > mon.Width - Px(8);
+            if (iconsOnly)
+            {
+                ab = Math.Max(12, Math.Min(ab, (mon.Width - Px(8) - gap * (acts.Length - 1) - hpad * 2 - closeGap) / acts.Length));
+                for (int i = 0; i < widths.Count; i++) widths[i] = ab;
+                hw = widths.Sum() + gap * (acts.Length - 1) + hpad * 2 + closeGap;
+                hh = ab + hpad * 2;
+            }
             int hx = Math.Max(mon.Left + Px(4), Math.Min(_sel.Right - hw, mon.Right - hw - Px(4)));
             int hy = _sel.Bottom + Px(10);
             if (hy + hh > mon.Bottom - Px(4)) hy = _sel.Top - Px(10) - hh;
             if (hy < mon.Top + Px(4)) hy = _sel.Bottom - hh - Px(6);
-            if (new Rectangle(hx, hy, hw, hh).IntersectsWith(vbar)) hx = Math.Max(mon.Left + Px(4), vbar.Left - hw - Px(8));
+            hy = Math.Max(mon.Top + Px(4), Math.Min(hy, mon.Bottom - hh - Px(4)));
+            if (new Rectangle(hx, hy, hw, hh).IntersectsWith(vbar))
+            {
+                int left = vbar.Left - hw - Px(8), right = vbar.Right + Px(8);
+                if (left >= mon.Left + Px(4)) hx = left;
+                else if (right + hw <= mon.Right - Px(4)) hx = right;
+                else if (vbar.Bottom + hh + Px(8) <= mon.Bottom) hy = vbar.Bottom + Px(4);
+                else if (vbar.Top - hh - Px(8) >= mon.Top) hy = vbar.Top - hh - Px(4);
+            }
             var hbar = new Rectangle(hx, hy, hw, hh);
             Panel(g, hbar, hh / 2f);
             int x = hbar.X + hpad;
@@ -663,8 +683,8 @@ namespace ClclModerno
                 {
                     Color ink = primary ? Theme.OnAccent : Theme.Text;
                     string glyph = acts[i][0] == "copy" ? "\uE8C8" : acts[i][0] == "ocr" ? "\uE8C1" : acts[i][0] == "pin" ? Theme.GPin : "\uE74E";
-                    Theme.Glyph(g, glyph, new Rectangle(r.X + Px(7), r.Y, Px(20), r.Height), ink);
-                    Theme.Text1(g, acts[i][1], primary ? Theme.UiBold : Theme.Ui, ink,
+                    Theme.Glyph(g, glyph, iconsOnly ? r : new Rectangle(r.X + Px(7), r.Y, Px(20), r.Height), ink);
+                    if (!iconsOnly) Theme.Text1(g, acts[i][1], primary ? Theme.UiBold : Theme.Ui, ink,
                         new Rectangle(r.X + Px(28), r.Y, r.Width - Px(33), r.Height));
                 }
                 x += widths[i] + gap;
@@ -737,11 +757,17 @@ namespace ClclModerno
             else if (r.Contains(_cur)) Theme.FillRound(g, Theme.Hover, r, Px(8));
         }
 
-        void Badge(Graphics g, string text, Point at, bool centered = false)
+        void Badge(Graphics g, string text, Point at, bool centered = false, Rectangle? bounds = null)
         {
             var sz = TextRenderer.MeasureText(g, text, Theme.Small);
             var r = new Rectangle(at.X, at.Y, sz.Width + Px(14), sz.Height + Px(8));
             if (centered) r.X -= r.Width / 2;
+            if (bounds.HasValue)
+            {
+                var area = bounds.Value;
+                r.X = Math.Max(area.Left, Math.Min(r.X, area.Right - r.Width));
+                r.Y = Math.Max(area.Top, Math.Min(r.Y, area.Bottom - r.Height));
+            }
             Theme.FillRound(g, Color.FromArgb(235, Theme.Surface), r, Px(6));
             Theme.DrawRound(g, Theme.Border, r, Px(6));
             TextRenderer.DrawText(g, text, Theme.Small, r, Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
