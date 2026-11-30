@@ -848,8 +848,11 @@ namespace ClclModerno
                 checkUpd.Enabled = installUpd.Enabled = true;
                 ready = package;
                 installUpd.Text = I18n.T(ready == null ? "Tentar novamente" : "Reiniciar e instalar");
+                if (ready == null && failure == AutomaticUpdate.BlockedByNetwork) githubUpd.Visible = true;
                 updateStatus.Text = ready == null
-                    ? I18n.F("Falha na etapa de {0}. Tente novamente ou baixe pelo GitHub.", I18n.T(failure ?? ""))
+                    ? (failure == AutomaticUpdate.BlockedByNetwork
+                        ? I18n.T("A rede bloqueou o download (antivírus do proxy ou firewall da empresa). Baixe pelo GitHub em outra rede ou peça ao TI para liberar o Clipora.")
+                        : I18n.F("Falha na etapa de {0}. Tente novamente ou baixe pelo GitHub.", I18n.T(failure ?? "")))
                     : I18n.T("Instalador verificado. Salve outras alterações em Configurações antes de reiniciar.");
             };
             _rebindLang.Add(() => { checkUpd.Text = I18n.T("Verificar atualizações"); installedLabel.Text = I18n.F("Versão instalada: {0}", "v" + Updater.CurrentVersionText); githubUpd.Text = I18n.T("Baixar pelo GitHub"); layoutActions(); });

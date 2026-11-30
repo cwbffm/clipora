@@ -1,6 +1,11 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.99
+-------------
+• Atualização: quando o antivírus do proxy ou o firewall da empresa bloqueia o download, o Clipora explica o bloqueio e mostra o botão do GitHub, em vez de um erro genérico.
+• Download da atualização com até 3 tentativas, tempo maior de espera e detalhes da falha registrados no erros.log.
+
 Versão 1.0.98
 -------------
 • Os avisos do Windows passam a usar o ícone na cor do tema.

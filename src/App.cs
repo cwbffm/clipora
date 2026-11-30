@@ -1299,7 +1299,8 @@ namespace ClclModerno
                     _pendingAutomaticUpdate = package;
                     if (package == null)
                     {
-                        _nextUpdateCheck = DateTime.UtcNow.AddMinutes(30);
+                        // bloqueio da rede (antivírus do proxy) não muda em minutos: tenta de novo só no dia seguinte
+                        _nextUpdateCheck = DateTime.UtcNow.AddMinutes(failure == AutomaticUpdate.BlockedByNetwork ? 24 * 60 : 30);
                         LogPreferenceFailure("AutomaticUpdateDownload", new IOException(failure));
                     }
                 }

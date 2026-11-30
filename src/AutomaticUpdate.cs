@@ -51,14 +51,65 @@ namespace ClclModerno
                 Regex.IsMatch(a.digest ?? "", @"^sha256:[a-fA-F0-9]{64}$"));
         }
 
-        static HttpWebRequest Request(string url)
+        /// <summary>
+        /// Valor de erro quando a rede entrega outra coisa no lugar do instalador: o antivírus de um proxy ou
+        /// firewall de empresa bloqueia o download e devolve uma página HTML de aviso.
+        /// </summary>
+        public const string BlockedByNetwork = "network-blocked";
+
+        sealed class BlockedDownloadException : IOException
+        {
+            public BlockedDownloadException(string message) : base(message) { }
+        }
+
+        static HttpWebRequest Request(string url, int timeout = 10000)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var request = (HttpWebRequest)WebRequest.Create(url);
             request.UserAgent = "Clipora/" + Updater.CurrentVersionText;
-            request.Timeout = 10000;
-            request.ReadWriteTimeout = 10000;
+            request.Timeout = timeout;
+            request.ReadWriteTimeout = timeout;
             return request;
+        }
+
+        /// <summary>Baixa o instalador para um arquivo .part e só o renomeia para Setup.exe quando chega inteiro.</summary>
+        static void DownloadSetup(Asset asset, string setup, Action<int> progress)
+        {
+            string part = setup + ".part";
+            try
+            {
+                using (var response = (HttpWebResponse)Request(asset.browser_download_url, 30000).GetResponse())
+                {
+                    string type = response.ContentType ?? "";
+                    if (type.StartsWith("text/", StringComparison.OrdinalIgnoreCase) ||
+                        (response.ContentLength > 0 && response.ContentLength != asset.size))
+                        throw new BlockedDownloadException("A rede devolveu " + (type.Length > 0 ? type : "outro conteúdo") +
+                            " (" + response.ContentLength + " bytes) no lugar do instalador (" + asset.size + " bytes), via " + response.ResponseUri.Host + ".");
+                    using (var input = response.GetResponseStream())
+                    using (var output = File.Create(part))
+                    {
+                        var buffer = new byte[65536];
+                        long total = 0;
+                        int lastPercent = -1;
+                        int n;
+                        while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
+                        {
+                            total += n;
+                            if (total > asset.size) throw new BlockedDownloadException("Tamanho inesperado.");
+                            output.Write(buffer, 0, n);
+                            int percent = (int)(total * 100 / asset.size);
+                            if (progress != null && percent != lastPercent) progress(percent);
+                            lastPercent = percent;
+                        }
+                        if (total != asset.size) throw new IOException("Download incompleto (" + total + " de " + asset.size + " bytes).");
+                    }
+                }
+                File.Move(part, setup);
+            }
+            finally
+            {
+                try { if (File.Exists(part)) File.Delete(part); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
         }
 
         public static Package Download(Action<int> progress, out string error)
@@ -89,31 +140,32 @@ namespace ClclModerno
                 dir = Path.Combine(Path.GetTempPath(), "Clipora-update-" + Guid.NewGuid().ToString("N"));
                 CreatePrivateDirectory(dir);
                 string setup = Path.Combine(dir, "Setup.exe");
-                using (var response = Request(asset.browser_download_url).GetResponse())
-                using (var input = response.GetResponseStream())
-                using (var output = File.Create(setup))
+                // até 3 tentativas para quedas de conexão; bloqueio da rede não adianta repetir
+                for (int attempt = 1; ; attempt++)
                 {
-                    var buffer = new byte[65536];
-                    long total = 0;
-                    int lastPercent = -1;
-                    int n;
-                    while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
+                    try { DownloadSetup(asset, setup, progress); break; }
+                    catch (BlockedDownloadException) { throw; }
+                    catch (Exception ex)
                     {
-                        total += n;
-                        if (total > asset.size) throw new IOException("Tamanho inesperado.");
-                        output.Write(buffer, 0, n);
-                        int percent = (int)(total * 100 / asset.size);
-                        if (progress != null && percent != lastPercent) progress(percent);
-                        lastPercent = percent;
+                        if (attempt >= 3 || !(ex is WebException || ex is IOException)) throw;
+                        CrashLog.Write("Atualização: tentativa " + attempt + " de download falhou", ex);
+                        System.Threading.Thread.Sleep(1500 * attempt);
                     }
-                    if (total != asset.size) throw new IOException("Download incompleto.");
                 }
                 stage = I18n.T("verificação SHA-256");
                 if (!Verify(setup, hash)) throw new IOException("SHA-256 divergente.");
                 return new Package(dir, hash, version);
             }
-            catch
+            catch (BlockedDownloadException ex)
             {
+                CrashLog.Write("Atualização: download bloqueado pela rede", ex);
+                error = BlockedByNetwork;
+                if (dir != null) Clean(dir);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                CrashLog.Write("Atualização: falha na etapa de " + stage, ex);
                 error = stage;
                 if (dir != null) Clean(dir);
                 return null;
