@@ -26,6 +26,12 @@ Os itens copiados ficam disponíveis no histórico para reutilização.
 
 ![Janela do Clipora com exemplos no histórico](docs/imagens/salvamento-automatico.png)
 
+### Menu rápido (Alt+C)
+
+O menu abre com busca, itens numerados do histórico e acesso a Modelos, Emojis e símbolos.
+
+![Menu Alt+C aberto com itens fictícios do histórico](docs/imagens/alt-c.png)
+
 ### Configurações do Alt+C
 
 Ajuste a quantidade de itens exibidos no menu rápido.
