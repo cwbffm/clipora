@@ -297,6 +297,8 @@ namespace ClclModerno
         public int ThemePreset = Theme.DefaultPreset;
         /// <summary>Tema escuro para onde a lua da lateral volta depois do modo claro.</summary>
         public int DarkPreset = Theme.DefaultPreset;
+        /// <summary>Tipos da lateral do histórico: ordem escolhida e ocultos com "-" (vazio = ordem alfabética, todos visíveis).</summary>
+        public string SideTypes = "";
         public int TextSize = 1;       // 0 pequeno, 1 normal, 2 grande
         public bool Compact = true;
         public bool Animations = true;
@@ -500,6 +502,7 @@ namespace ClclModerno
                     case "Acrylic": s.Acrylic = iv == 1 ? 2 : Math.Max(0, Math.Min(3, iv)); break; // "Vidro suave" saiu: vira Acrílico
                     case "ThemePreset": s.ThemePreset = Theme.NormalizePreset(iv); break;
                     case "DarkPreset": s.DarkPreset = Theme.NormalizePreset(iv); break;
+                    case "SideTypes": s.SideTypes = v ?? ""; break;
                     case "TextSize": s.TextSize = Math.Max(0, Math.Min(2, iv)); break;
                     case "Compact": s.Compact = v == "1"; break;
                     case "Animations": s.Animations = v == "1"; break;
@@ -591,6 +594,7 @@ namespace ClclModerno
             sb.AppendLine("Themes4=1");
             sb.AppendLine("ThemePreset=" + s.ThemePreset);
             sb.AppendLine("DarkPreset=" + s.DarkPreset);
+            sb.AppendLine("SideTypes=" + (s.SideTypes ?? ""));
             sb.AppendLine("TextSize=" + s.TextSize);
             sb.AppendLine("Compact=" + (s.Compact ? 1 : 0));
             sb.AppendLine("Animations=" + (s.Animations ? 1 : 0));

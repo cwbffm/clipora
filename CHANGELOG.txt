@@ -1,6 +1,13 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.81
+-------------
+• Lateral sem os números ao lado de Histórico e Modelos e sem a seção Itens fixados.
+• TIPOS mostra todos os tipos (inclusive Documentos), em ordem alfabética. Arraste um tipo para mudar a ordem; com o botão direito dá para mover, ocultar, escolher os tipos exibidos ou voltar à ordem alfabética.
+• A busca da barra superior fica centralizada no espaço livre.
+• Alt+C no novo visual: busca escura com contorno do destaque, título HISTÓRICO, número e bloco colorido do tipo em cada linha, seleção com o número destacado, submenus e comandos com bloco, rodapé com ícones de traço e prévia com ficha do tipo, programa e tempo. Tudo o que o menu fazia continua igual.
+
 Versão 1.0.80
 -------------
 • Janela principal no novo estilo de área de trabalho: lateral com Histórico, Modelos, Emojis e Símbolos com contadores, barra superior com Capturar tela, ações do item e busca (Ctrl K), cartões de vidro e barra de status embaixo.

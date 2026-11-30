@@ -112,6 +112,36 @@ namespace ClclModerno
             }
         }
 
+        /// <summary>Bloco do tipo (34 px): fundo tingido pela cor do tipo e o símbolo dele; imagens e cores mostram a miniatura.</summary>
+        public static void TypeTile(Graphics g, ClipItem it, ClipType type, Rectangle box, float radius = 10f)
+        {
+            string f = type.Filter ?? "";
+            if (it.Kind == ClipKind.Image || !type.Swatch.IsEmpty)
+            {
+                ClipTypes.DrawIcon(g, it, type, box);
+                return;
+            }
+            Color c = f == "texto" ? Theme.Text : type.Color;
+            using (var path = WStyle.Round(new RectangleF(box.X + 0.5f, box.Y + 0.5f, box.Width - 1, box.Height - 1), Theme.Sf(radius)))
+            {
+                using (var b = new SolidBrush(f == "texto" ? (Theme.IsDark ? Color.FromArgb(15, 255, 255, 255) : Color.FromArgb(12, 0, 0, 0)) : Color.FromArgb(Theme.IsDark ? 36 : 30, c))) g.FillPath(b, path);
+                using (var pen = new Pen(WStyle.Hairline, 1f)) g.DrawPath(pen, path);
+            }
+            string glyph;
+            switch (f)
+            {
+                case "texto": glyph = "Aa"; break;
+                case "codigo": glyph = "</>"; break;
+                case "link": glyph = "↗"; break;
+                case "email": glyph = "@"; break;
+                case "sensivel": glyph = "•••"; break;
+                case "imagem": glyph = "▣"; break;
+                default: glyph = "◧"; break;
+            }
+            Color ink = f == "texto" ? Theme.Blend(Theme.Text, Theme.SubText, 0.2f) : Theme.IsDark ? Theme.Blend(c, Color.White, 0.35f) : Theme.Blend(c, Color.Black, 0.25f);
+            TextRenderer.DrawText(g, glyph, WStyle.Font(box.Height < Theme.S(30) ? 11f : 12f, true), box, ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+        }
+
         public static void Dot(Graphics g, PointF c, Color color, float size)
         {
             float ring = Theme.Sf(3);
@@ -315,6 +345,10 @@ namespace ClclModerno
         public event Action<int> Navigate;
         public event Action<int> SettingsPageClicked;
         public event Action<string> FilterPicked;
+        /// <summary>Tipo arrastado para outra posição (chave, novo índice entre os tipos visíveis).</summary>
+        public event Action<string, int> TypeMoved;
+        /// <summary>Botão direito num tipo (ou na seção TIPOS): menu para mover, ocultar e mostrar tipos.</summary>
+        public event Action<string, Point> TypeMenuRequested;
         public event Action SettingsClicked, ThemeClicked, StatusClicked;
 
         public string[] Items = new string[0];
@@ -338,6 +372,11 @@ namespace ClclModerno
         readonly List<Hit> _hits = new List<Hit>();
         Hit _hover;
         int _scroll, _scrollMax;
+        // arrastar um tipo para reordenar
+        string _pressKey;
+        int _pressY, _dropIndex = -1;
+        bool _dragging;
+        Rectangle _typesHeader;
         Rectangle _middle;
         readonly ToolTip _tip = new ToolTip();
 
@@ -410,18 +449,13 @@ namespace ClclModerno
             }
             else if (ShowFilters)
             {
-                if (Types.Count > 0)
-                {
-                    y += Theme.S(32);
-                    foreach (var t in Types)
-                    {
-                        _hits.Add(new Hit { Kind = Kind.Type, Key = t.Key, Bounds = new Rectangle(x, y, rw, Theme.S(32)), Scrolls = true });
-                        y += Theme.S(36);
-                    }
-                }
                 y += Theme.S(32);
-                _hits.Add(new Hit { Kind = Kind.Pinned, Key = PinnedKey, Bounds = new Rectangle(x, y, rw, Theme.S(32)), Scrolls = true });
-                y += Theme.S(36);
+                _typesHeader = new Rectangle(0, y - Theme.S(32) - _scroll, w, Theme.S(32));
+                foreach (var t in Types)
+                {
+                    _hits.Add(new Hit { Kind = Kind.Type, Key = t.Key, Bounds = new Rectangle(x, y, rw, Theme.S(32)), Scrolls = true });
+                    y += Theme.S(34);
+                }
             }
             _scrollMax = Math.Max(0, y - _middle.Bottom);
             _scroll = Math.Max(0, Math.Min(_scroll, _scrollMax));
@@ -446,6 +480,22 @@ namespace ClclModerno
         {
             base.OnMouseMove(e);
             BuildHits();
+            if (_pressKey != null && e.Button == MouseButtons.Left)
+            {
+                if (!_dragging && Math.Abs(e.Y - _pressY) > Theme.S(5)) { _dragging = true; Capture = true; Cursor = Cursors.SizeNS; }
+                if (_dragging)
+                {
+                    var types = _hits.Where(t => t.Kind == Kind.Type).ToList();
+                    int idx = types.Count;
+                    for (int i = 0; i < types.Count; i++)
+                        if (e.Y < types[i].Bounds.Top + types[i].Bounds.Height / 2) { idx = i; break; }
+                    if (idx != _dropIndex) { _dropIndex = idx; Invalidate(); }
+                    // perto das bordas, rola a lista
+                    if (e.Y < _middle.Top + Theme.S(16) && _scroll > 0) { _scroll = Math.Max(0, _scroll - Theme.S(8)); Invalidate(); }
+                    else if (e.Y > _middle.Bottom - Theme.S(16) && _scroll < _scrollMax) { _scroll = Math.Min(_scrollMax, _scroll + Theme.S(8)); Invalidate(); }
+                    return;
+                }
+            }
             var h = HitAt(e.Location);
             if (!Same(h, _hover))
             {
@@ -470,7 +520,7 @@ namespace ClclModerno
                 case Kind.Theme: return I18n.T(Theme.IsDark ? "Mudar para o modo claro" : "Mudar para o modo escuro");
                 case Kind.Settings: return I18n.T("Configurações");
                 case Kind.Status: return I18n.T(Paused ? "Clique para retomar a captura" : "Clique para pausar a captura");
-                case Kind.Type: return h.Key == FilterKey ? I18n.T("Clique de novo para mostrar tudo") : "";
+                case Kind.Type: return h.Key == FilterKey ? I18n.T("Clique de novo para mostrar tudo") : I18n.T("Arraste para mudar a ordem · botão direito: personalizar");
                 case Kind.Pinned: return FilterKey == PinnedKey ? I18n.T("Clique de novo para mostrar tudo") : "";
             }
             return "";
@@ -488,6 +538,11 @@ namespace ClclModerno
             if (e.Button != MouseButtons.Left) return;
             BuildHits();
             var h = HitAt(e.Location);
+            if (h != null && h.Kind == Kind.Type)
+            {
+                _pressKey = h.Key; _pressY = e.Y; _dragging = false; _dropIndex = -1;
+                return; // o filtro é aplicado ao soltar (se não foi arrastado)
+            }
             if (h == null)
             {
                 // área vazia do topo (marca) arrasta a janela
@@ -508,6 +563,36 @@ namespace ClclModerno
                 case Kind.Theme: if (ThemeClicked != null) ThemeClicked(); break;
                 case Kind.Settings: if (SettingsClicked != null) SettingsClicked(); break;
             }
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.Button == MouseButtons.Right)
+            {
+                BuildHits();
+                var hit = HitAt(e.Location);
+                bool onTypes = (hit != null && hit.Kind == Kind.Type) || (ShowFilters && !SettingsMode && _typesHeader.Contains(e.Location));
+                if (onTypes && TypeMenuRequested != null) TypeMenuRequested(hit != null && hit.Kind == Kind.Type ? hit.Key : null, PointToScreen(e.Location));
+                return;
+            }
+            if (e.Button != MouseButtons.Left || _pressKey == null) return;
+            string key = _pressKey;
+            bool dragged = _dragging;
+            int drop = _dropIndex;
+            _pressKey = null; _dragging = false; _dropIndex = -1; Capture = false; Cursor = Cursors.Default;
+            Invalidate();
+            if (dragged)
+            {
+                int from = Types.FindIndex(t => t.Key == key);
+                if (from >= 0 && drop >= 0)
+                {
+                    int to = drop > from ? drop - 1 : drop;
+                    if (to != from && TypeMoved != null) TypeMoved(key, to);
+                }
+                return;
+            }
+            if (FilterPicked != null) FilterPicked(key == FilterKey ? "" : key);
         }
 
         protected override void OnMouseWheel(MouseEventArgs e)
@@ -548,8 +633,22 @@ namespace ClclModerno
                 if (!h.Scrolls) continue;
                 if (h.Kind == Kind.Page && h.Index == 0) Section(g, I18n.T("CONFIGURAÇÕES"), h.Bounds.Top - Theme.S(32));
                 if (h.Kind == Kind.Type && sectionY == int.MinValue) { sectionY = h.Bounds.Top; Section(g, I18n.T("TIPOS"), h.Bounds.Top - Theme.S(32)); }
-                if (h.Kind == Kind.Pinned) Section(g, I18n.T("FIXADOS"), h.Bounds.Top - Theme.S(32));
+                if (_dragging && h.Kind == Kind.Type && h.Key == _pressKey)
+                {
+                    using (var path = WStyle.Round(h.Bounds, Theme.Sf(10)))
+                    using (var b = new SolidBrush(WStyle.HoverFill)) g.FillPath(b, path);
+                }
                 DrawRow(g, h);
+            }
+            if (_dragging && _dropIndex >= 0)
+            {
+                var types = _hits.Where(t => t.Kind == Kind.Type).ToList();
+                if (types.Count > 0)
+                {
+                    int lineY = _dropIndex < types.Count ? types[_dropIndex].Bounds.Top - Theme.S(1) : types[types.Count - 1].Bounds.Bottom + Theme.S(1);
+                    using (var b = new SolidBrush(Theme.Accent))
+                        g.FillRectangle(b, Theme.S(14), lineY - Theme.S(1), Width - Theme.S(28), Theme.S(2));
+                }
             }
             g.Restore(state);
             if (_scrollMax > 0)
@@ -632,7 +731,8 @@ namespace ClclModerno
             else if (h.Kind == Kind.Type)
             {
                 var t = Types.First(x => x.Key == h.Key);
-                WStyle.Dot(g, new PointF(r.X + Theme.Sf(14), r.Y + r.Height / 2f), t.Color, Theme.Sf(8));
+                if (t.Count == 0 && !sel && !hov) fg = Theme.Faint;
+                WStyle.Dot(g, new PointF(r.X + Theme.Sf(14), r.Y + r.Height / 2f), t.Count == 0 ? Color.FromArgb(120, t.Color) : t.Color, Theme.Sf(8));
                 textX = r.X + Theme.S(28);
                 label = t.Name;
                 count = t.Count.ToString("N0");
@@ -690,6 +790,31 @@ namespace ClclModerno
             var c = active ? Theme.AccentText : hov ? Theme.Text : Theme.SubText;
             int s = Theme.S(16);
             WIcons.Draw(g, icon, new Rectangle(r.X + (r.Width - s) / 2, r.Y + (r.Height - s) / 2, s, s), c);
+        }
+    }
+
+    /// <summary>Botão só com ícone de traço, sem fundo até passar o mouse (rodapé do Alt+C).</summary>
+    internal class GhostIconButton : PaintedControl
+    {
+        public string Icon = "";
+        public bool Danger;
+        bool _hover;
+        public GhostIconButton() { Cursor = Cursors.Hand; TabStop = false; }
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Fill.Bg(this, g, Parent != null ? Parent.BackColor : Theme.Bg);
+            Theme.Smooth(g);
+            bool hov = _hover && Enabled;
+            if (hov)
+                using (var path = WStyle.Round(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), Theme.Sf(9)))
+                using (var b = new SolidBrush(Danger ? Color.FromArgb(Theme.IsDark ? 60 : 40, Theme.Danger) : WStyle.ButtonHover)) g.FillPath(b, path);
+            Color c = !Enabled ? Color.FromArgb(Theme.IsDark ? 90 : 110, Theme.SubText) : hov ? (Danger ? Theme.Danger : Theme.Text) : Theme.SubText;
+            int s = Theme.S(Icon == "max" ? 13 : 16);
+            WIcons.Draw(g, Icon, new Rectangle((Width - s) / 2, (Height - s) / 2, s, s), c);
         }
     }
 

@@ -233,11 +233,13 @@ namespace ClclModerno
             };
             _menu.Shortcut += OpenShortcut;
 
-            var search = new SearchBox(true) { Placeholder = I18n.T("Buscar no histórico"), SuppressNativeCue = true };
+            var search = new SearchBox(true) { Placeholder = I18n.T("Digite para filtrar…  :emoji"), SuppressNativeCue = true };
+            search.ToolbarStyle = true;
+            search.MenuStyle = true;
             _search = search.Box;
             _search.Font = _font;
-            search.Size = new Size(Math.Max(Px(80), MenuW - Px(43)), Math.Max(Theme.S(SearchBox.PanelHeight), _search.PreferredHeight + Theme.S(8)));
-            var hint = new Label { Text = search.Placeholder, AutoSize = false, AutoEllipsis = true, Font = _font, ForeColor = Theme.SubText,
+            search.Size = new Size(Math.Max(Px(80), MenuW - Px(16)), Math.Max(Theme.S(44), _search.PreferredHeight + Theme.S(14)));
+            var hint = new Label { Text = search.Placeholder, Tag = "searchCueInset", AutoSize = false, AutoEllipsis = true, Font = _font, ForeColor = Theme.SubText,
                 BackColor = _search.BackColor, TextAlign = ContentAlignment.MiddleLeft };
             hint.Bounds = _search.Bounds;
             Action syncHint = () => hint.Bounds = _search.Bounds;
@@ -272,7 +274,7 @@ namespace ClclModerno
                 }
                 else if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; _menu.EscPressed = true; Close(); }
             };
-            var searchWrap = new EdgePanel { BackColor = Theme.Surface, UseBackdrop = Theme.Glass, Size = new Size(Math.Max(Px(80), MenuW - Px(36)), search.Height + Theme.S(4)) };
+            var searchWrap = new EdgePanel { BackColor = Theme.Surface, UseBackdrop = Theme.Glass, Size = new Size(Math.Max(Px(80), MenuW - Px(16)), search.Height + Theme.S(4)) };
             searchWrap.Controls.Add(search);
             var searchHost = new ToolStripControlHost(searchWrap) { AutoSize = false, Size = searchWrap.Size,
                 Margin = new Padding(0, Theme.S(4), 0, Theme.S(4)), Padding = Padding.Empty };
@@ -462,6 +464,7 @@ namespace ClclModerno
             if (history.Count == 0)
                 _menu.Items.Add(new MenuRow(RowHeight, I18n.T("O histórico está vazio — copie algo com Ctrl+C")) { Enabled = false });
             int visibleCap = Math.Min(VisibleOf(s), history.Count);
+            if (visibleCap > 0) _menu.Items.Add(Caption(I18n.T("Histórico")));
             for (int i = 0; i < visibleCap; i++) _menu.Items.Add(ClipEntry(history[i], i + 1));
             if (history.Count > visibleCap)
             {
@@ -486,7 +489,7 @@ namespace ClclModerno
                 };
                 _menu.Items.Add(more);
             }
-            _menu.Items.Add(new MenuRow(Theme.S(11), "") { Enabled = false, Tag = "sep" });
+            _menu.Items.Add(new MenuRow(Theme.S(13), "") { Enabled = false, Tag = "sep" });
             _menu.Items.Add(TemplatesMenu());
             _menu.Items.Add(EmojiMenu(""));
             _menu.AttachFooter(); _menu.ResumeLayout();
@@ -511,19 +514,20 @@ namespace ClclModerno
             int height = Theme.S(28);
             int gap = Theme.S(6), buttonWidth = Theme.S(34);
             int width = buttonWidth * actions.Length + gap * (actions.Length - 1);
+            height = Theme.S(32); buttonWidth = Theme.S(32); gap = Theme.S(4);
+            width = buttonWidth * actions.Length + gap * (actions.Length - 1);
             var panel = new FooterPanel { BackColor = Theme.Bg, Size = new Size(width, height) };
+            var icons = new Dictionary<string, string> { { "\uE722", "camera" }, { "\uE8A7", "max" }, { "\uE74D", "trash" }, { Theme.GSettings, "gear" } };
             var tip = new ToolTip();
             panel.Disposed += (sender, e) => tip.Dispose();
             for (int i = 0; i < actions.Length; i++)
             {
                 var action = actions[i];
-                var button = new DarkButton
+                var button = new GhostIconButton
                 {
                     AccessibleName = action.Hint,
-                    Text = "",
-                    Glyph = action.Glyph,
+                    Icon = icons.ContainsKey(action.Glyph) ? icons[action.Glyph] : "gear",
                     Danger = action.Danger,
-                    TabStop = false,
                     Enabled = action.Enabled
                 };
                 if (action.Glyph == "\uE74D") _clearButton = button;
@@ -549,7 +553,7 @@ namespace ClclModerno
             var t = it.Type;
             string num = number <= 9 ? "&" + number : number == 10 ? "&0" : number.ToString();
             string label = QuickLabel(it.Preview);
-            var mi = new MenuRow(RowHeight, num + "   " + (label.Length > 48 ? label.Substring(0, 48) : label).Replace("&", "&&")) {
+            var mi = new MenuRow(Math.Max(RowHeight, Theme.S(40)), num + "   " + (label.Length > 48 ? label.Substring(0, 48) : label).Replace("&", "&&")) {
                 Tag = it, ClipLabel = label, ClipKey = number.ToString(), ClipType = it.Type, ClipPinned = it.Pinned,
                 ClipColor = !t.Swatch.IsEmpty ? t.Swatch : t.Color,
                 MaxWidth = Math.Max(Theme.S(180), MenuW - Px(12))
@@ -1006,7 +1010,7 @@ namespace ClclModerno
 
         ToolStripLabel Caption(string text)
         {
-            return new ToolStripLabel(text) { Font = _small, ForeColor = Theme.SubText, Margin = new Padding(Px(8), Px(4), 0, Px(1)), Tag = "caption" };
+            return new ToolStripLabel(text) { Font = _small, ForeColor = Theme.SubText, Margin = new Padding(Px(8), Px(6), 0, Px(2)), Tag = "caption", AutoSize = false, Size = new Size(Px(120), Theme.S(22)) };
         }
 
         Image Glyph(string glyph, Color c, bool tile = false, int size = 0)

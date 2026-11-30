@@ -108,6 +108,8 @@ namespace ClclModerno
                 _filterKey = key ?? "";
                 Refilter();
             };
+            _side.TypeMoved += MoveSideType;
+            _side.TypeMenuRequested += ShowSideTypeMenu;
             _side.ThemeClicked += () => { if (ThemeToggleRequested != null) ThemeToggleRequested(); };
             _side.StatusClicked += () => { if (PauseToggleRequested != null) PauseToggleRequested(); UpdateSidebar(); };
             UpdateSidebar();
@@ -448,7 +450,7 @@ namespace ClclModerno
             _side.SettingsPage = _settingsPage;
             _side.ShowFilters = _tabs.Selected == TabHistory && !IsBrowsingHistoryFolder;
             int history = _store.History.Count(h => !h.IsEmojiOrSymbol);
-            _side.Counts = new[] { history, _store.Templates.Count, -1, -1 };
+            _side.Counts = new[] { -1, -1, -1, -1 }; // sem números ao lado dos itens
             _side.PinnedCount = _store.History.Count(h => h.Pinned && !h.IsEmojiOrSymbol);
             _side.FilterKey = _filterKey;
             _side.Paused = _store.Settings.Paused;
@@ -460,6 +462,95 @@ namespace ClclModerno
             _header.ShowBack = _embedded != null;
             _header.Caption = I18n.T("Configurações");
             _header.Invalidate();
+        }
+
+        // ---------- tipos da lateral: ordem alfabética por padrão, personalizável ----------
+        static string SideTypeName(string key) { return I18n.T(ClipTypes.Filters.First(f => f[0] == key)[1]); }
+
+        /// <summary>Todos os tipos na ordem da lateral; Value = oculto.</summary>
+        List<KeyValuePair<string, bool>> SideTypeOrder()
+        {
+            var keys = ClipTypes.Filters.Select(f => f[0]).Where(k => k != "").ToList();
+            var result = new List<KeyValuePair<string, bool>>();
+            foreach (var token in (_store.Settings.SideTypes ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                bool hidden = token.StartsWith("-");
+                string key = hidden ? token.Substring(1) : token;
+                if (keys.Contains(key) && !result.Any(r => r.Key == key)) result.Add(new KeyValuePair<string, bool>(key, hidden));
+            }
+            // tipos ainda não personalizados entram em ordem alfabética (no idioma atual)
+            var cmp = StringComparer.Create(System.Globalization.CultureInfo.CurrentUICulture, true);
+            foreach (var key in keys.Where(k => !result.Any(r => r.Key == k)).OrderBy(SideTypeName, cmp))
+                result.Add(new KeyValuePair<string, bool>(key, false));
+            return result;
+        }
+
+        void SaveSideTypeOrder(List<KeyValuePair<string, bool>> order)
+        {
+            _store.Settings.SideTypes = string.Join(",", order.Select(o => (o.Value ? "-" : "") + o.Key).ToArray());
+            if (DataChanged != null) DataChanged();
+            Refilter(true);
+        }
+
+        /// <summary>Arrastou um tipo: muda a posição dele entre os visíveis.</summary>
+        void MoveSideType(string key, int visibleIndex)
+        {
+            var order = SideTypeOrder();
+            var item = order.FirstOrDefault(o => o.Key == key);
+            if (item.Key == null) return;
+            order.Remove(item);
+            var visible = order.Where(o => !o.Value).ToList();
+            int insertAt = visibleIndex >= visible.Count ? order.Count : order.IndexOf(visible[Math.Max(0, visibleIndex)]);
+            order.Insert(insertAt, item);
+            SaveSideTypeOrder(order);
+        }
+
+        void ShowSideTypeMenu(string key, Point screen)
+        {
+            _menu.Items.Clear();
+            var order = SideTypeOrder();
+            var visible = order.Where(o => !o.Value).ToList();
+            int pos = key == null ? -1 : visible.FindIndex(o => o.Key == key);
+            if (key != null)
+            {
+                Add(_menu.Items, I18n.T("Mover para cima"), () => MoveSideType(key, pos - 1));
+                _menu.Items[_menu.Items.Count - 1].Enabled = pos > 0;
+                Add(_menu.Items, I18n.T("Mover para baixo"), () => MoveSideType(key, pos + 1));
+                _menu.Items[_menu.Items.Count - 1].Enabled = pos >= 0 && pos < visible.Count - 1;
+                Add(_menu.Items, I18n.F("Ocultar “{0}”", SideTypeName(key)), () =>
+                {
+                    var o = SideTypeOrder();
+                    int i = o.FindIndex(x => x.Key == key);
+                    if (i >= 0) o[i] = new KeyValuePair<string, bool>(key, true);
+                    if (_filterKey == key) _filterKey = "";
+                    SaveSideTypeOrder(o);
+                });
+                _menu.Items.Add(new ToolStripSeparator());
+            }
+            var show = new ToolStripMenuItem(I18n.T("Tipos exibidos"));
+            foreach (var o in order)
+            {
+                var k = o.Key;
+                var mi = new ToolStripMenuItem(SideTypeName(k)) { Checked = !o.Value, CheckOnClick = false };
+                mi.Click += (s, e) =>
+                {
+                    var cur = SideTypeOrder();
+                    int i = cur.FindIndex(x => x.Key == k);
+                    if (i >= 0) cur[i] = new KeyValuePair<string, bool>(k, !cur[i].Value);
+                    if (cur[i].Value && _filterKey == k) _filterKey = "";
+                    SaveSideTypeOrder(cur);
+                };
+                show.DropDownItems.Add(mi);
+            }
+            StyleDropDown(show);
+            _menu.Items.Add(show);
+            Add(_menu.Items, I18n.T("Ordem alfabética (mostrar todos)"), () =>
+            {
+                _store.Settings.SideTypes = "";
+                if (DataChanged != null) DataChanged();
+                Refilter(true);
+            });
+            _menu.Show(screen);
         }
 
         /// <summary>Ferramentas da barra superior para o item selecionado.</summary>
@@ -1151,9 +1242,10 @@ namespace ClclModerno
                     _chips.SetSelectedSilently(Math.Max(0, _chipKeys.IndexOf(_filterKey)));
                     _chips.UpdateHeight();
                     string fk = _filterKey;
-                    if (fk != "" && fk != WorkspaceSidebar.PinnedKey && !counts.ContainsKey(fk)) fk = _filterKey = ""; // tipo sem itens: volta a mostrar tudo
-                    _side.Types = ClipTypes.Filters.Where(f => f[0] != "" && counts.ContainsKey(f[0]))
-                        .Select(f => new SideType { Key = f[0], Name = I18n.T(f[1]), Color = ClipTypes.FilterColor(f[0]), Count = counts[f[0]] }).ToList();
+                    var order = SideTypeOrder();
+                    if (fk != "" && fk != WorkspaceSidebar.PinnedKey && order.Any(o => o.Key == fk && o.Value)) fk = _filterKey = ""; // tipo oculto: volta a mostrar tudo
+                    _side.Types = order.Where(o => !o.Value)
+                        .Select(o => new SideType { Key = o.Key, Name = SideTypeName(o.Key), Color = ClipTypes.FilterColor(o.Key), Count = counts.ContainsKey(o.Key) ? counts[o.Key] : 0 }).ToList();
                     var hist = all.Where(h => fk == "" || (fk == WorkspaceSidebar.PinnedKey ? h.Pinned : h.Type.Filter == fk)).Cast<object>().ToList();
                     int total = _store.History.Count(h => !h.IsEmojiOrSymbol), pinned = _store.History.Count(h => h.Pinned && !h.IsEmojiOrSymbol);
                     _heading.Title = I18n.T("Histórico");

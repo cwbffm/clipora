@@ -296,35 +296,7 @@ namespace ClclModerno
             return string.Join(" · ", parts);
         }
 
-        /// <summary>Bloco do tipo (34 px): fundo tingido pela cor do tipo e o símbolo dele; imagens e cores mostram a miniatura.</summary>
-        static void DrawTypeTile(Graphics g, ClipItem it, ClipType type, Rectangle box)
-        {
-            string f = type.Filter ?? "";
-            if (it.Kind == ClipKind.Image || !type.Swatch.IsEmpty)
-            {
-                ClipTypes.DrawIcon(g, it, type, box);
-                return;
-            }
-            Color c = f == "texto" ? Theme.Text : type.Color;
-            using (var path = WStyle.Round(new RectangleF(box.X + 0.5f, box.Y + 0.5f, box.Width - 1, box.Height - 1), Theme.Sf(10)))
-            {
-                using (var b = new SolidBrush(f == "texto" ? (Theme.IsDark ? Color.FromArgb(15, 255, 255, 255) : Color.FromArgb(12, 0, 0, 0)) : Color.FromArgb(Theme.IsDark ? 36 : 30, c))) g.FillPath(b, path);
-                using (var pen = new Pen(WStyle.Hairline, 1f)) g.DrawPath(pen, path);
-            }
-            string glyph;
-            switch (f)
-            {
-                case "texto": glyph = "Aa"; break;
-                case "codigo": glyph = "</>"; break;
-                case "link": glyph = "↗"; break;
-                case "email": glyph = "@"; break;
-                case "sensivel": glyph = "•••"; break;
-                case "imagem": glyph = "▣"; break;
-                default: glyph = "◧"; break;
-            }
-            Color ink = f == "texto" ? Theme.Blend(Theme.Text, Theme.SubText, 0.2f) : Theme.IsDark ? Theme.Blend(c, Color.White, 0.35f) : Theme.Blend(c, Color.Black, 0.25f);
-            TextRenderer.DrawText(g, glyph, WStyle.Font(12f, true), box, ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-        }
+        static void DrawTypeTile(Graphics g, ClipItem it, ClipType type, Rectangle box) { WStyle.TypeTile(g, it, type, box); }
 
         void HistoryColumns(Graphics g, Rectangle r, ClipItem it)
         {

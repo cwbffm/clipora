@@ -130,11 +130,18 @@ namespace ClclModerno
                 }
                 if (_searchWrap != null && _searchControl != null && !_searchWrap.IsDisposed && !_searchControl.IsDisposed)
                 {
-                    int targetW = Math.Max(Theme.S(150), (int)Math.Round(ClientSize.Width * 0.72));
-                    int desiredX = (ClientSize.Width - targetW) / 2;
-                    int localX = Math.Max(0, desiredX - _searchWrap.Left);
-                    int maxW = Math.Max(Theme.S(80), _searchWrap.Width - localX);
-                    _searchControl.SetBounds(localX, Theme.S(2), Math.Min(targetW, maxW), _searchControl.Height);
+                    // busca na largura do menu, como no design (o contêiner começa depois da margem de ícones: puxa para a borda)
+                    // largura fixa (não depende do tamanho do menu, para não realimentar o layout)
+                    var host = Items.OfType<ToolStripControlHost>().FirstOrDefault(h => h.Control == _searchWrap);
+                    if (host != null && _searchWrap.Parent == this)
+                    {
+                        int natural = _searchWrap.Left - host.Margin.Left;
+                        int marginLeft = Theme.S(4) - natural;
+                        if (marginLeft < 0 && host.Margin.Left != marginLeft)
+                            host.Margin = new Padding(marginLeft, host.Margin.Top, 0, host.Margin.Bottom);
+                    }
+                    int localX = Theme.S(4);
+                    _searchControl.SetBounds(localX, Theme.S(2), Math.Max(Theme.S(80), _searchWrap.Width - localX * 2), _searchControl.Height);
                 }
                 if (_footer == null) return;
                 int y = FooterBarTop + (FooterBarH - _footer.Height) / 2;
@@ -144,7 +151,6 @@ namespace ClclModerno
             protected override void OnPaint(PaintEventArgs e)
             {
                 base.OnPaint(e);
-                Theme.DrawTopAccentGlow(e.Graphics, Width, 0);
                 if (!AllowResize) return;
                 var state = e.Graphics.Save();
                 Theme.Smooth(e.Graphics);
@@ -155,10 +161,9 @@ namespace ClclModerno
                     e.Graphics.DrawLine(Theme.PenOf(Backdrop == null ? Theme.Border : Color.FromArgb(Theme.IsDark ? 34 : 60, Theme.IsDark ? Color.White : Color.Black)), 1, barTop, Width - 2, barTop);
                 }
                 var r = Grip;
-                Theme.FillAndDrawRound(e.Graphics, Theme.Surface, Theme.Border, r, Theme.Sf(8));
-                Theme.FillAndDrawRound(e.Graphics, Theme.Surface, Theme.Border, MoveGrip, Theme.Sf(8));
-                Theme.Glyph(e.Graphics, "\uE7C2", MoveGrip, Theme.SubText, Theme.IconSmall);
-                using (var pen = new Pen(Theme.AccentText, Theme.Sf(1.6f)))
+                // alças de mover e redimensionar só com o ícone (sem caixa), como os botões do rodapé
+                Theme.Glyph(e.Graphics, "\uE7C2", MoveGrip, Theme.Faint, Theme.IconSmall);
+                using (var pen = new Pen(Theme.Faint, Theme.Sf(1.6f)))
                 {
                     pen.StartCap = pen.EndCap = System.Drawing.Drawing2D.LineCap.Round;
                     int x = r.Right - Theme.S(8), y = r.Bottom - Theme.S(8), arm = Theme.S(9);
@@ -408,7 +413,7 @@ namespace ClclModerno
                 if (tag == "sep")
                 {
                     int y = e.Item.Height / 2;
-                    e.Graphics.DrawLine(Theme.PenOf(Theme.Border), Theme.S(8), y, e.Item.Width - Theme.S(8), y);
+                    using (var pen = new Pen(WStyle.Hairline, 1f)) e.Graphics.DrawLine(pen, Theme.S(14), y, e.Item.Width - Theme.S(14), y);
                     return;
                 }
                 var item = e.Item as MenuRow;
@@ -421,19 +426,20 @@ namespace ClclModerno
                 var bounds = new Rectangle(Point.Empty, e.Item.Bounds.Size);
                 int inset = Math.Max(1, Theme.S(3));
                 if (owner != null) bounds.Height = Math.Min(bounds.Height, Math.Max(0, owner.FooterTop - e.Item.Bounds.Top));
-                var row = Rectangle.Inflate(bounds, -Theme.S(8), -inset);
+                var row = Rectangle.Inflate(bounds, -Theme.S(6), -Math.Max(1, Theme.S(1)));
                 if (row.Width <= 0 || row.Height <= 0) return;
 
                 var state = e.Graphics.Save();
                 Theme.Smooth(e.Graphics);
                 e.Graphics.SetClip(bounds, CombineMode.Intersect);
-                float radius = Math.Min(Theme.Sf(7), row.Height / 2f);
+                float radius = Math.Min(Theme.Sf(10), row.Height / 2f);
                 bool danger = item != null && item.IsDanger;
 
                 if (active)
                 {
-                    Color fill = danger ? Color.FromArgb(Theme.IsDark ? 48 : 26, Theme.Danger) : Theme.Glass ? Color.FromArgb(46, Theme.Accent) : Theme.Selected;
-                    Color border = danger ? Color.FromArgb(145, Theme.Danger) : Color.FromArgb(hovered ? 165 : 135, Theme.Accent);
+                    // seleção do design: tinta do destaque (16%) com contorno fino (38%)
+                    Color fill = danger ? Color.FromArgb(Theme.IsDark ? 48 : 26, Theme.Danger) : Theme.Glass ? Color.FromArgb(41, Theme.Accent) : Theme.Selected;
+                    Color border = danger ? Color.FromArgb(145, Theme.Danger) : Color.FromArgb(hovered ? 110 : 97, Theme.Accent);
                     Theme.FillAndDrawRound(e.Graphics, fill, border, row, radius);
                 }
                 else
@@ -457,9 +463,18 @@ namespace ClclModerno
             {
                 var row = e.Item as MenuRow;
                 if (row == null || e.Image == null) { base.OnRenderItemImage(e); return; }
+                if (row.ClipLabel != null) return; // linhas do histórico: número e bloco do tipo desenhados com o texto
                 var icon = e.ImageRectangle;
                 icon.X = Theme.S(19);
                 icon.Y = (e.Item.Height - icon.Height) / 2;
+                // bloco de 26 px atrás do ícone (submenus e comandos), como no design
+                int tile = Math.Min(Theme.S(26), e.Item.Height - Theme.S(6));
+                var tr = new RectangleF(icon.X + (icon.Width - tile) / 2f, (e.Item.Height - tile) / 2f, tile, tile);
+                var st = e.Graphics.Save();
+                Theme.Smooth(e.Graphics);
+                using (var path = WStyle.Round(tr, Theme.Sf(8)))
+                using (var b = new SolidBrush(Theme.IsDark ? Color.FromArgb(15, 255, 255, 255) : Color.FromArgb(12, 0, 0, 0))) e.Graphics.FillPath(b, path);
+                e.Graphics.Restore(st);
                 base.OnRenderItemImage(new ToolStripItemImageRenderEventArgs(e.Graphics, e.Item, e.Image, icon));
             }
 
@@ -469,9 +484,46 @@ namespace ClclModerno
                 bool isShortcut = mi != null && !string.IsNullOrEmpty(mi.ShortcutKeyDisplayString) && e.Text == mi.ShortcutKeyDisplayString;
                 var row = mi as MenuRow;
                 bool activeRow = row != null && (row.Selected || row.PointerOver);
+                if ((e.Item.Tag as string) == "caption" && !(e.Item is ToolStripMenuItem))
+                {
+                    // título de seção em maiúsculas espaçadas (HISTÓRICO, MODELOS…)
+                    WorkspaceSidebar.DrawSpaced(e.Graphics, e.Text.ToUpper(System.Globalization.CultureInfo.CurrentUICulture), WStyle.Font(10.5f, true), Theme.Faint,
+                        new Rectangle(Theme.S(10), 0, Math.Max(1, e.Item.Width - Theme.S(14)), e.Item.Height));
+                    return;
+                }
                 if ((e.Item.Tag as string) == "caption" || isShortcut) e.TextColor = activeRow ? Theme.AccentText : Theme.SubText;
                 else if (row != null && row.IsDanger) e.TextColor = Theme.Danger;
                 else e.TextColor = e.Item.Enabled ? Theme.Text : Theme.Faint;
+                if (row != null && row.ClipLabel != null && row.Tag is ClipItem)
+                {
+                    // linha do design: número (20 px), bloco do tipo (26 px), texto e fixado
+                    var clip = (ClipItem)row.Tag;
+                    var g = e.Graphics;
+                    var st = g.Save();
+                    Theme.Smooth(g);
+                    int h = e.Item.Height;
+                    var badge = new RectangleF(Theme.S(16), (h - Theme.S(20)) / 2f, Theme.S(20), Theme.S(20));
+                    bool lit = activeRow && Theme.Glass;
+                    using (var path = WStyle.Round(badge, Theme.Sf(6)))
+                    using (var b = new SolidBrush(lit ? Theme.Accent : Theme.IsDark ? Color.FromArgb(18, 255, 255, 255) : Color.FromArgb(14, 0, 0, 0))) g.FillPath(b, path);
+                    TextRenderer.DrawText(g, row.ClipKey, WStyle.Font(11f, true), Rectangle.Round(badge), lit ? Theme.OnAccent : Theme.SubText,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                    int tileSize = Theme.S(26);
+                    var tileBox = new Rectangle((int)badge.Right + Theme.S(10), (h - tileSize) / 2, tileSize, tileSize);
+                    WStyle.TypeTile(g, clip, clip.Type, tileBox, 8f);
+                    g.Restore(st);
+                    int textX = tileBox.Right + Theme.S(10);
+                    int reserve = Theme.S(row.HasDropDownItems ? 26 : 12) + (row.ClipPinned ? Theme.S(20) : 0);
+                    var tb = new Rectangle(textX, 0, Math.Max(0, e.Item.Width - textX - reserve), h);
+                    TextRenderer.DrawText(g, row.ClipLabel, WStyle.Font(13f, false), tb, e.TextColor,
+                        TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                    if (row.ClipPinned)
+                    {
+                        int ps = Theme.S(13);
+                        WIcons.Draw(g, "pin", new Rectangle(e.Item.Width - Theme.S(row.HasDropDownItems ? 40 : 26), (h - ps) / 2, ps, ps), Theme.Accent);
+                    }
+                    return;
+                }
                 if (row != null && row.ClipLabel != null)
                 {
                     var bounds = e.TextRectangle;
@@ -557,7 +609,7 @@ namespace ClclModerno
             protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
             {
                 int y = e.Item.Height / 2;
-                e.Graphics.DrawLine(Theme.PenOf(Theme.Border), Theme.S(4), y, e.Item.Width - Theme.S(4), y);
+                using (var pen = new Pen(WStyle.Hairline, 1f)) e.Graphics.DrawLine(pen, Theme.S(8), y, e.Item.Width - Theme.S(8), y);
             }
 
             protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
@@ -591,6 +643,8 @@ namespace ClclModerno
         {
             Image _img;
             string _caption, _text;
+            ClipItem _clip;
+            bool _mono;
             readonly Timer _hoverDelay = new Timer { Interval = 550 };
             Action _pendingPreview;
             Action _nextImagePreview;
@@ -648,13 +702,20 @@ namespace ClclModerno
                         return;
                     }
                     var near = hoveredBounds();
-                    if (!near.IsEmpty && !string.IsNullOrWhiteSpace(item.Text)) ShowText(item.Text, near);
+                    if (!near.IsEmpty && !string.IsNullOrWhiteSpace(item.Text)) ShowText(item, near);
                 };
                 _hoverDelay.Start();
             }
 
-            void ShowText(string value, Rectangle near)
+            int ChipsH { get { return Theme.S(22) + Theme.S(10); } }
+            int HintH { get { return Theme.S(10) + Theme.S(16); } }
+            Font BodyFont { get { return _mono ? Theme.Mono : WStyle.Font(12.5f, false); } }
+
+            void ShowText(ClipItem item, Rectangle near)
             {
+                _clip = item;
+                _mono = item.Type.Filter == "codigo";
+                string value = item.Text;
                 int length = Math.Min(260, value.Length);
                 if (length < value.Length && char.IsHighSurrogate(value[length - 1])) length--;
                 _text = value.Substring(0, length).Replace("\r\n", "\n").Replace("\r", "\n").Trim();
@@ -663,11 +724,12 @@ namespace ClclModerno
                 int gap = Theme.S(8);
                 int leftRoom = near.Left - area.Left - gap, rightRoom = area.Right - near.Right - gap;
                 bool right = rightRoom >= Theme.S(280) || rightRoom >= leftRoom;
-                int width = Math.Min(Theme.S(350), right ? rightRoom : leftRoom);
+                int width = Math.Min(Theme.S(320), right ? rightRoom : leftRoom);
                 if (width < Theme.S(155)) return;
-                int textWidth = width - Theme.S(28);
-                int measured = TextRenderer.MeasureText(_text, Theme.Ui, new Size(textWidth, int.MaxValue), BodyFlags).Height;
-                int height = Math.Min(area.Height, Math.Max(Theme.S(44), Math.Min(Theme.S(132), measured + Theme.S(24))));
+                int textWidth = width - Theme.S(28) - Theme.S(24);
+                int measured = TextRenderer.MeasureText(_text, BodyFont, new Size(textWidth, int.MaxValue), BodyFlags).Height;
+                int box = Math.Max(Theme.S(40), Math.Min(Theme.S(150), measured + Theme.S(24)));
+                int height = Math.Min(area.Height, Theme.S(14) * 2 + ChipsH + box + HintH);
                 if (height <= Theme.S(24)) return;
                 Bounds = new Rectangle(right ? near.Right + gap : near.Left - gap - width,
                     Math.Max(area.Top, Math.Min(near.Top, area.Bottom - height)), width, height);
@@ -753,6 +815,7 @@ namespace ClclModerno
                 _nextImagePreview = null;
                 _pendingPreview = null;
                 _text = null;
+                _clip = null;
                 if (Visible) base.Hide();
                 if (_img != null) { _img.Dispose(); _img = null; }
             }
@@ -773,13 +836,37 @@ namespace ClclModerno
                 var g = e.Graphics;
                 g.Clear(Theme.Surface);
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                Theme.DrawRound(g, Theme.Border, new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), Theme.S(12));
+                using (var pen = new Pen(WStyle.SoftLine, 1f))
+                using (var path = WStyle.Round(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), Theme.Sf(14))) g.DrawPath(pen, path);
                 if (_text != null)
                 {
-                    Theme.FillRound(g, Theme.Accent, new RectangleF(Theme.S(6), Theme.S(12), Theme.S(2), Height - Theme.S(24)), Theme.S(1));
-                    var body = new Rectangle(Theme.S(14), Theme.S(12), Width - Theme.S(28), Height - Theme.S(24));
-                    TextRenderer.DrawText(g, _text, Theme.Ui, body, Theme.Text,
-                        BodyFlags);
+                    int tpad = Theme.S(14);
+                    int x = tpad, y = tpad, ch = Theme.S(22);
+                    if (_clip != null)
+                    {
+                        // ficha do tipo e, ao lado, programa · quando
+                        string type = WStyle.Nice(_clip.Type.Label);
+                        var tf = WStyle.Font(11.5f, true);
+                        int tw = TextRenderer.MeasureText(g, type, tf, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(18);
+                        var chip = new RectangleF(x, y, tw, ch);
+                        Color c = _clip.Type.Filter == "texto" ? Theme.SubText : _clip.Type.Color;
+                        using (var path = WStyle.Round(chip, ch / 2f))
+                        using (var b = new SolidBrush(Color.FromArgb(Theme.IsDark ? 41 : 30, c))) g.FillPath(b, path);
+                        TextRenderer.DrawText(g, type, tf, Rectangle.Round(chip), Theme.IsDark ? Theme.Blend(c, Color.White, 0.45f) : Theme.Blend(c, Color.Black, 0.3f),
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                        string meta = (string.IsNullOrEmpty(_clip.Source) ? "" : _clip.Source + " · ") + WStyle.ShortAgo(_clip.Time);
+                        Theme.Text1(g, meta, WStyle.Font(11.5f, false), Theme.SubText, new Rectangle(x + tw + Theme.S(8), y, Math.Max(1, Width - tpad - x - tw - Theme.S(8)), ch));
+                    }
+                    y += ChipsH;
+                    var tbox = new Rectangle(tpad, y, Width - tpad * 2, Height - y - tpad - HintH);
+                    using (var path = WStyle.Round(new RectangleF(tbox.X + 0.5f, tbox.Y + 0.5f, tbox.Width - 1, tbox.Height - 1), Theme.Sf(10)))
+                    {
+                        using (var b = new SolidBrush(Theme.IsDark ? Theme.Blend(Theme.Surface, Color.Black, 0.45f) : Theme.Blend(Theme.Surface, Theme.Bg, 0.6f))) g.FillPath(b, path);
+                        using (var pen = new Pen(WStyle.Hairline, 1f)) g.DrawPath(pen, path);
+                    }
+                    TextRenderer.DrawText(g, _text, BodyFont, Rectangle.Inflate(tbox, -Theme.S(12), -Theme.S(12)), Theme.Blend(Theme.Text, Theme.SubText, 0.12f), BodyFlags);
+                    Theme.Text1(g, I18n.T("Enter cola · botão direito: Colar como…"), WStyle.Font(11.5f, false), Theme.SubText,
+                        new Rectangle(tpad, Height - tpad - Theme.S(16), Width - tpad * 2, Theme.S(16)));
                     return;
                 }
                 if (_img == null) return;
