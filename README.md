@@ -18,7 +18,7 @@ O assistente permite escolher entre instalação no Windows e modo portátil. Ap
 
 ## Clipora em uso
 
-As imagens foram geradas pela interface do próprio Clipora 1.0.83, com dados fictícios.
+As imagens foram geradas pela interface do próprio Clipora, com dados fictícios.
 
 ### Salvamento automático do histórico
 
