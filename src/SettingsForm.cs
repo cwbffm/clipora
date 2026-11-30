@@ -719,13 +719,21 @@ namespace ClclModerno
                 {
                     int pad = Theme.S(12), gap = Theme.S(8), height = Theme.S(36);
                     int width = Math.Max(1, actions.ClientSize.Width - 2 * pad);
-                    int x = pad, top = pad;
-                    Action<Control, int> placeButton = (button, preferred) =>
+                    int x = pad, top = pad, rowHeight = height;
+                    Action<int> wrap = w =>
                     {
-                        int w = Math.Min(width, Theme.S(preferred));
-                        if (x > pad && x + w > pad + width) { x = pad; top += height + gap; }
-                        button.SetBounds(x, top, w, height);
+                        if (x == pad || x + w <= pad + width) return;
+                        x = pad;
+                        top += rowHeight + gap;
+                        rowHeight = height;
+                    };
+                    Action<Control, int, int> place = (control, desiredWidth, controlHeight) =>
+                    {
+                        int w = Math.Min(width, desiredWidth);
+                        wrap(w);
+                        control.SetBounds(x, top, w, controlHeight);
                         x += w + gap;
+                        rowHeight = Math.Max(rowHeight, controlHeight);
                     };
                     int switchW = Theme.S(42);
                     int autoW = Math.Min(width, TextRenderer.MeasureText(autoLabel.Text, Theme.UiBold).Width + gap + switchW);
@@ -735,40 +743,34 @@ namespace ClclModerno
                     autoLabel.SetBounds(x, top, Math.Max(1, autoW - switchW - gap), height);
                     _autoUpdate.SetBounds(x + autoW - switchW, top + Theme.S(7), switchW, Theme.S(22));
                     x += autoW + gap * 2;
-                    int checkWidth = Math.Max(Theme.S(185), TextRenderer.MeasureText(checkUpd.Text, Theme.Ui).Width + Theme.S(46));
-                    int dataWidth = Math.Max(Theme.S(165), TextRenderer.MeasureText(data.Text, Theme.Ui).Width + Theme.S(46));
-                    placeButton(checkUpd, (int)Math.Ceiling(checkWidth / Theme.Scale));
-                    placeButton(data, (int)Math.Ceiling(dataWidth / Theme.Scale));
-                    top += height;
+
+                    Action<DarkButton, int, int> placeButton = (button, minimum, padding) =>
+                        place(button, Math.Max(Theme.S(minimum), TextRenderer.MeasureText(button.Text, Theme.Ui).Width + Theme.S(padding)), height);
+                    placeButton(checkUpd, 165, 42);
                     bool hasStatus = !string.IsNullOrWhiteSpace(updateStatus.Text);
                     updateStatus.Visible = hasStatus;
                     if (hasStatus)
                     {
-                        int statusHeight = Math.Max(Theme.S(20), TextRenderer.MeasureText(updateStatus.Text, Theme.Small,
-                            new Size(width, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + Theme.S(4));
-                        top += gap;
-                        updateStatus.SetBounds(pad, top, width, statusHeight);
-                        top += statusHeight;
+                        int statusWidth = Math.Min(width, TextRenderer.MeasureText(updateStatus.Text, Theme.Small).Width + Theme.S(12));
+                        int statusHeight = TextRenderer.MeasureText(updateStatus.Text, Theme.Small,
+                            new Size(Math.Max(1, statusWidth - Theme.S(4)), int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
+                        updateStatus.TextAlign = ContentAlignment.MiddleLeft;
+                        place(updateStatus, statusWidth, Math.Max(height, statusHeight + Theme.S(8)));
                     }
-                    if (installUpd.Visible || githubUpd.Visible)
-                    {
-                        x = pad;
-                        top += gap;
-                        if (installUpd.Visible) placeButton(installUpd, 190);
-                        if (githubUpd.Visible) placeButton(githubUpd, 190);
-                        top += height;
-                    }
-                    actions.Height = top + pad;
+                    if (installUpd.Visible) placeButton(installUpd, 148, 42);
+                    if (githubUpd.Visible) placeButton(githubUpd, 148, 26);
+                    placeButton(data, 148, 42);
+                    actions.Height = top + rowHeight + pad;
                     _pageHosts[6].SyncContent();
                 }
                 finally { arrangingUpdates = false; }
             };
             actions.ClientSizeChanged += (sender, e) => layoutActions();
             actions.VisibleChanged += (sender, e) => layoutActions();
-            _rebindLang.Add(layoutActions);
             updateStatus.TextChanged += (sender, e) => layoutActions();
             installUpd.VisibleChanged += (sender, e) => layoutActions();
             githubUpd.VisibleChanged += (sender, e) => layoutActions();
+            installUpd.TextChanged += (sender, e) => layoutActions();
             layoutActions();
 
             AutomaticUpdate.Package ready = null;
@@ -783,6 +785,7 @@ namespace ClclModerno
             checkUpd.Click += async (o, e) =>
             {
                 checkUpd.Enabled = installUpd.Enabled = false;
+                checkUpd.Primary = true;
                 installUpd.Visible = githubUpd.Visible = false;
                 if (ready != null) { ready.Dispose(); ready = null; }
                 installUpd.Text = I18n.T("Atualizar agora");
@@ -799,6 +802,8 @@ namespace ClclModerno
                     releaseUrl = result.DownloadUrl;
                     updateStatus.Text = I18n.F("Versão disponível: {0}.", result.LatestTag);
                     installUpd.Visible = supported && InstallUpdate != null;
+                    checkUpd.Primary = !installUpd.Visible;
+                    checkUpd.Invalidate();
                     githubUpd.Visible = true;
                 }
             };
@@ -831,7 +836,7 @@ namespace ClclModerno
                     ? I18n.F("Falha na etapa de {0}. Tente novamente ou baixe pelo GitHub.", I18n.T(failure ?? ""))
                     : I18n.T("Instalador verificado. Salve outras alterações em Configurações antes de reiniciar.");
             };
-            _rebindLang.Add(() => checkUpd.Text = I18n.T("Verificar atualizações"));
+            _rebindLang.Add(() => { checkUpd.Text = I18n.T("Verificar atualizações"); githubUpd.Text = I18n.T("Baixar pelo GitHub"); layoutActions(); });
             // Mantém a ordem visual fixa. Alturas variáveis só deslocam os itens seguintes.
             var aboutItems = aboutPage.Controls.Cast<Control>().OrderBy(control => control.Top).ToArray();
             bool layingOutAbout = false;
