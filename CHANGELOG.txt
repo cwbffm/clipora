@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.101
+--------------
+• Alt+C: a busca no topo também procura emojis e símbolos. Enter cola direto, sem trocar de aba.
+
 Versão 1.0.100
 --------------
 • Texto secundário (dicas, horários e atalhos) com contraste de pelo menos 4,5:1 em todos os temas.

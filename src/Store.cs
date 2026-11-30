@@ -224,6 +224,13 @@ namespace ClclModerno
         }
     }
 
+    /// <summary>Resultado injetado na busca do histórico: emoji ou símbolo que casa com o termo.</summary>
+    internal class EmojiResult : ClipItem
+    {
+        public EmojiEntry Entry;
+        public bool IsSymbol;
+    }
+
     internal class Template
     {
         public string Name = "";

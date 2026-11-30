@@ -1248,11 +1248,14 @@ namespace ClclModerno
                     _side.Types = order.Where(o => !o.Value)
                         .Select(o => new SideType { Key = o.Key, Name = SideTypeName(o.Key), Color = ClipTypes.FilterColor(o.Key), Count = counts.ContainsKey(o.Key) ? counts[o.Key] : 0 }).ToList();
                     var hist = all.Where(h => fk == "" || (fk == WorkspaceSidebar.PinnedKey ? h.Pinned : h.Type.Filter == fk)).Cast<object>().ToList();
+                    int historyCount = hist.Count;
+                    // busca também emojis e símbolos: resultados injetados ao fim da lista, só quando há termo
+                    if (words.Length > 0) hist.AddRange(EmojiSymbolHits(q));
                     int total = _store.History.Count(h => !h.IsEmojiOrSymbol), pinned = _store.History.Count(h => h.Pinned && !h.IsEmojiOrSymbol);
                     _heading.Title = I18n.T("Histórico");
                     string filterName = fk == "" ? null : fk == WorkspaceSidebar.PinnedKey ? I18n.T("Itens fixados") : I18n.T(ClipTypes.Filters.First(f => f[0] == fk)[1]);
-                    _heading.Subtitle = filterName != null ? I18n.F("{0} de {1} itens · {2}", hist.Count, total, filterName)
-                        : words.Length > 0 ? I18n.F("{0} de {1} itens", hist.Count, total)
+                    _heading.Subtitle = filterName != null ? I18n.F("{0} de {1} itens · {2}", historyCount, total, filterName)
+                        : words.Length > 0 ? I18n.F("{0} de {1} itens", historyCount, total)
                         : I18n.F("{0} itens · {1} fixados", total, pinned);
                     _history.EmptyTitle = I18n.T(words.Length > 0 || fk != "" ? "Nada encontrado" : "Nada copiado ainda");
                     _history.EmptyText = words.Length > 0 || fk != "" ? "" : I18n.T("Tudo o que você copiar (Ctrl+C) aparece aqui.");
@@ -1291,6 +1294,24 @@ namespace ClclModerno
             UpdateBadges();
             UpdateFooter();
             SyncPreview();
+        }
+
+        /// <summary>Emojis e símbolos que casam com o termo, como itens injetados na busca.</summary>
+        List<EmojiResult> EmojiSymbolHits(string q)
+        {
+            var result = new List<EmojiResult>();
+            if (string.IsNullOrWhiteSpace(q)) return result;
+            int tone = _store.Settings.SkinTone;
+            try
+            {
+                EmojiData.Load();
+                foreach (var e in EmojiData.Search(q, tone))
+                    result.Add(new EmojiResult { Kind = ClipKind.Text, Text = e.Char, Source = e.Label ?? "", Entry = e, IsSymbol = false, Time = DateTime.Now });
+                foreach (var e in SymbolData.Search(q))
+                    result.Add(new EmojiResult { Kind = ClipKind.Text, Text = e.Char, Source = e.Label ?? "", Entry = e, IsSymbol = true, Time = DateTime.Now });
+            }
+            catch { }
+            return result;
         }
 
         List<EmojiSection> _catalogSections = new List<EmojiSection>();
@@ -1413,8 +1434,8 @@ namespace ClclModerno
             else if (id == "newfolder") NewFolder();
         }
 
-        List<ClipItem> MultiItems() { return _history.Multi.OfType<ClipItem>().ToList(); }
-        bool HasMulti { get { return _tabs.Selected == TabHistory && _history.Multi.Count > 1; } }
+        List<ClipItem> MultiItems() { return _history.Multi.OfType<ClipItem>().Where(x => !(x is EmojiResult)).ToList(); }
+        bool HasMulti { get { return _tabs.Selected == TabHistory && _history.Multi.Count > 1 && MultiItems().Count > 1; } }
 
         /// <summary>Clique num item: garante que o painel lateral esteja aberto.</summary>
         void EnsurePreview()

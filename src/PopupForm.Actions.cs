@@ -330,6 +330,9 @@ namespace ClclModerno
             if (t >= TabEmoji) { var e = _grid.SelectedEmoji; if (e != null) ChooseEmoji(e, mode); return; }
             if (t == TabHistory)
             {
+                // emoji/símbolo injetado pela busca: cola pelo mesmo caminho da aba Emojis
+                var emojiResult = _history.SelectedItem as EmojiResult;
+                if (emojiResult != null && emojiResult.Entry != null && !HasMulti) { ChooseEmoji(emojiResult.Entry, mode); return; }
                 if (HasMulti)
                 {
                     string joined = _store.Join(MultiItems());

@@ -226,6 +226,8 @@ namespace ClclModerno
             var it = (ClipItem)o;
             var type = it.Type;
             DrawListRow(g, r, sel, hover);
+            var emojiResult = it as EmojiResult;
+            if (emojiResult != null) { DrawEmojiResultRow(g, r, emojiResult, sel); return; }
             if (Theme.Compact)
             {
                 Theme.Text1(g, (index + 1).ToString(), WStyle.Font(11.5f, false), Theme.SubText,
@@ -266,6 +268,28 @@ namespace ClclModerno
             int mid = r.Top + r.Height / 2;
             Theme.Text1(g, it.Preview, WStyle.Font(13.5f, sel), Theme.Text, new Rectangle(x, mid - Theme.S(19), textW, Theme.S(19)));
             Theme.Text1(g, RowMeta(it, type), WStyle.Font(12f, false), Theme.SubText, new Rectangle(x, mid + Theme.S(1), textW, Theme.S(18)));
+        }
+
+        /// <summary>Linha de emoji/símbolo injetado pela busca do histórico.</summary>
+        void DrawEmojiResultRow(Graphics g, Rectangle r, EmojiResult it, bool sel)
+        {
+            int x = r.Left + Theme.S(8);
+            int tile = Theme.S(34);
+            var tileBox = new Rectangle(x + Theme.S(22), r.Top + (r.Height - tile) / 2, tile, tile);
+            int right = r.Right - Theme.S(12);
+            int mid = r.Top + r.Height / 2;
+            string kind = I18n.T(it.IsSymbol ? "Símbolo" : "Emoji");
+            var kf = WStyle.Font(12f, false);
+            int kindW = TextRenderer.MeasureText(g, kind, kf, Size.Empty, TextFormatFlags.NoPadding).Width;
+            Theme.Text1(g, kind, kf, Theme.SubText, new Rectangle(right - kindW - Theme.S(3), r.Top, kindW + Theme.S(6), r.Height), TextFormatFlags.NoPadding);
+            right -= kindW + Theme.S(12);
+            if (it.Entry != null) EmojiData.Draw(g, it.Entry, tileBox);
+            else Theme.Text1(g, it.Text, WStyle.Font(16f, false), Theme.Text, tileBox, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            int textW = Math.Max(1, right - tileBox.Right - Theme.S(12));
+            int textX = tileBox.Right + Theme.S(12);
+            string label = string.IsNullOrEmpty(it.Source) ? it.Text : it.Source;
+            Theme.Text1(g, label, WStyle.Font(13.5f, sel), Theme.Text, new Rectangle(textX, mid - Theme.S(19), textW, Theme.S(19)));
+            Theme.Text1(g, it.Text, WStyle.Font(12f, false), Theme.SubText, new Rectangle(textX, mid + Theme.S(1), textW, Theme.S(18)), TextFormatFlags.NoPadding);
         }
 
         /// <summary>Origem e detalhe do item (sem o horário, que fica à direita).</summary>
