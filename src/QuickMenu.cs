@@ -699,6 +699,7 @@ namespace ClclModerno
             if (shortcut.Length > 0) mi.ShortcutKeyDisplayString = shortcut;
             // mesmo pop-up do histórico, não o tooltip nativo
             mi.AutoToolTip = false;
+            mi.ToolTipText = null;
             string tipText = t.Text ?? "";
             mi.MouseEnter += (s, e) => _tip.QueueText(tipText, mi, () => TemplateBounds(mi));
             mi.MouseLeave += (s, e) => _tip.Hide();
@@ -763,6 +764,9 @@ namespace ClclModerno
                     children = new List<KeyValuePair<string, Template>>();
                     folders.Add(name, children);
                     var folder = Sub(name, Theme.GFolder);
+                    // pasta com o mesmo quadradinho de ícone dos modelos e do histórico (antes era só o traço)
+                    folder.Image = Glyph(Theme.GFolder, Theme.AccentText, true);
+                    folder.ImageScaling = ToolStripItemImageScaling.None;
                     root.DropDownItems.Add(folder);
                     var branch = children;
                     PopulateOnOpening(folder, () => PopulateTemplateFolder(folder, branch));
@@ -1033,6 +1037,14 @@ namespace ClclModerno
             dd.Opening += (s, e) => { dd.BackColor = Theme.Surface; dd.ForeColor = Theme.Text; if (dd.IsHandleCreated) Native.ApplyFrame(dd.Handle, Theme.IsDark, true); };
             dd.Opened += (s, e) => { if (dd.IsHandleCreated) Native.ApplyFrame(dd.Handle, Theme.IsDark, true); };
             dd.Closed += (sender, e) => QueueHistoryRefresh();
+            // Submenus (Mais histórico, Modelos, pastas) seguem a mesma regra do menu principal: troca de foco do
+            // Windows não os fecha. Sem isto, o pop-up de prévia ao passar o mouse derrubava o submenu e o usuário
+            // voltava para o menu principal.
+            dd.Closing += (sender, e) =>
+            {
+                if (_reopening || _allowClose || !IsOpen) return;
+                if (e.CloseReason == ToolStripDropDownCloseReason.AppFocusChange) e.Cancel = true;
+            };
         }
 
         ToolStripLabel Caption(string text)

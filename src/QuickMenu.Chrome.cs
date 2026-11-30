@@ -619,7 +619,9 @@ namespace ClclModerno
             }
             public PreviewTip()
             {
-                FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; TopMost = true;
+                // "sempre no topo" vem do WS_EX_TOPMOST em CreateParams. A propriedade TopMost do WinForms chama
+                // SetWindowPos sem SWP_NOACTIVATE: o pop-up roubava o foco e o Windows fechava o submenu aberto.
+                FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
                 _hoverDelay.Tick += (sender, e) =>
                 {
                     _hoverDelay.Stop();
