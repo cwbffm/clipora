@@ -218,7 +218,7 @@ namespace ClclModerno
             {
                 bool primary = sp.Length > 2 && sp[2] == "p";
                 string label = I18n.T(sp[1]) + (primary && sp[0] == "paste" ? "  ·  Enter" : "");
-                var b = new DarkButton { Text = label, Primary = primary, Danger = sp.Length > 2 && sp[2] == "d", Font = Theme.Small, Tag = "surface", DesignStyle = true };
+                var b = new DarkButton { Text = label, Primary = primary, Danger = sp.Length > 2 && sp[2] == "d", Font = Theme.Small, Tag = "surface", DesignStyle = true, Glyph = sp[0] == "paste" ? "\uE77F" : sp[0] == "plain" ? Theme.GDoc : sp[0] == "pasteas" ? "\uE81E" : "" };
                 string id = sp[0];
                 if (id == "more") b.AccessibleName = I18n.T("Mais opções do item");
                 b.Click += (s, e) => { if (ActionClicked != null) ActionClicked(id); };
@@ -385,7 +385,7 @@ namespace ClclModerno
             int x = a.X, y = a.Y + Theme.S(26), h = Theme.S(22);
             var f = WStyle.Font(11.5f, false);
             var chips = new List<KeyValuePair<string, Color>>();
-            chips.Add(new KeyValuePair<string, Color>(WStyle.Nice(typeLabel), it.Type.Filter == "texto" ? Color.Empty : it.Type.Color));
+            chips.Add(new KeyValuePair<string, Color>(WStyle.Nice(typeLabel), it.Type.Filter == "texto" ? Theme.Accent : it.Type.Color));
             if (!string.IsNullOrEmpty(it.Source)) chips.Add(new KeyValuePair<string, Color>(it.Source, Color.Empty));
             chips.Add(new KeyValuePair<string, Color>(PopupForm.TimeAgo(it.Time), Color.Empty));
             foreach (var chip in chips)

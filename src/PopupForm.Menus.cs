@@ -228,12 +228,10 @@ namespace ClclModerno
             DrawListRow(g, r, sel, hover);
             if (Theme.Compact)
             {
-                Color railCol = !type.Swatch.IsEmpty ? type.Swatch : type.Color;
-                float railH = Math.Max(Theme.S(8), r.Height - Theme.S(10));
-                Theme.FillRound(g, Color.FromArgb(sel || hover ? 255 : 210, railCol),
-                    new RectangleF(r.Left + Theme.S(1), r.Top + (r.Height - railH) / 2f, Theme.Sf(3.5f), railH), Theme.Sf(2f));
-                var icon = Theme.S(22);
-                ClipTypes.DrawIcon(g, it, type, new Rectangle(r.Left + Theme.S(11), r.Top + (r.Height - icon) / 2, icon, icon));
+                Theme.Text1(g, (index + 1).ToString(), WStyle.Font(11.5f, false), Theme.SubText,
+                    new Rectangle(r.Left + Theme.S(7), r.Top, Theme.S(23), r.Height), TextFormatFlags.Right);
+                int compactTile = Math.Min(Theme.S(24), r.Height - Theme.S(4));
+                if (compactTile > 0) DrawTypeTile(g, it, type, new Rectangle(r.Left + Theme.S(38), r.Top + (r.Height - compactTile) / 2, compactTile, compactTile));
                 HistoryColumns(g, r, it);
                 return;
             }
@@ -250,7 +248,7 @@ namespace ClclModerno
             var tf = WStyle.Font(12f, false);
             int timeW = TextRenderer.MeasureText(g, when, tf, Size.Empty, TextFormatFlags.NoPadding).Width;
             int right = r.Right - Theme.S(12);
-            Theme.Text1(g, when, tf, Theme.Faint, new Rectangle(right - timeW, r.Top, timeW + 2, r.Height));
+            Theme.Text1(g, when, tf, Theme.SubText, new Rectangle(right - timeW - Theme.S(3), r.Top, timeW + Theme.S(6), r.Height), TextFormatFlags.NoPadding);
             right -= timeW + Theme.S(12);
             bool isDir = it.Kind == ClipKind.Files && it.HasLocalDir;
             if (isDir)
@@ -300,7 +298,7 @@ namespace ClclModerno
 
         void HistoryColumns(Graphics g, Rectangle r, ClipItem it)
         {
-            int name = r.Left + Theme.S(40), time = r.Right - Theme.S(59);
+            int name = r.Left + Theme.S(71), time = r.Right - Theme.S(59);
             bool pinned = it != null && it.Pinned;
             bool isDir = it != null && it.Kind == ClipKind.Files && it.HasLocalDir;
             int end = time - Theme.S((pinned ? 22 : 8) + (isDir ? 18 : 0));
@@ -316,15 +314,20 @@ namespace ClclModerno
             if (pinned) Theme.Glyph(g, Theme.GPin, new Rectangle(time - Theme.S(isDir ? 34 : 18), r.Y, Theme.S(14), r.Height), Theme.Pin);
         }
 
-        /// <summary>Fundo da linha: seleção com tinta do destaque e contorno fino; passar o mouse clareia (sem divisórias).</summary>
+        /// <summary>Fundo da linha: seleção com tinta do destaque e contorno fino, com divisórias discretas nas linhas inativas.</summary>
         static void DrawListRow(Graphics g, Rectangle r, bool sel, bool hover)
         {
             var row = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1f, r.Height - 1f);
-            if (!sel && !hover) return;
+            if (!sel && !hover)
+            {
+                if (r.Width > Theme.S(78))
+                    g.DrawLine(Theme.PenOf(WStyle.Hairline), r.Left + Theme.S(36), r.Bottom - 1, r.Right - Theme.S(12), r.Bottom - 1);
+                return;
+            }
             using (var path = WStyle.Round(row, Theme.Sf(11)))
             {
-                using (var b = new SolidBrush(sel ? Color.FromArgb(Theme.IsDark ? 36 : 30, Theme.Accent) : WStyle.HoverFill)) g.FillPath(b, path);
-                if (sel) using (var pen = new Pen(Color.FromArgb(Theme.IsDark ? 90 : 110, Theme.Accent), 1f)) g.DrawPath(pen, path);
+                using (var b = new SolidBrush(sel ? Color.FromArgb(Theme.IsDark ? 43 : 35, Theme.Accent) : WStyle.HoverFill)) g.FillPath(b, path);
+                if (sel) using (var pen = new Pen(Color.FromArgb(135, Theme.Accent), 1f)) g.DrawPath(pen, path);
             }
         }
 

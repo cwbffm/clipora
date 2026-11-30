@@ -593,8 +593,8 @@ namespace ClclModerno
         {
             int left = Theme.S(_toolbar ? 33 : 40);
             int right = Theme.S(14);
-            if (_panelStyle && ShowShortcutBadge && !Box.Focused && Box.TextLength == 0 && Width > Theme.S(_toolbar ? 200 : 260))
-                right = Theme.S(64);
+            if (_panelStyle && ShowShortcutBadge && (_toolbar || !Box.Focused) && Box.TextLength == 0 && Width > Theme.S(_toolbar ? 200 : 260))
+                right = Theme.S(_toolbar ? 72 : 64);
             Box.SetBounds(left, (Height - Box.PreferredHeight) / 2, Math.Max(1, Width - left - right), Box.PreferredHeight);
         }
 
@@ -620,14 +620,18 @@ namespace ClclModerno
                 WIcons.Draw(g, "search", new Rectangle(Theme.S(11), (Height - icon) / 2, icon, icon), Theme.Faint);
                 if (!Native.IsWindows && Box.Text.Length == 0)
                     Theme.Text1(g, Placeholder, Theme.Ui, Theme.Faint, new Rectangle(Theme.S(33), 0, Width, Height));
-                if (ShowShortcutBadge && !Box.Focused && Box.Text.Length == 0 && Width > Theme.S(200))
+                if (ShowShortcutBadge && Box.Text.Length == 0 && Width > Theme.S(200))
                 {
-                    string key = "Ctrl K";
+                    string key = "Ctrl + K";
                     var kf = WStyle.Font(11f, false);
                     int kw = TextRenderer.MeasureText(g, key, kf, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(12);
                     var kr = new RectangleF(Width - kw - Theme.S(10), (Height - Theme.S(20)) / 2f, kw, Theme.S(20));
                     using (var pen = new Pen(Theme.Blend(Box.BackColor, Theme.Text, Theme.IsDark ? 0.16f : 0.2f), 1f))
-                    using (var path = WStyle.Round(kr, Theme.Sf(6))) g.DrawPath(pen, path);
+                    using (var path = WStyle.Round(kr, Theme.Sf(6)))
+                    {
+                        g.FillPath(Theme.BrushOf(WStyle.ButtonHover), path);
+                        g.DrawPath(pen, path);
+                    }
                     TextRenderer.DrawText(g, key, kf, Rectangle.Round(kr), Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 }
                 return;

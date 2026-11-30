@@ -521,7 +521,7 @@ namespace ClclModerno
             else if (root is Label)
             {
                 root.BackColor = role == "searchCueInset" ? WStyle.SearchFill : role == "searchCue" ? Surface2 : (role == "desktopCard" || role == "desktopCardSub") ? DesktopCard : role == "surface" ? Surface : Bg;
-                root.ForeColor = role == "statusOk" ? AccentText : role == "statusErr" ? Danger : role == "sub" || role == "searchCue" || role == "desktopCardSub" ? SubText : role == "searchCueInset" ? Faint : role == "faint" ? Faint : Text;
+                root.ForeColor = role == "statusOk" ? AccentText : role == "statusErr" ? Danger : role == "sub" || role == "searchCue" || role == "desktopCardSub" ? SubText : role == "searchCueInset" ? SubText : role == "faint" ? Faint : Text;
             }
             else root.BackColor = (role == "desktopCard" || role == "desktopCardSub") ? DesktopCard : role == "surface" ? Surface : Bg;
             if (root is Form) { root.ForeColor = Text; Native.ApplyFrame(root.Handle, IsDark, root is PopupForm && !((PopupForm)root).IsMaximized); }

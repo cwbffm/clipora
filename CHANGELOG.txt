@@ -1,6 +1,10 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.92
+-------------
+• Janela principal refinada: histórico compacto numerado, divisórias discretas, busca com atalho legível e ações de colagem com ícones.
+
 Versão 1.0.91
 -------------
 • Cartão de atualizações redesenhado: versão instalada e status à esquerda, ações à direita e preferências em uma faixa separada.

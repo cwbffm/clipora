@@ -76,7 +76,7 @@ namespace ClclModerno
 
             _search.Placeholder = "Buscar…";
             _search.ShowShortcutBadge = true;
-            _search.SuppressNativeCue = true;
+            _search.SuppressNativeCue = false;
             _search.GhostBorder = true;
             _search.ToolbarStyle = true;
             _searchCue.AutoEllipsis = true;
@@ -781,7 +781,7 @@ namespace ClclModerno
             _crumb.RootName = I18n.T("Modelos");
             int t = _tabs.Selected;
             _search.Placeholder = I18n.T(t == TabHistory ? "Buscar no histórico…" : t == TabTemplates ? "Buscar em todos os modelos…" : t == TabEmoji ? "Buscar emoji (ex.: coração, risada, festa)…" : "Buscar símbolo (ex.: seta, grau, euro)…");
-            _searchCue.Text = _search.Placeholder;
+            _searchCue.Text = _search.Placeholder; if (_search.Box.IsHandleCreated) Native.SetCueBanner(_search.Box.Handle, _search.Placeholder);
             MinimumSize = new Size(MinW, MinH);
             Refilter(true);
             _preview.Rescale();
@@ -1190,7 +1190,7 @@ namespace ClclModerno
             _tplPanel.Visible = t == TabTemplates;
             _emojiPanel.Visible = t >= TabEmoji;
             _search.Placeholder = I18n.T(t == TabHistory ? "Buscar no histórico…" : t == TabTemplates ? "Buscar em todos os modelos…" : t == TabEmoji ? "Buscar emoji (ex.: coração, risada, festa)…" : "Buscar símbolo (ex.: seta, grau, euro)…");
-            _searchCue.Text = _search.Placeholder; _searchCue.Bounds = _search.Box.Bounds;
+            _searchCue.Text = _search.Placeholder; if (_search.Box.IsHandleCreated) Native.SetCueBanner(_search.Box.Handle, _search.Placeholder); _searchCue.Bounds = _search.Box.Bounds;
             _searchCue.BackColor = _search.Box.BackColor; _searchCue.ForeColor = Theme.SubText;
             _searchCue.Visible = !_search.Box.Focused && _search.Box.TextLength == 0;
             Refilter();

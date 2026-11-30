@@ -373,8 +373,22 @@ namespace ClclModerno
                     }
                 Color dink = Primary ? WStyle.OnPrimary : Danger ? Theme.Danger : Theme.Text;
                 var tr = Primary ? new Rectangle(0, 0, Width, Height - Theme.S(4)) : ClientRectangle;
-                TextRenderer.DrawText(g, Text, Primary ? WStyle.Font(13f, true) : WStyle.Font(12.5f, false), Rectangle.Inflate(tr, -Theme.S(4), 0), dink,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                var font = Primary ? WStyle.Font(13f, true) : WStyle.Font(12.5f, false);
+                var textBounds = Rectangle.Inflate(tr, -Theme.S(4), 0);
+                if (!string.IsNullOrEmpty(Glyph))
+                {
+                    int icon = Theme.S(16), gap = Theme.S(7);
+                    int textWidth = TextRenderer.MeasureText(g, Text, font, Size.Empty, TextFormatFlags.NoPadding).Width;
+                    if (icon + gap + textWidth <= textBounds.Width)
+                    {
+                        int left = textBounds.Left + (textBounds.Width - icon - gap - textWidth) / 2;
+                        Theme.Glyph(g, Glyph, new Rectangle(left, tr.Top + (tr.Height - icon) / 2, icon, icon), dink);
+                        int start = left + icon + gap;
+                        textBounds = new Rectangle(start, tr.Top, textWidth + Theme.S(2), tr.Height);
+                    }
+                }
+                TextRenderer.DrawText(g, Text, font, textBounds, dink,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
                 return;
             }
             Color bg = !Enabled ? Theme.Surface2 : Primary ? (_hover ? Theme.Accent : Theme.AccentDim) : (_hover ? Theme.Hover : Theme.Surface);
