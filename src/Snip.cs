@@ -128,7 +128,7 @@ namespace ClclModerno
         // ---------------- Alças da seleção ----------------
         Rectangle[] Handles()
         {
-            var r = _sel; int h = Px(8);
+            var r = _sel; int h = Px(9);
             int cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
             var pts = new[] { new Point(r.Left, r.Top), new Point(cx, r.Top), new Point(r.Right, r.Top), new Point(r.Right, cy),
                               new Point(r.Right, r.Bottom), new Point(cx, r.Bottom), new Point(r.Left, r.Bottom), new Point(r.Left, cy) };
@@ -165,6 +165,9 @@ namespace ClclModerno
             if (_editing != null) CommitText();
             _down = e.Location; _selAtDown = _sel;
 
+            int h = HandleAt(e.Location);
+            if (h >= 0) { _drag = Drag.Resizing; _handle = h; return; }
+
             if (_tool != null && !_sel.IsEmpty)
             {
                 var p = new PointF(e.X, e.Y);
@@ -199,8 +202,6 @@ namespace ClclModerno
                 _drag = Drag.Drawing;
                 return;
             }
-            int h = HandleAt(e.Location);
-            if (h >= 0) { _drag = Drag.Resizing; _handle = h; return; }
             if (!_sel.IsEmpty && _sel.Contains(e.Location)) { _drag = Drag.Moving; return; }
             // nova seleção
             _sel = new Rectangle(e.Location, Size.Empty);
@@ -280,9 +281,11 @@ namespace ClclModerno
                     EraseAt(new PointF(e.X, e.Y));
                     break;
                 default:
+                    int handle = hb < 0 ? HandleAt(e.Location) : -1;
                     if (hb >= 0) Cursor = Cursors.Hand;
+                    else if (handle >= 0) Cursor = HandleCursor(handle);
                     else if (_tool != null && _sel.Contains(e.Location)) Cursor = _tool == Tool.Text ? Cursors.IBeam : (_tool == Tool.Eraser ? Cursors.Hand : Cursors.Cross);
-                    else { int h = _tool == null ? HandleAt(e.Location) : -1; Cursor = h >= 0 ? HandleCursor(h) : (!_sel.IsEmpty && _tool == null && _sel.Contains(e.Location) ? Cursors.SizeAll : Cursors.Cross); }
+                    else Cursor = _tool == null && _sel.Contains(e.Location) ? Cursors.SizeAll : Cursors.Cross;
                     if (!_sel.IsEmpty && !hoverChanged && _hint == null) return;
                     break;
             }
@@ -522,18 +525,23 @@ namespace ClclModerno
             g.Restore(st);
 
             // borda e alças arredondadas modernas
-            g.DrawRectangle(Theme.PenOf(Theme.Accent, Px(1.5f) < 1 ? 1 : 1.5f), _sel.X, _sel.Y, _sel.Width - 1, _sel.Height - 1);
-            if (_tool == null)
+            g.DrawRectangle(Theme.PenOf(Theme.Accent, Px(1)), _sel.X, _sel.Y, _sel.Width - 1, _sel.Height - 1);
+            if (_drag != Drag.Creating)
                 foreach (var h in Handles())
                 {
                     g.FillEllipse(Theme.BrushOf(Color.White), h);
-                    g.DrawEllipse(Theme.PenOf(Theme.Accent, 1.5f), h);
+                    g.DrawEllipse(Theme.PenOf(Theme.Accent, Px(1.5f)), h);
                 }
 
-            // tamanho
-            var lbl = _sel.Width + " × " + _sel.Height;
-            var lblPt = new Point(_sel.X, _sel.Y - Px(26) < 0 ? _sel.Y + Px(6) : _sel.Y - Px(26));
-            Badge(g, lbl, new Point(lblPt.X + (_sel.Y - Px(26) < 0 ? Px(6) : 0), lblPt.Y));
+            var monitor = Monitor(_sel.Location);
+            int badgeY = _sel.Top - Px(30);
+            int badgeX = _sel.Left + Px(4);
+            if (badgeY < monitor.Top + Px(4))
+            {
+                badgeY = _sel.Top + Px(8);
+                badgeX += Px(4);
+            }
+            Badge(g, _sel.Width + " × " + _sel.Height, new Point(badgeX, badgeY));
 
             if (_drag == Drag.None) DrawToolbars(g);
 
@@ -549,7 +557,7 @@ namespace ClclModerno
             int toolRows = (Tools.Length + 1) / 2;
             int sepH = Px(9);
             int vw = 2 * b + gap + pad * 2;
-            int vh = (toolRows + 2) * b + (toolRows + 1) * gap + sepH + pad * 2;
+            int vh = (toolRows + 2) * b + (toolRows + 1) * gap + sepH * 2 + pad * 2;
             int vx = _sel.Right + Px(10);
             if (vx + vw > mon.Right - Px(4)) vx = _sel.Left - Px(10) - vw;
             if (vx < mon.Left + Px(4)) vx = _sel.Right - vw - Px(6);
@@ -582,7 +590,9 @@ namespace ClclModerno
             g.DrawEllipse(Theme.PenOf(Theme.Border), dotX, dotY, d, d);
 
             // desfazer e refazer lado a lado
-            int yUndo = yBot + b + gap;
+            int undoDivY = yBot + b + (gap + sepH) / 2;
+            g.DrawLine(Theme.PenOf(Theme.Border), vbar.X + Px(10), undoDivY, vbar.Right - Px(10), undoDivY);
+            int yUndo = yBot + b + gap + sepH;
             var ur = new Rectangle(vbar.X + pad, yUndo, b, b);
             Btn(g, ur, "undo", false);
             Theme.Glyph(g, "", ur, _undo.Count > 0 ? Theme.Text : Theme.Faint);
@@ -618,7 +628,8 @@ namespace ClclModerno
             int ab = Px(34), hpad = Px(6);
             var acts = new[] { new[] { "copy", I18n.T("Copiar"), "Ctrl+C" }, new[] { "ocr", I18n.T("OCR"), "O" }, new[] { "save", I18n.T("Salvar"), "Ctrl+S" }, new[] { "pin", I18n.T("Fixar"), "P" }, new[] { "close", "", "Esc" } };
             var widths = acts.Select(a => a[1].Length == 0 ? ab : TextRenderer.MeasureText(g, a[1], Theme.Ui).Width + Px(38)).ToList();
-            int hw = widths.Sum() + gap * (acts.Length - 1) + hpad * 2, hh = ab + hpad * 2;
+            int closeGap = Px(6);
+            int hw = widths.Sum() + gap * (acts.Length - 1) + hpad * 2 + closeGap, hh = ab + hpad * 2;
             int hx = Math.Max(mon.Left + Px(4), Math.Min(_sel.Right - hw, mon.Right - hw - Px(4)));
             int hy = _sel.Bottom + Px(10);
             if (hy + hh > mon.Bottom - Px(4)) hy = _sel.Top - Px(10) - hh;
@@ -629,6 +640,12 @@ namespace ClclModerno
             int x = hbar.X + hpad;
             for (int i = 0; i < acts.Length; i++)
             {
+                if (acts[i][0] == "close")
+                {
+                    int divider = x + closeGap / 2;
+                    g.DrawLine(Theme.PenOf(Theme.Border), divider, hbar.Top + Px(12), divider, hbar.Bottom - Px(12));
+                    x += closeGap;
+                }
                 var r = new Rectangle(x, hbar.Y + hpad, widths[i], ab);
                 bool primary = acts[i][0] == "copy";
                 _btns.Add(new KeyValuePair<Rectangle, string>(r, acts[i][0]));
@@ -742,7 +759,6 @@ namespace ClclModerno
             a.Pts.Add(new PointF(sel.X + sel.Width * 0.75f, sel.Y + sel.Height * 0.2f)); a.Pts.Add(new PointF(sel.X + sel.Width * 0.45f, sel.Y + sel.Height * 0.45f));
             _shapes.Add(a);
             _shapes.Add(new Shape { Kind = Tool.Rect, Color = _color, Width = 4, Rect = new RectangleF(sel.X + 30, sel.Y + 40, sel.Width * 0.38f, 60) });
-            var t = new Shape { Kind = Tool.Text, Color = _color, Width = 22, Text = "Olhe aqui!" }; t.Pts.Add(new PointF(sel.X + sel.Width * 0.55f, sel.Y + sel.Height * 0.62f)); _shapes.Add(t);
             _tool = Tool.Arrow;
             _cur = new Point(sel.Right - 40, sel.Bottom - 30);
         }
