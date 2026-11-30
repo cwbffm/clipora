@@ -793,6 +793,31 @@ namespace ClclModerno
         }
     }
 
+    /// <summary>Botão só com ícone de traço, sem moldura até passar o mouse (rodapé do Alt+C).</summary>
+    internal class QuietIconButton : PaintedControl
+    {
+        public string Icon = "";
+        public bool Danger;
+        bool _hover;
+        public QuietIconButton() { Cursor = Cursors.Hand; TabStop = false; }
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Fill.Bg(this, g, Parent != null ? Parent.BackColor : Theme.Bg);
+            Theme.Smooth(g);
+            bool hov = _hover && Enabled;
+            if (hov)
+                using (var path = WStyle.Round(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), Theme.Sf(8)))
+                using (var b = new SolidBrush(Danger ? Color.FromArgb(Theme.IsDark ? 56 : 36, Theme.Danger) : WStyle.ButtonHover)) g.FillPath(b, path);
+            Color c = !Enabled ? Color.FromArgb(Theme.IsDark ? 80 : 100, Theme.SubText) : hov ? (Danger ? Theme.Danger : Theme.Text) : Theme.SubText;
+            int s = Theme.S(Icon == "max" ? 13 : 16);
+            WIcons.Draw(g, Icon, new Rectangle((Width - s) / 2, (Height - s) / 2, s, s), c);
+        }
+    }
+
     /// <summary>Título e contagem no topo do cartão da lista (ex.: "Histórico · 60 itens · 6 fixados").</summary>
     internal class CardHeading : PaintedControl
     {

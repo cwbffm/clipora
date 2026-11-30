@@ -1,6 +1,11 @@
 CLIPORA — NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.83
+-------------
+• Alt+C refinado, mantendo o mesmo layout: “Mais histórico” mostra a quantidade num marcador discreto, Modelos e Emojis exibem os atalhos Ctrl+M e Ctrl+E e os separadores ficaram mais suaves.
+• Rodapé do Alt+C sem molduras: ícones de traço na mesma cor (a lixeira só fica vermelha ao passar o mouse) e alças de mover e redimensionar em pontinhos discretos.
+
 Versão 1.0.82
 -------------
 • Alt+C voltou ao visual anterior (o da versão 1.0.80).

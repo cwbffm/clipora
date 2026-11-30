@@ -152,18 +152,22 @@ namespace ClclModerno
                 {
                     int barTop = FooterBarTop;
                     if (Backdrop == null) e.Graphics.FillRectangle(Theme.BrushOf(Theme.Bg), 1, barTop, Width - 2, Height - barTop - 1);
-                    e.Graphics.DrawLine(Theme.PenOf(Backdrop == null ? Theme.Border : Color.FromArgb(Theme.IsDark ? 34 : 60, Theme.IsDark ? Color.White : Color.Black)), 1, barTop, Width - 2, barTop);
+                    e.Graphics.DrawLine(Theme.PenOf(Backdrop == null ? Theme.Border : Color.FromArgb(Theme.IsDark ? 22 : 40, Theme.IsDark ? Color.White : Color.Black)), Theme.S(12), barTop, Width - Theme.S(12), barTop);
                 }
+                // alças discretas, sem caixa nem cor: pontinhos para mover (esquerda) e para redimensionar (canto direito)
                 var r = Grip;
-                Theme.FillAndDrawRound(e.Graphics, Theme.Surface, Theme.Border, r, Theme.Sf(8));
-                Theme.FillAndDrawRound(e.Graphics, Theme.Surface, Theme.Border, MoveGrip, Theme.Sf(8));
-                Theme.Glyph(e.Graphics, "\uE7C2", MoveGrip, Theme.SubText, Theme.IconSmall);
-                using (var pen = new Pen(Theme.AccentText, Theme.Sf(1.6f)))
+                using (var dot = new SolidBrush(Color.FromArgb(Theme.IsDark ? 120 : 140, Theme.Faint)))
                 {
-                    pen.StartCap = pen.EndCap = System.Drawing.Drawing2D.LineCap.Round;
-                    int x = r.Right - Theme.S(8), y = r.Bottom - Theme.S(8), arm = Theme.S(9);
-                    e.Graphics.DrawLine(pen, x - arm, y - arm, x, y);
-                    e.Graphics.DrawLines(pen, new[] { new Point(x - arm + Theme.S(2), y), new Point(x, y), new Point(x, y - arm + Theme.S(2)) });
+                    float d = Theme.Sf(2.6f), step = Theme.Sf(5f);
+                    var mg = MoveGrip;
+                    float mx = mg.X + mg.Width / 2f - step / 2f, my = mg.Y + mg.Height / 2f - step;
+                    for (int col = 0; col < 2; col++)
+                        for (int row = 0; row < 3; row++)
+                            e.Graphics.FillEllipse(dot, mx + col * step - d / 2, my + row * step - d / 2, d, d);
+                    float rx = r.Right - Theme.Sf(9), ry = r.Bottom - Theme.Sf(9);
+                    for (int i = 0; i < 3; i++)
+                        for (int j = 0; j <= i; j++)
+                            e.Graphics.FillEllipse(dot, rx - j * step - d / 2, ry - (i - j) * step - d / 2, d, d);
                 }
                 e.Graphics.Restore(state);
             }
@@ -408,7 +412,8 @@ namespace ClclModerno
                 if (tag == "sep")
                 {
                     int y = e.Item.Height / 2;
-                    e.Graphics.DrawLine(Theme.PenOf(Theme.Border), Theme.S(8), y, e.Item.Width - Theme.S(8), y);
+                    using (var pen = new Pen(Color.FromArgb(Theme.IsDark ? 22 : 40, Theme.IsDark ? Color.White : Color.Black), 1f))
+                        e.Graphics.DrawLine(pen, Theme.S(14), y, e.Item.Width - Theme.S(14), y);
                     return;
                 }
                 var item = e.Item as MenuRow;
@@ -528,8 +533,29 @@ namespace ClclModerno
                     int left = row.Image != null ? Theme.S(27) + iconWidth : Theme.S(18);
                     int rightReserve = Theme.S(row.HasDropDownItems ? 32 : 18);
                     if (!string.IsNullOrEmpty(row.ShortcutKeyDisplayString)) rightReserve += Theme.S(58);
+                    if (!string.IsNullOrEmpty(row.Badge)) rightReserve += Theme.S(36);
                     var tr = new Rectangle(left, 0, Math.Max(0, e.Item.Width - left - rightReserve), row.Height);
                     TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, tr, e.TextColor, flags | TextFormatFlags.EndEllipsis);
+                    int rx = e.Item.Width - Theme.S(row.HasDropDownItems ? 32 : 14);
+                    // submenus: o Windows não desenha o atalho, então mostramos (Ctrl+M, Ctrl+E) discretamente antes da seta
+                    if (row.HasDropDownItems && !string.IsNullOrEmpty(row.ShortcutKeyDisplayString))
+                    {
+                        var sf = Theme.Small;
+                        int sw = TextRenderer.MeasureText(e.Graphics, row.ShortcutKeyDisplayString, sf, Size.Empty, TextFormatFlags.NoPadding).Width;
+                        TextRenderer.DrawText(e.Graphics, row.ShortcutKeyDisplayString, sf, new Rectangle(rx - sw, 0, sw + 2, row.Height), activeRow ? Theme.AccentText : Theme.Faint, flags);
+                        rx -= sw + Theme.S(10);
+                    }
+                    if (!string.IsNullOrEmpty(row.Badge))
+                    {
+                        var bf = Theme.BadgeFont;
+                        int bw = Math.Max(Theme.S(22), TextRenderer.MeasureText(e.Graphics, row.Badge, bf, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(12));
+                        var br = new Rectangle(rx - bw, (row.Height - Theme.S(18)) / 2, bw, Theme.S(18));
+                        var st = e.Graphics.Save();
+                        Theme.Smooth(e.Graphics);
+                        Theme.FillRound(e.Graphics, activeRow ? Color.FromArgb(Theme.IsDark ? 55 : 34, Theme.Accent) : (Theme.IsDark ? Color.FromArgb(18, 255, 255, 255) : Color.FromArgb(14, 0, 0, 0)), br, br.Height / 2f);
+                        e.Graphics.Restore(st);
+                        TextRenderer.DrawText(e.Graphics, row.Badge, bf, br, activeRow ? Theme.AccentText : Theme.SubText, flags | TextFormatFlags.HorizontalCenter);
+                    }
                     return;
                 }
                 base.OnRenderItemText(e);

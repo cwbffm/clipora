@@ -341,6 +341,8 @@ namespace ClclModerno
             public string ClipLabel, ClipKey;
             public ClipType ClipType;
             public bool ClipPinned, IsDanger;
+            /// <summary>Número discreto à direita (ex.: quantos itens a mais no histórico).</summary>
+            public string Badge;
             public Color ClipColor { get; set; }
             public bool PointerOver { get; private set; }
 
@@ -466,7 +468,8 @@ namespace ClclModerno
             if (history.Count > visibleCap)
             {
                 var overflow = history.GetRange(visibleCap, history.Count - visibleCap);
-                var more = (MenuRow)Sub(I18n.T("Mais histórico") + " (" + overflow.Count + ")", Theme.GClock);
+                var more = (MenuRow)Sub(I18n.T("Mais histórico"), Theme.GClock);
+                more.Badge = overflow.Count.ToString();
                 more.Image = Glyph(Theme.GClock, Theme.Accent, true);
                 more.ClipColor = Theme.Accent;
                 more.DropDownItems.Add(new MenuRow(RowHeight, I18n.T("Carregando…")) { Enabled = false });
@@ -508,8 +511,8 @@ namespace ClclModerno
                 new { Hint = I18n.T("Limpar todo o histórico"), Key = "", Glyph = "\uE74D", Run = ClearHistory, Enabled = _store.History.Count > 0, Danger = true },
                 new { Hint = I18n.T("Configurações"), Key = "", Glyph = Theme.GSettings, Run = OpenSettings, Enabled = true, Danger = false }
             };
-            int height = Theme.S(28);
-            int gap = Theme.S(6), buttonWidth = Theme.S(34);
+            int height = Theme.S(30);
+            int gap = Theme.S(4), buttonWidth = Theme.S(32);
             int width = buttonWidth * actions.Length + gap * (actions.Length - 1);
             var panel = new FooterPanel { BackColor = Theme.Bg, Size = new Size(width, height) };
             var tip = new ToolTip();
@@ -517,13 +520,13 @@ namespace ClclModerno
             for (int i = 0; i < actions.Length; i++)
             {
                 var action = actions[i];
-                var button = new DarkButton
+                // ícones de traço sem moldura, todos na mesma cor; o vermelho da lixeira só aparece ao passar o mouse
+                string icon = action.Glyph == "\uE722" ? "camera" : action.Glyph == "\uE8A7" ? "max" : action.Glyph == "\uE74D" ? "trash" : "gear";
+                var button = new QuietIconButton
                 {
                     AccessibleName = action.Hint,
-                    Text = "",
-                    Glyph = action.Glyph,
+                    Icon = icon,
                     Danger = action.Danger,
-                    TabStop = false,
                     Enabled = action.Enabled
                 };
                 if (action.Glyph == "\uE74D") _clearButton = button;
