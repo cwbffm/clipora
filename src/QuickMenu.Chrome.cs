@@ -459,7 +459,7 @@ namespace ClclModerno
                 bool activeRow = row != null && (row.Selected || row.PointerOver);
                 if ((e.Item.Tag as string) == "caption" || isShortcut) e.TextColor = activeRow ? Theme.AccentText : Theme.SubText;
                 else if (row != null && row.IsDanger) e.TextColor = Theme.Danger;
-                else e.TextColor = e.Item.Enabled ? Theme.Text : Theme.Faint;
+                else e.TextColor = e.Item.Enabled ? Theme.Text : Theme.Disabled;
                 if (row != null && row.ClipLabel != null)
                 {
                     var bounds = e.TextRectangle;

@@ -1,6 +1,13 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.100
+--------------
+• Texto secundário (dicas, horários e atalhos) com contraste de pelo menos 4,5:1 em todos os temas.
+• Listas do histórico, de modelos e de versões passam a expor os itens para leitores de tela.
+• Item selecionado ganha barra na cor de destaque, visível mesmo em telas com pouco contraste.
+• Avisos de compilação removidos (cabeçalho da janela e navegação lateral).
+
 Versão 1.0.99
 -------------
 • Atualização: quando o antivírus do proxy ou o firewall da empresa bloqueia o download, o Clipora explica o bloqueio e mostra o botão do GitHub, em vez de um erro genérico.

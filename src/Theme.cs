@@ -12,7 +12,7 @@ namespace ClclModerno
     /// <summary>Paleta dinâmica: segue o tema do Windows (claro/escuro) ou a escolha do usuário.</summary>
     internal static class Theme
     {
-        public static Color Bg, Surface, Surface2, Hover, Selected, Border, Accent, AccentDim, AccentText, Text, SubText, Faint, Pin, Danger, Scroll;
+        public static Color Bg, Surface, Surface2, Hover, Selected, Border, Accent, AccentDim, AccentText, Text, SubText, Faint, Disabled, Pin, Danger, Scroll;
         public static bool IsDark = true;
         public static event Action Changed;
 
@@ -32,7 +32,7 @@ namespace ClclModerno
         {
             public bool Dark;
             public bool Adaptive;
-            public Color Bg, Surface, Surface2, Hover, Selected, Border, Text, Sub, Faint, Accent, AccentText, Pin, Danger;
+            public Color Bg, Surface, Surface2, Hover, Selected, Border, Text, Sub, Faint, Disabled, Accent, AccentText, Pin, Danger;
             public Pal LightAlt;
         }
         static Color H(int rgb) { return Color.FromArgb((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255); }
@@ -43,12 +43,12 @@ namespace ClclModerno
             {
                 Dark = true, Adaptive = true,
                 Bg = H(0x0E1014), Surface = H(0x14171F), Surface2 = H(0x1C202B), Hover = H(0x1F2533), Selected = H(0x162C27),
-                Border = H(0x252B38), Text = H(0xF2F4F8), Sub = H(0x98A2B3), Faint = H(0x626C7E),
+                Border = H(0x252B38), Text = H(0xF2F4F8), Sub = H(0x98A2B3), Faint = H(0x7C8798), Disabled = H(0x626C7E),
                 Accent = H(0x34D399), AccentText = H(0x6EE7B7), Pin = H(0xFBBF24), Danger = H(0xF87171),
                 LightAlt = new Pal
                 {
                     Dark = false, Bg = H(0xF4F6F8), Surface = H(0xFFFFFF), Surface2 = H(0xEAEFF4), Hover = H(0xEDF2F7), Selected = H(0xE2F7EF),
-                    Border = H(0xD7DFE8), Text = H(0x11161F), Sub = H(0x526071), Faint = H(0x8593A5),
+                    Border = H(0xD7DFE8), Text = H(0x11161F), Sub = H(0x526071), Faint = H(0x5F6A78), Disabled = H(0x8593A5),
                     Accent = H(0x059669), AccentText = H(0x047857), Pin = H(0xD97706), Danger = H(0xDC2626)
                 }
             },
@@ -58,7 +58,7 @@ namespace ClclModerno
             {
                 Dark = true, Adaptive = false,
                 Bg = H(0x08080A), Surface = H(0x111114), Surface2 = H(0x1A1A1F), Hover = H(0x222229), Selected = H(0x23232B),
-                Border = H(0x292932), Text = H(0xF5F5F7), Sub = H(0xA1A1AA), Faint = H(0x696973),
+                Border = H(0x292932), Text = H(0xF5F5F7), Sub = H(0xA1A1AA), Faint = H(0x7C8798), Disabled = H(0x696973),
                 Accent = H(0xE4E4E7), AccentText = H(0xFFFFFF), Pin = H(0xFBBF24), Danger = H(0xF87171)
             },
             // 3: Branco (sempre claro)
@@ -66,7 +66,7 @@ namespace ClclModerno
             {
                 Dark = false, Adaptive = false,
                 Bg = H(0xF4F6F9), Surface = H(0xFFFFFF), Surface2 = H(0xE9EDF2), Hover = H(0xEFF2F6), Selected = H(0xE0ECFF),
-                Border = H(0xD5DCE6), Text = H(0x11161F), Sub = H(0x526071), Faint = H(0x8593A5),
+                Border = H(0xD5DCE6), Text = H(0x11161F), Sub = H(0x526071), Faint = H(0x5F6A78), Disabled = H(0x8593A5),
                 Accent = H(0x2563EB), AccentText = H(0x1D4ED8), Pin = H(0xD97706), Danger = H(0xDC2626)
             },
             // 4: Grafite Âmbar
@@ -74,12 +74,12 @@ namespace ClclModerno
             {
                 Dark = true, Adaptive = true,
                 Bg = H(0x101116), Surface = H(0x191B24), Surface2 = H(0x232632), Hover = H(0x262934), Selected = H(0x342A1C),
-                Border = H(0x313440), Text = H(0xF3F4F8), Sub = H(0xABB0C1), Faint = H(0x9399AC),
+                Border = H(0x313440), Text = H(0xF3F4F8), Sub = H(0xABB0C1), Faint = H(0x9399AC), Disabled = H(0x6E6A78),
                 Accent = H(0xF5BA55), AccentText = H(0xFFD78A), Pin = H(0xFBBF24), Danger = H(0xF87171),
                 LightAlt = new Pal
                 {
                     Dark = false, Bg = H(0xF4F2EF), Surface = H(0xFFFCF8), Surface2 = H(0xEEEAE5), Hover = H(0xEFE9E0), Selected = H(0xF7E6C8),
-                    Border = H(0xDDD6CC), Text = H(0x242228), Sub = H(0x57545D), Faint = H(0x68636C),
+                    Border = H(0xDDD6CC), Text = H(0x242228), Sub = H(0x57545D), Faint = H(0x68636C), Disabled = H(0x8A858F),
                     Accent = H(0x9B570A), AccentText = H(0x794004), Pin = H(0xA45D0A), Danger = H(0xB42331)
                 }
             }
@@ -196,7 +196,7 @@ namespace ClclModerno
             if (pal != null)
             {
                 Bg = pal.Bg; Surface = pal.Surface; Surface2 = pal.Surface2; Hover = pal.Hover; Border = pal.Border;
-                Text = pal.Text; SubText = pal.Sub; Faint = pal.Faint; Pin = pal.Pin; Danger = pal.Danger;
+                Text = pal.Text; SubText = pal.Sub; Faint = pal.Faint; Disabled = pal.Disabled; Pin = pal.Pin; Danger = pal.Danger;
                 Scroll = dark ? Color.FromArgb(80, 255, 255, 255) : Color.FromArgb(70, 0, 0, 0);
                 if (choice == 0 && !pal.Selected.IsEmpty)
                 {
@@ -217,7 +217,8 @@ namespace ClclModerno
                 Border = Color.FromArgb(0x36, 0x36, 0x42);
                 Text = Color.FromArgb(0xEE, 0xEE, 0xF3);
                 SubText = Color.FromArgb(0xA0, 0xA0, 0xAE);
-                Faint = Color.FromArgb(0x6E, 0x6E, 0x7C);
+                Faint = Color.FromArgb(0x8A, 0x8A, 0x9A);
+                Disabled = Color.FromArgb(0x6E, 0x6E, 0x7C);
                 Pin = Color.FromArgb(0xFF, 0xC8, 0x57);
                 Danger = Color.FromArgb(0xF2, 0x6D, 0x6D);
                 Scroll = Color.FromArgb(80, 255, 255, 255);
@@ -235,7 +236,8 @@ namespace ClclModerno
                 Border = Color.FromArgb(0xDC, 0xDC, 0xE5);
                 Text = Color.FromArgb(0x1A, 0x1A, 0x22);
                 SubText = Color.FromArgb(0x5C, 0x5C, 0x6C);
-                Faint = Color.FromArgb(0x8E, 0x8E, 0x9C);
+                Faint = Color.FromArgb(0x63, 0x63, 0x6F);
+                Disabled = Color.FromArgb(0x8E, 0x8E, 0x9C);
                 Pin = Color.FromArgb(0xD8, 0x95, 0x00);
                 Danger = Color.FromArgb(0xD0, 0x3E, 0x3E);
                 Scroll = Color.FromArgb(70, 0, 0, 0);
@@ -245,6 +247,22 @@ namespace ClclModerno
                 AccentText = Darken(acc, 0.25f);
             }
             if ((oldBg != Bg || oldSurf != Surface || oldSel != Selected || oldAcc != Accent || oldText != Text || oldDark != IsDark) && Changed != null) Changed();
+        }
+
+        /// <summary>Contraste WCAG entre duas cores (1 = iguais, 21 = preto e branco).</summary>
+        internal static double Contrast(Color a, Color b) { return IconContrast(a, b); }
+
+        /// <summary>Pior contraste do texto secundário (Faint) contra o fundo, entre todos os temas.</summary>
+        internal static double WorstFaintContrast()
+        {
+            double worst = 21;
+            foreach (var pal in Presets)
+            {
+                if (pal == null) continue;
+                worst = Math.Min(worst, Contrast(pal.Faint, pal.Bg));
+                if (pal.LightAlt != null) worst = Math.Min(worst, Contrast(pal.LightAlt.Faint, pal.LightAlt.Bg));
+            }
+            return worst;
         }
 
         /// <summary>Cor do texto sobre a cor de destaque (escuro em destaques claros/vibrantes como Verde Menta, amarelo e cinza claro).</summary>

@@ -104,6 +104,7 @@ namespace ClclModerno
         public event Action SelectionChanged;
 
         public List<object> Items = new List<object>();
+        public Func<object, string> ItemText = null;
         public int ItemHeight = 44;
         public int ExtraRowGap;
         // seleção múltipla (Ctrl/Shift+clique), na ordem em que foi feita
@@ -194,7 +195,7 @@ namespace ClclModerno
             else { _scroll = _target; Invalidate(); }
         }
 
-        public ItemList() { SetStyle(ControlStyles.Selectable, true); }
+        public ItemList() { SetStyle(ControlStyles.Selectable, true); AccessibleRole = AccessibleRole.List; }
 
         int Gap { get { return Theme.S((ItemHeight >= Theme.S(48) ? 5 : 3) + ExtraRowGap); } }
         int Pad { get { return Theme.S(8); } }
@@ -215,6 +216,7 @@ namespace ClclModerno
                     if (_target == prevTarget) { InvalidateItem(prev); InvalidateItem(v); }
                     else Invalidate();
                     if (SelectionChanged != null) SelectionChanged();
+                    if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.Focus, v);
                 }
             }
         }
@@ -235,6 +237,7 @@ namespace ClclModerno
             if (_sel >= 0) EnsureVisible(_sel);
             Invalidate();
             if (SelectionChanged != null) SelectionChanged();
+            if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.Reorder, -1);
         }
 
         bool HasScrollbar { get { return Total > Height && Height > Theme.S(16); } }
@@ -466,6 +469,89 @@ namespace ClclModerno
                 }
             }
             Theme.Scrollbar(g, ClientSize, Total, _scroll, _sbHover, _sbDrag);
+        }
+
+        /// <summary>Texto anunciado por leitores de tela para o item.</summary>
+        string LabelFor(int index)
+        {
+            if (index < 0 || index >= Items.Count) return "";
+            object item = Items[index];
+            if (ItemText != null)
+            {
+                try { string custom = ItemText(item); if (!string.IsNullOrEmpty(custom)) return custom; }
+                catch { }
+            }
+            var clip = item as ClipItem;
+            if (clip != null) return clip.Preview;
+            var folder = item as FolderRef;
+            if (folder != null) return folder.Path;
+            var template = item as Template;
+            if (template != null) return template.Name;
+            return item == null ? "" : item.ToString();
+        }
+
+        internal void ActivateItem(int index)
+        {
+            SelectedIndex = index;
+            if (Activated != null) Activated(index);
+        }
+
+        protected override AccessibleObject CreateAccessibilityInstance() { return new ListAccessible(this); }
+
+        sealed class ListAccessible : Control.ControlAccessibleObject
+        {
+            readonly ItemList _owner;
+            public ListAccessible(ItemList owner) : base(owner) { _owner = owner; }
+            public override AccessibleRole Role { get { return AccessibleRole.List; } }
+            public override string Name
+            {
+                get { return string.IsNullOrEmpty(_owner.AccessibleName) ? I18n.T("Lista") : _owner.AccessibleName; }
+                set { _owner.AccessibleName = value; }
+            }
+            public override int GetChildCount() { return _owner.Items.Count; }
+            public override AccessibleObject GetChild(int index)
+            {
+                if (index < 0 || index >= _owner.Items.Count) return null;
+                return new ItemAccessible(_owner, index);
+            }
+            public override AccessibleObject GetFocused() { return _owner.Focused ? GetChild(_owner.SelectedIndex) : null; }
+            public override AccessibleObject GetSelected() { return GetChild(_owner.SelectedIndex); }
+            public override AccessibleObject HitTest(int x, int y)
+            {
+                var p = _owner.PointToClient(new Point(x, y));
+                int index = _owner.HitTest(p);
+                return index >= 0 ? GetChild(index) : null;
+            }
+        }
+
+        sealed class ItemAccessible : AccessibleObject
+        {
+            readonly ItemList _owner;
+            readonly int _index;
+            public ItemAccessible(ItemList owner, int index) { _owner = owner; _index = index; }
+            public override AccessibleRole Role { get { return AccessibleRole.ListItem; } }
+            public override string Name { get { return _owner.LabelFor(_index); } }
+            public override string DefaultAction { get { return I18n.T("Colar"); } }
+            public override AccessibleObject Parent { get { return _owner.AccessibilityObject; } }
+            public override Rectangle Bounds { get { return _owner.RectangleToScreen(_owner.ItemRect(_index)); } }
+            public override AccessibleStates State
+            {
+                get
+                {
+                    if (_index < 0 || _index >= _owner.Items.Count) return AccessibleStates.Unavailable;
+                    var state = AccessibleStates.Selectable | AccessibleStates.Focusable;
+                    bool selected = _index == _owner.SelectedIndex || _owner.IsMultiSelected(_owner.Items[_index]);
+                    if (selected) state |= AccessibleStates.Selected;
+                    if (_owner.Focused && _index == _owner.SelectedIndex) state |= AccessibleStates.Focused;
+                    return state;
+                }
+            }
+            public override void DoDefaultAction() { _owner.ActivateItem(_index); }
+            public override void Select(AccessibleSelection flags)
+            {
+                if ((flags & AccessibleSelection.TakeFocus) == AccessibleSelection.TakeFocus) _owner.Focus();
+                if ((flags & (AccessibleSelection.TakeSelection | AccessibleSelection.AddSelection)) != 0) _owner.SelectedIndex = _index;
+            }
         }
 
         protected override bool IsInputKey(Keys k) { return true; }
@@ -716,7 +802,7 @@ namespace ClclModerno
             if (canUp) _hits.Add(new KeyValuePair<Rectangle, string>(back, Store.Parent(Path)));
             if (canUp && _dropPath != null && _dropPath == Store.Parent(Path) && _hits.Count == 1) Theme.FillRound(g, Theme.Selected, back, Theme.Sf(6));
             else if (canUp && _hover == 0) Theme.FillRound(g, Theme.Hover, back, Theme.Sf(6));
-            Theme.Glyph(g, Theme.GUp, back, canUp ? Theme.Text : Theme.Faint, Theme.IconSmall);
+            Theme.Glyph(g, Theme.GUp, back, canUp ? Theme.Text : Theme.Disabled, Theme.IconSmall);
             x = back.Right + Theme.S(6);
             var parts = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(RootName, "") };
             string acc = "";
@@ -764,7 +850,7 @@ namespace ClclModerno
         public bool ShowBack { get { return _showBack; } set { if (_showBack == value) return; _showBack = value; _hover = null; Invalidate(); } }
         public bool Maximized;
         /// <summary>Ferramentas disponíveis para o item selecionado (paste, pin, save, delete).</summary>
-        public readonly HashSet<string> Enabled = new HashSet<string>();
+        public new readonly HashSet<string> Enabled = new HashSet<string>();
         public bool PinActive;
         string _hover, _down;
         readonly ToolTip _tip = new ToolTip();

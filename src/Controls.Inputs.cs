@@ -396,7 +396,7 @@ namespace ClclModerno
             if (Enabled && _down) bg = Theme.Blend(bg, Theme.IsDark ? Color.Black : Color.Gray, 0.12f);
             Theme.FillRound(g, bg, r, Theme.Sf(8));
             if (!Primary) Theme.DrawRound(g, _hover && Enabled ? Color.FromArgb(145, Danger ? Theme.Danger : Theme.Accent) : Theme.Border, r, Theme.Sf(8));
-            Color ink = !Enabled ? Theme.Faint : Danger ? Theme.Danger : (Primary ? Theme.OnAccent : Theme.Text);
+            Color ink = !Enabled ? Theme.Disabled : Danger ? Theme.Danger : (Primary ? Theme.OnAccent : Theme.Text);
             if (string.IsNullOrEmpty(Glyph)) TextRenderer.DrawText(g, Text, Font, Rectangle.Inflate(ClientRectangle, -Theme.S(4), 0), ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
             else if (string.IsNullOrEmpty(Text) || Width < Theme.S(64)) Theme.Glyph(g, Glyph, ClientRectangle, ink);
             else
@@ -648,9 +648,9 @@ namespace ClclModerno
                 else if (sel) { Theme.FillAndDrawRound(g, Enabled ? Theme.Selected : Theme.Surface, Focused && ShowFocusCues ? Theme.Accent : Enabled ? Theme.Blend(Theme.Border, Theme.Accent, 0.40f) : Theme.Border, r, Theme.Sf(7)); }
                 else if (Enabled && i == _hover) Theme.FillRound(g, Theme.Hover, r, Theme.Sf(7));
                 if (iconOnly)
-                    Theme.Glyph(g, Glyphs[i], r, !Enabled ? Theme.Faint : sel ? Theme.AccentText : (i == _hover ? Theme.Text : Theme.SubText));
+                    Theme.Glyph(g, Glyphs[i], r, !Enabled ? Theme.Disabled : sel ? Theme.AccentText : (i == _hover ? Theme.Text : Theme.SubText));
                 else
-                    TextRenderer.DrawText(g, Options[i], sel ? Theme.UiBold : Theme.Ui, r, !Enabled ? Theme.Faint : Underline ? (sel ? EmojiPanel.Ink : EmojiPanel.Muted) : sel ? Theme.Text : Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                    TextRenderer.DrawText(g, Options[i], sel ? Theme.UiBold : Theme.Ui, r, !Enabled ? Theme.Disabled : Underline ? (sel ? EmojiPanel.Ink : EmojiPanel.Muted) : sel ? Theme.Text : Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             }
         }
     }
@@ -734,7 +734,7 @@ namespace ClclModerno
             var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
             Theme.FillAndDrawRound(g, Focused ? Theme.Selected : Theme.Surface,
                 Focused ? Theme.Accent : Theme.Border, r, Theme.Sf(8));
-            Theme.Text1(g, Text, Theme.Ui, Enabled ? Theme.Text : Theme.Faint,
+            Theme.Text1(g, Text, Theme.Ui, Enabled ? Theme.Text : Theme.Disabled,
                 new Rectangle(Theme.S(10), 0, Math.Max(1, Width - Theme.S(20)), Height), TextFormatFlags.HorizontalCenter);
         }
 

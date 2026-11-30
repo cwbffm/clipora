@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.99.0")]
-[assembly: AssemblyFileVersion("1.0.99.0")]
+[assembly: AssemblyVersion("1.0.100.0")]
+[assembly: AssemblyFileVersion("1.0.100.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -314,6 +314,18 @@ namespace ClclModerno
             Theme.CustomAccent = previousCustom;
             Theme.Apply();
             check("Temas fixos preservam a paleta e os demais aceitam RGB", fixedColors && editableColors);
+            check("Texto secundário atende 4,5:1 em todos os temas", Theme.WorstFaintContrast() >= 4.5);
+            using (var accessibleList = new ItemList())
+            {
+                accessibleList.Items.Add(new ClipItem { Text = "item acessível", Time = DateTime.Now });
+                accessibleList.Items.Add(new ClipItem { Text = "segundo item", Time = DateTime.Now });
+                var accessible = accessibleList.AccessibilityObject;
+                var first = accessible == null ? null : accessible.GetChild(0);
+                check("Lista expõe itens e seleção para leitores de tela",
+                    accessible != null && accessible.Role == AccessibleRole.List && accessible.GetChildCount() == 2 &&
+                    first != null && first.Role == AccessibleRole.ListItem &&
+                    first.Name.IndexOf("acessível", StringComparison.Ordinal) >= 0);
+            }
 
             string langBeforeNotes = I18n.ActiveLang;
             I18n.SetLang("pt-BR"); // base em português, qualquer que seja o idioma da máquina de teste

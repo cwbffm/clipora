@@ -327,8 +327,11 @@ namespace ClclModerno
             using (var path = WStyle.Round(row, Theme.Sf(11)))
             {
                 using (var b = new SolidBrush(sel ? Color.FromArgb(Theme.IsDark ? 43 : 35, Theme.Accent) : WStyle.HoverFill)) g.FillPath(b, path);
-                if (sel) using (var pen = new Pen(Color.FromArgb(135, Theme.Accent), 1f)) g.DrawPath(pen, path);
+                if (sel) using (var pen = new Pen(Color.FromArgb(200, Theme.Accent), Theme.Sf(1.5f))) g.DrawPath(pen, path);
             }
+            // barra de destaque: o estado não depende só da cor de fundo
+            if (sel) Theme.FillRound(g, Theme.Accent,
+                new RectangleF(r.Left + Theme.Sf(2.5f), r.Top + Theme.S(10), Theme.S(3), r.Height - Theme.S(20)), Theme.Sf(1.5f));
         }
 
         /// <summary>Cartão de cada linha de modelos: fundo suave sempre visível, destaque ao passar e ao selecionar.</summary>
@@ -336,8 +339,10 @@ namespace ClclModerno
         {
             var card = new RectangleF(r.X + Theme.S(2) + 0.5f, r.Y + Theme.S(2) + 0.5f, r.Width - Theme.S(4) - 1f, r.Height - Theme.S(4) - 1f);
             Color fill = sel ? Theme.Selected : hover ? Theme.Hover : Color.FromArgb(Theme.IsDark ? 14 : 150, Theme.IsDark ? Color.White : Theme.DesktopCard);
-            Color border = sel ? Theme.Blend(Theme.DesktopBorder, Theme.Accent, 0.45f) : hover ? Theme.DesktopBorder : Color.FromArgb(Theme.IsDark ? 22 : 60, Theme.DesktopBorder);
+            Color border = sel ? Theme.Blend(Theme.DesktopBorder, Theme.Accent, 0.75f) : hover ? Theme.DesktopBorder : Color.FromArgb(Theme.IsDark ? 22 : 60, Theme.DesktopBorder);
             Theme.FillAndDrawRound(g, fill, border, card, Theme.Sf(9));
+            if (sel) Theme.FillRound(g, Theme.Accent,
+                new RectangleF(card.Left + Theme.S(3), card.Top + Theme.S(10), Theme.S(3), card.Height - Theme.S(20)), Theme.Sf(1.5f));
         }
 
         /// <summary>"3 modelos · 1 pasta" para uma pasta (conta tudo que está dentro dela).</summary>

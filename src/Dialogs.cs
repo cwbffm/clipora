@@ -566,7 +566,7 @@ namespace ClclModerno
         readonly ToolTip _tip = new ToolTip();
         public event Action<int> Changed, Activated;
         public int ExpandableRow = -1;
-        public bool Expanded;
+        public bool Expanded = false; // grupo expansível do cabeçalho; hoje sempre recolhido
         int _keyboardRow = -1;
         public SideNav()
         {
@@ -740,7 +740,7 @@ namespace ClclModerno
                 if (_hover == -2 && CanToggle) Theme.FillRound(g, Theme.Hover, ToggleBounds, Theme.Sf(7));
                 if (Focused && ShowFocusCues && CanToggle) Theme.DrawRound(g, Theme.Accent, ToggleBounds, Theme.Sf(7));
                 Theme.Glyph(g, CompactIcons ? "" : "", ToggleBounds,
-                    CanToggle ? Theme.SubText : Theme.Faint);
+                    CanToggle ? Theme.SubText : Theme.Disabled);
             }
             _scroll = Math.Min(_scroll, ScrollLimit);
             var state = g.Save();
