@@ -662,6 +662,24 @@ namespace ClclModerno
                 _hoverDelay.Start();
             }
 
+            public void QueueText(string value, ToolStripItem row, Func<Rectangle> rowBounds)
+            {
+                Hide();
+                if (string.IsNullOrWhiteSpace(value)) return;
+                Func<Rectangle> hoveredBounds = () =>
+                {
+                    if (row.IsDisposed || row.Owner == null || !row.Owner.Visible) return Rectangle.Empty;
+                    var bounds = rowBounds();
+                    return bounds.Contains(Cursor.Position) ? bounds : Rectangle.Empty;
+                };
+                _pendingPreview = () =>
+                {
+                    var near = hoveredBounds();
+                    if (!near.IsEmpty) ShowText(value, near);
+                };
+                _hoverDelay.Start();
+            }
+
             void ShowText(string value, Rectangle near)
             {
                 int length = Math.Min(260, value.Length);

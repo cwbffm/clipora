@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.104
+--------------
+• Modelos: passar o mouse num modelo abre o mesmo pop-up do histórico, não o tooltip nativo.
+
 Versão 1.0.103
 --------------
 • Alt+C: o histórico fica acima dos emojis na busca, e o Enter cola o primeiro item visível.

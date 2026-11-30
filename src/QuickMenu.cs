@@ -684,8 +684,12 @@ namespace ClclModerno
             int shortcutWidth = string.IsNullOrEmpty(shortcut) ? 0 : TextRenderer.MeasureText(shortcut, _small).Width + Theme.S(8);
             var mi = new MenuRow(RowHeight, Fit(name, Math.Max(Theme.S(36), TextWidth - shortcutWidth)).Replace("&", "&&"), Glyph(Theme.GDoc, Theme.AccentText, true)) { Tag = t };
             mi.ImageScaling = ToolStripItemImageScaling.None;
-            mi.ToolTipText = t.Text.Length > 500 ? t.Text.Substring(0, 500) + "…" : t.Text;
             if (shortcut.Length > 0) mi.ShortcutKeyDisplayString = shortcut;
+            // mesmo pop-up do histórico, não o tooltip nativo
+            mi.AutoToolTip = false;
+            string tipText = t.Text ?? "";
+            mi.MouseEnter += (s, e) => _tip.QueueText(tipText, mi, () => OwnerBounds(mi));
+            mi.MouseLeave += (s, e) => _tip.Hide();
             mi.Click += (s, e) =>
             {
                 var clip = ClipboardText != null ? ClipboardText() : "";
