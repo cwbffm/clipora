@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.111.0")]
-[assembly: AssemblyFileVersion("1.0.111.0")]
+[assembly: AssemblyVersion("1.0.112.0")]
+[assembly: AssemblyFileVersion("1.0.112.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -868,35 +868,6 @@ namespace ClclModerno
                 var sf = new SettingsForm(store);
                 sf.Show(); Application.DoEvents();
                 Save(sf, Path.Combine(outDir, tag + "_config.png"));
-                var navField = typeof(SettingsForm).GetField("_nav", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                var navCtl = navField == null ? null : (SideNav)navField.GetValue(sf);
-                var hostsField = typeof(SettingsForm).GetField("_pageHosts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                var hosts = hostsField == null ? null : (List<ThemedScrollHost>)hostsField.GetValue(sf);
-                if (hosts != null && hosts.Count > 3)
-                {
-                    hosts[0].SyncContent();
-                    hosts[0].SetScroll(99999);
-                    Application.DoEvents();
-                    System.Threading.Thread.Sleep(150);
-                    Save(sf, Path.Combine(outDir, tag + "_config_0b.png"));
-                    hosts[0].SetScroll(0);
-                }
-                if (navCtl != null)
-                    foreach (int pi in new[] { 2, 3 })
-                    {
-                        navCtl.Selected = pi;
-                        Application.DoEvents();
-                        System.Threading.Thread.Sleep(150);
-                        Save(sf, Path.Combine(outDir, tag + "_config_" + pi + ".png"));
-                        if (hosts != null && pi < hosts.Count)
-                        {
-                            hosts[pi].SyncContent();
-                            hosts[pi].SetScroll(99999);
-                            Application.DoEvents();
-                            System.Threading.Thread.Sleep(120);
-                            Save(sf, Path.Combine(outDir, tag + "_config_" + pi + "b.png"));
-                        }
-                    }
                 sf.Hide();
             }
             // acrílico + temas prontos

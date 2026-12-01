@@ -1,12 +1,9 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
-Versão 1.0.111
+Versão 1.0.112
 --------------
-• Configurações redesenhadas: Geral, Menu rápido e Histórico agora usam cartões agrupados, com linhas separadas por fio fino, mais compactos e alinhados ao tema.
-• Geral: idioma, atalhos e comportamento da janela em cartões únicos; backup com descrição e botões no mesmo cartão.
-• Menu rápido: atalho, status e itens exibidos em dois cartões organizados.
-• Histórico e privacidade: retenção e privacidade separadas em cartões, com interruptores alinhados à direita.
+• Revertido o redesenho das Configurações da 1.0.111. Geral, Menu rápido e Histórico voltam ao layout da 1.0.110.
 
 Versão 1.0.110
 --------------

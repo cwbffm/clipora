@@ -155,39 +155,37 @@ namespace ClclModerno
                     Invalidate(true);
                 }
             };
-            y = SectionTitle(pg, y, "Idioma");
-            y = GroupCard(pg, y, GField("Idioma", "Escolha o idioma do Clipora. Automático segue o idioma do Windows.", _lang, Theme.S(195)));
-
+            y = Row(pg, y, "Idioma", "Escolha o idioma do Clipora. Automático segue o idioma do Windows.", _lang, Theme.S(195));
             y = SectionTitle(pg, y, "Atalhos");
             _hotkey.SetValue(s.HotkeyMods, s.HotkeyKey);
+            y = Row(pg, y, "Atalho para abrir", "Clique no campo e pressione a combinação desejada.", _hotkey, Theme.S(170));
             _quickMode.Options = I18n.TA(new[] { "Menu compacto (como no CLCL)", "Janela completa" });
             _quickMode.Selected = s.QuickMenu ? 0 : 1;
             _quickMode.Changed += i => heroGeral.Set(I18n.T(i == 0 ? "Menu rápido ativo" : "Janela completa ativa"), heroGeral.DescText, heroGeral.BadgeText);
+            y = Block(pg, y, "O atalho abre", "Menu compacto: lista numerada no cursor, com Modelos, Emojis e Símbolos em submenus. Escolheu, colou.", _quickMode);
             _fullKey.SetValue(s.FullMods, s.FullKey);
+            y = Row(pg, y, "Abrir a janela completa", "Atalho para a janela grande (histórico com prévia, edição, pastas).", _fullKey, Theme.S(170));
             _plainKey.SetValue(s.PlainMods, s.PlainKey);
+            y = Row(pg, y, "Colar como texto simples", "Em qualquer programa: cola o que está copiado sem formatação (negrito, cores, tabelas).", _plainKey, Theme.S(170));
             _prevKey.SetValue(s.PrevMods, s.PrevKey);
+            y = Row(pg, y, "Colar o item anterior", "Em qualquer programa: cola o penúltimo item copiado. Aperte de novo para voltar mais um.", _prevKey, Theme.S(170));
             _winC.Checked = s.WinCHotkey;
-            y = GroupCard(pg, y,
-                GField("Atalho para abrir", "Clique no campo e pressione a combinação desejada.", _hotkey, Theme.S(170)),
-                GFull("O atalho abre", "Menu compacto: lista numerada no cursor, com Modelos, Emojis e Símbolos em submenus. Escolheu, colou.", _quickMode),
-                GField("Abrir a janela completa", "Atalho para a janela grande (histórico com prévia, edição, pastas).", _fullKey, Theme.S(170)),
-                GField("Colar como texto simples", "Em qualquer programa: cola o que está copiado sem formatação (negrito, cores, tabelas).", _plainKey, Theme.S(170)),
-                GField("Colar o item anterior", "Em qualquer programa: cola o penúltimo item copiado. Aperte de novo para voltar mais um.", _prevKey, Theme.S(170)),
-                GSwitch("Atalho extra Win+C", "Quando ligado, Win+C abre o Clipora. Ao desligar, o atalho volta ao Windows.", _winC));
-
+            y = Row(pg, y, "Atalho extra Win+C", "Quando ligado, Win+C abre o Clipora. Ao desligar, o atalho volta ao Windows.", _winC, 0);
             y = SectionTitle(pg, y, "Comportamento da janela");
             _pos.Options = I18n.TA(new[] { "Mouse", "Cursor de texto", "Centro", "Onde deixei" });
             _pos.Selected = s.PopupPos;
+            y = Block(pg, y, "Onde abrir a janela", "Perto do mouse, do cursor de texto, no centro, ou no último lugar para onde você arrastou a janela.", _pos);
             _autoPaste.Checked = s.AutoPaste;
+            y = Row(pg, y, "Colar automaticamente", "Ao escolher um item, cola direto no programa em que você estava.", _autoPaste, 0);
             _onTop.Checked = s.AlwaysOnTop;
+            y = Row(pg, y, "Manter a janela sempre por cima", "Fica na frente das outras janelas.", _onTop, 0);
             _startup.Checked = s.StartWithWindows;
-            y = GroupCard(pg, y,
-                GFull("Onde abrir a janela", "Perto do mouse, do cursor de texto, no centro, ou no último lugar para onde você arrastou a janela.", _pos),
-                GSwitch("Colar automaticamente", "Ao escolher um item, cola direto no programa em que você estava.", _autoPaste),
-                GSwitch("Manter a janela sempre por cima", "Fica na frente das outras janelas.", _onTop),
-                GSwitch("Iniciar com o Windows", "Abre o Clipora automaticamente ao ligar o PC.", _startup));
+            y = Row(pg, y, "Iniciar com o Windows", "Abre o Clipora automaticamente ao ligar o PC.", _startup, 0);
 
             y = SectionTitle(pg, y, "Backup de configurações e modelos");
+            var bkDesc = MakeLabel(I18n.T("Salve ou restaure todas as configurações, temas, atalhos, favoritos, pastas e modelos em um único arquivo."), Theme.Small, "sub");
+            _rebindLang.Add(() => bkDesc.Text = I18n.T("Salve ou restaure todas as configurações, temas, atalhos, favoritos, pastas e modelos em um único arquivo."));
+            bkDesc.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(34)); pg.Controls.Add(bkDesc); y += Theme.S(36);
             var expBk = new DarkButton { Text = I18n.T("Exportar backup…"), Glyph = "\uE74E" };
             var impBk = new DarkButton { Text = I18n.T("Importar backup…"), Glyph = "\uE8E5" };
             _rebindLang.Add(() => { expBk.Text = I18n.T("Exportar backup…"); impBk.Text = I18n.T("Importar backup…"); });
@@ -266,9 +264,7 @@ namespace ClclModerno
             };
             expBk.Click += (o, e) => doExportBackup();
             impBk.Click += (o, e) => doImportBackup();
-            y = BackupCard(pg, y,
-                "Salve ou restaure todas as configurações, temas, atalhos, favoritos, pastas e modelos em um único arquivo.",
-                expBk, impBk);
+            y = ActionRow(pg, y, expBk, impBk);
 
             // ---------- Aparência ----------
             pg = _pages[1]; y = PageTitle(pg, "Aparência");
@@ -398,25 +394,21 @@ namespace ClclModerno
                 "Salvo só neste computador, criptografado com a sua conta do Windows.", "", out heroPriv);
             _age.Minimum = 0; _age.Maximum = 3650; _age.Value = Math.Max(0, Math.Min(3650, s.MaxAgeDays));
             StyleNum(_age);
-            y = SectionTitle(pg, y, "Retenção");
-            y = GroupCard(pg, y,
-                GField("Apagar itens depois de (dias)", "0 = nunca. Itens fixados nunca são apagados.", _age, Theme.S(90)));
-
+            y = Row(pg, y, "Apagar itens depois de (dias)", "0 = nunca. Itens fixados nunca são apagados.", _age, Theme.S(90));
             y = SectionTitle(pg, y, "Privacidade");
             _cleanLinks.Checked = s.CleanLinks;
+            y = Row(pg, y, "Limpar links de rastreamento", "Ao copiar um link, remove utm_, fbclid, gclid e similares (também do que você cola).", _cleanLinks, 0);
             _secrets.Checked = s.ProtectSecrets;
             _secrets.CheckedChanged += (o, e) => heroPriv.Set(I18n.T(_secrets.Checked ? "Proteção de segredos ativa" : "Histórico criptografado"), heroPriv.DescText, heroPriv.BadgeText);
+            y = Row(pg, y, "Proteger senhas, tokens e códigos", "Ficam ocultos no histórico, não são gravados em disco e somem sozinhos.", _secrets, 0);
             _secretMin.Minimum = 1; _secretMin.Maximum = 120; _secretMin.Value = Math.Max(1, Math.Min(120, s.SecretMinutes));
             StyleNum(_secretMin);
+            y = Row(pg, y, "Apagar itens sensíveis depois de (min)", "Também limpa a área de transferência se ainda estiverem copiados.", _secretMin, Theme.S(90));
             _images.Checked = s.SaveImages;
+            y = Row(pg, y, "Guardar imagens", "Inclui imagens e prints no histórico.", _images, 0);
             _ignore.Text = string.Join("\r\n", (s.IgnoreApps ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries));
             _ignore.Height = Theme.S(122);
-            y = GroupCard(pg, y,
-                GSwitch("Limpar links de rastreamento", "Ao copiar um link, remove utm_, fbclid, gclid e similares (também do que você cola).", _cleanLinks),
-                GSwitch("Proteger senhas, tokens e códigos", "Ficam ocultos no histórico, não são gravados em disco e somem sozinhos.", _secrets),
-                GField("Apagar itens sensíveis depois de (min)", "Também limpa a área de transferência se ainda estiverem copiados.", _secretMin, Theme.S(90)),
-                GSwitch("Guardar imagens", "Inclui imagens e prints no histórico.", _images),
-                GFull("Programas ignorados", "Um por linha, nome do executável sem .exe (ex.: KeePass). Nada copiado neles entra no histórico.", _ignore, true));
+            y = Block(pg, y, "Programas ignorados", "Um por linha, nome do executável sem .exe (ex.: KeePass). Nada copiado neles entra no histórico.", _ignore);
             var lock1 = MakeLabel(I18n.T("🔒  O histórico é salvo criptografado com a sua conta do Windows. Conteúdo marcado como privado por gerenciadores de senha é sempre ignorado."), Theme.Small, "sub");
             var privacyNotice = SettingsNotice(pg, y + Theme.S(8), lock1);
             y = privacyNotice.Bottom + Theme.S(16);
@@ -626,10 +618,11 @@ namespace ClclModerno
             _prevKey.ValueChanged += (o, e) => syncAllHotkeys(_hotkey.Mods, _hotkey.Key);
             _snipKey.ValueChanged += (o, e) => syncAllHotkeys(_hotkey.Mods, _hotkey.Key);
             _rebindLang.Add(() => syncAllHotkeys(_hotkey.Mods, _hotkey.Key)); // textos montados com o atalho seguem o idioma novo
-            y = GroupCard(pg, y,
-                GFull("Estilo de atalho para abrir", "O padrão é Alt+C. Escolha um atalho rápido ou defina o seu sem conflitar com outros comandos.", _mHotPreset),
-                GField("Tecla personalizada", "Clique no campo e pressione a combinação desejada (ex.: Alt+C, Ctrl+Q…).", _mHotkey, Theme.S(170)),
-                GNote(hotStatus));
+            y = Block(pg, y, "Estilo de atalho para abrir", "O padrão é Alt+C. Escolha um atalho rápido ou defina o seu sem conflitar com outros comandos.", _mHotPreset);
+            y = Row(pg, y, "Tecla personalizada", "Clique no campo e pressione a combinação desejada (ex.: Alt+C, Ctrl+Q…).", _mHotkey, Theme.S(170));
+            hotStatus.SetBounds(Theme.S(32), y - Theme.S(4), pg.Width - Theme.S(80), Theme.S(22));
+            hotStatus.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pg.Controls.Add(hotStatus); y += Theme.S(30);
             syncAllHotkeys(s.HotkeyMods, s.HotkeyKey);
 
             y = SectionTitle(pg, y, "Itens exibidos");
@@ -641,9 +634,7 @@ namespace ClclModerno
             _mItems.Minimum = 1; _mItems.Maximum = 50; _mItems.Value = QuickMenu.ItemsOf(s);
             _mItems.ValueChanged += (o, e) => syncQuickHero();
             StyleNum(_mItems);
-            y = GroupCard(pg, y,
-                GField("Na tela inicial", "Os mais recentes aparecem aqui; o restante vai para “Mais histórico ›”.", _mVisible, Theme.S(150)),
-                GField("Máximo de itens", "Quantos itens o Alt+C guarda no total (1 a 50).", _mItems, Theme.S(110)));
+            y = ItemsCard(pg, y);
 
             // tamanho do menu: ajustado pela alça no canto do Alt+C (os valores salvos continuam valendo)
             _mW.Minimum = 0; _mW.Maximum = 4000; _mW.Value = s.MenuWidthPx;
@@ -1207,184 +1198,6 @@ namespace ClclModerno
             return card.Bottom + Theme.S(8);
         }
 
-        // ---------- cartões agrupados (uma seção = um cartão, linhas separadas por fio) ----------
-
-        enum GroupKind { Field, Full, Switch, Note }
-
-        sealed class GroupRow
-        {
-            public string Title = "", Desc = "";
-            public Control Control;
-            public int Width;
-            public GroupKind Kind = GroupKind.Field;
-            public bool Stretch;
-        }
-
-        static GroupRow GField(string title, string desc, Control control, int width)
-        {
-            return new GroupRow { Title = title, Desc = desc, Control = control, Width = width, Kind = GroupKind.Field };
-        }
-
-        static GroupRow GFull(string title, string desc, Control control, bool stretch = false)
-        {
-            return new GroupRow { Title = title, Desc = desc, Control = control, Kind = GroupKind.Full, Stretch = stretch };
-        }
-
-        static GroupRow GSwitch(string title, string desc, ToggleSwitch toggle)
-        {
-            return new GroupRow { Title = title, Desc = desc, Control = toggle, Kind = GroupKind.Switch };
-        }
-
-        static GroupRow GNote(Label label)
-        {
-            return new GroupRow { Control = label, Kind = GroupKind.Note };
-        }
-
-        /// <summary>
-        /// Cartão único para uma seção inteira: título e descrição à esquerda, campo à direita (ou embaixo,
-        /// no caso de seletores), interruptor na ponta e fios finos entre as linhas. Altura acompanha o texto.
-        /// </summary>
-        int GroupCard(Panel page, int y, params GroupRow[] rows)
-        {
-            int pad = Theme.S(16), padY = Theme.S(12), gap = Theme.S(12);
-            int cardW = Math.Max(1, page.Width - Theme.S(76));
-            var card = new RoundedSettingPanel(false);
-            card.SetBounds(Theme.S(28), y, cardW, Theme.S(56));
-            card.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            page.Controls.Add(card);
-
-            int n = rows.Length;
-            var labels = new Tuple<Label, Label>[n];
-            var fields = new Control[n];
-            for (int i = 0; i < n; i++)
-            {
-                var r = rows[i];
-                if (r.Kind == GroupKind.Note)
-                {
-                    fields[i] = r.Control;
-                    card.Controls.Add(r.Control);
-                    continue;
-                }
-                labels[i] = AddSettingLabels(card, r.Title, r.Desc, r.Control);
-                if (r.Control is ToggleSwitch)
-                {
-                    fields[i] = r.Control;
-                    card.Controls.Add(r.Control);
-                }
-                else fields[i] = FrameSettingField(card, r.Control);
-            }
-
-            Func<GroupRow, int> controlHeight = r => r.Control is NumericUpDown ? Theme.S(34) : Math.Max(Theme.S(22), r.Control.Height);
-            Func<GroupRow, int, int> fieldWidth = (r, cw) =>
-                Math.Max(Theme.S(72), Math.Min(r.Width > 0 ? r.Width : Theme.S(180), (cw - pad * 2) / 2 - gap));
-            Func<GroupRow, int, int> textWidth = (r, cw) =>
-            {
-                int avail = cw - pad * 2;
-                if (r.Kind == GroupKind.Field) return Math.Max(Theme.S(80), avail - fieldWidth(r, cw) - gap);
-                if (r.Kind == GroupKind.Switch) return Math.Max(Theme.S(80), avail - r.Control.Width - gap);
-                return avail;
-            };
-            Func<GroupRow, int, int> rowHeight = (r, cw) =>
-            {
-                if (r.Kind == GroupKind.Note) return Math.Max(Theme.S(20), r.Control.Height) + Theme.S(6);
-                int ch = controlHeight(r);
-                int dh = DescHeight(I18n.T(r.Desc), textWidth(r, cw));
-                int block = Theme.S(22) + (dh > 0 ? Theme.S(2) + dh : 0);
-                if (r.Kind == GroupKind.Full) return padY * 2 + block + gap + ch;
-                return padY * 2 + Math.Max(ch, block);
-            };
-            Func<int, int> heightFor = cw =>
-            {
-                int h = 0;
-                for (int i = 0; i < n; i++) h += rowHeight(rows[i], cw) + (i < n - 1 ? 1 : 0);
-                return Math.Max(Theme.S(48), h);
-            };
-
-            Action layout = () =>
-            {
-                int cw = card.Width;
-                int avail = Math.Max(1, cw - pad * 2);
-                card.SuspendLayout();
-                card.Lines.Clear();
-                int cy = 0;
-                for (int i = 0; i < n; i++)
-                {
-                    var r = rows[i];
-                    int rh = rowHeight(r, cw);
-                    int ch = controlHeight(r);
-                    if (r.Kind == GroupKind.Note)
-                    {
-                        fields[i].SetBounds(pad, cy + Theme.S(2), avail, Math.Max(Theme.S(18), ch));
-                    }
-                    else if (r.Kind == GroupKind.Full)
-                    {
-                        int dh = DescHeight(I18n.T(r.Desc), avail);
-                        labels[i].Item1.SetBounds(pad, cy + padY, avail, Theme.S(22));
-                        labels[i].Item2.SetBounds(pad, cy + padY + Theme.S(24), avail, Math.Max(1, dh));
-                        int fy = cy + padY + Theme.S(22) + (dh > 0 ? Theme.S(2) + dh : 0) + gap;
-                        int fw = r.Stretch || r.Control is TextBoxBase ? avail
-                            : r.Control is Segmented || r.Control is ThemeChoice ? Math.Min(avail, Theme.S(520))
-                            : Math.Min(avail, r.Width > 0 ? r.Width : avail);
-                        fields[i].SetBounds(pad, fy, Math.Max(Theme.S(80), fw), ch);
-                    }
-                    else
-                    {
-                        int tw = textWidth(r, cw);
-                        int dh = DescHeight(I18n.T(r.Desc), tw);
-                        int block = Theme.S(22) + (dh > 0 ? Theme.S(2) + dh : 0);
-                        int top = cy + Math.Max(padY, (rh - block) / 2);
-                        labels[i].Item1.SetBounds(pad, top, tw, Theme.S(22));
-                        labels[i].Item2.SetBounds(pad, top + Theme.S(24), tw, Math.Max(1, dh));
-                        int fw = r.Kind == GroupKind.Switch ? r.Control.Width : fieldWidth(r, cw);
-                        fields[i].SetBounds(pad + avail - fw, cy + (rh - ch) / 2, fw, ch);
-                    }
-                    cy += rh;
-                    if (i < n - 1) { card.Lines.Add(cy); cy += 1; }
-                }
-                card.ResumeLayout(false);
-            };
-            card.SizeChanged += (sender, e) => layout();
-            _autoHeight[card] = heightFor;
-            card.Height = heightFor(cardW);
-            layout();
-            return card.Bottom + Theme.S(12);
-        }
-
-        /// <summary>Cartão do backup: descrição e os dois botões lado a lado.</summary>
-        int BackupCard(Panel page, int y, string desc, DarkButton export, DarkButton import)
-        {
-            int pad = Theme.S(16), gap = Theme.S(12);
-            int cardW = Math.Max(1, page.Width - Theme.S(76));
-            var card = new RoundedSettingPanel(false);
-            card.SetBounds(Theme.S(28), y, cardW, Theme.S(96));
-            card.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            page.Controls.Add(card);
-            var text = MakeLabel(I18n.T(desc), Theme.Small, "desktopCardSub");
-            _rebindLang.Add(() => text.Text = I18n.T(desc));
-            card.Controls.AddRange(new Control[] { text, export, import });
-
-            Func<int, int> heightFor = cw =>
-            {
-                int dh = Math.Max(Theme.S(18), DescHeight(I18n.T(desc), cw - pad * 2));
-                return pad + dh + gap + Theme.S(36) + pad;
-            };
-            Action layout = () =>
-            {
-                int avail = Math.Max(1, card.Width - pad * 2);
-                int dh = Math.Max(Theme.S(18), DescHeight(I18n.T(desc), avail));
-                text.SetBounds(pad, pad, avail, dh);
-                int by = pad + dh + gap;
-                int bw = Math.Max(Theme.S(96), Math.Min(Theme.S(190), (avail - gap) / 2));
-                export.SetBounds(pad, by, bw, Theme.S(36));
-                import.SetBounds(pad + bw + gap, by, bw, Theme.S(36));
-            };
-            card.SizeChanged += (sender, e) => layout();
-            _autoHeight[card] = heightFor;
-            card.Height = heightFor(cardW);
-            layout();
-            return card.Bottom + Theme.S(12);
-        }
-
         Tuple<Label, Label> AddSettingLabels(Panel card, string title, string desc, Control control)
         {
             var heading = MakeLabel(I18n.T(title), Theme.UiBold, "desktopCard");
@@ -1412,8 +1225,6 @@ namespace ClclModerno
         internal sealed class RoundedSettingPanel : Panel
         {
             readonly bool _field, _material;
-            /// <summary>Posições (em Y) dos fios que separam as linhas de um cartão agrupado.</summary>
-            public readonly List<int> Lines = new List<int>();
 
             public RoundedSettingPanel(bool field, bool material = false)
             {
@@ -1435,16 +1246,6 @@ namespace ClclModerno
                 }
                 PaintSettingsSurface(e.Graphics, ClientRectangle, BackColor,
                     _field && ContainsFocus ? Theme.Accent : Theme.DesktopBorder, _field ? 9 : 14);
-            }
-
-            protected override void OnPaint(PaintEventArgs e)
-            {
-                base.OnPaint(e);
-                if (Lines.Count == 0) return;
-                int pad = Theme.S(16);
-                using (var pen = new Pen(Theme.DesktopBorder))
-                    foreach (int y in Lines)
-                        if (y > 0 && y < Height - 1) e.Graphics.DrawLine(pen, pad, y, Width - pad, y);
             }
         }
 
@@ -1597,6 +1398,41 @@ namespace ClclModerno
             page.SizeChanged += (sender, e) => { if (page.Width != lastWidth) { lastWidth = page.Width; flow(); } };
             _rebindLang.Add(() => { lastWidth = -1; flow(); });
             flow();
+        }
+
+        /// <summary>Um cartão só para os itens do Alt+C: quantos na tela inicial e o total, lado a lado.</summary>
+        int ItemsCard(Panel page, int y)
+        {
+            int pad = Theme.S(14);
+            int cardW = Math.Max(1, page.Width - Theme.S(76));
+            const string desc = "Os mais recentes aparecem na tela inicial; acima disso vão para “Mais histórico ›”.";
+            int descH = DescHeight(I18n.T(desc), cardW - pad * 2);
+            int fieldsTop = Theme.S(12) + Theme.S(22) + Theme.S(2) + descH + Theme.S(12);
+            var card = SettingsCard(page, y, fieldsTop + Theme.S(22) + Theme.S(36) + Theme.S(14));
+            _autoHeight[card] = cw => Theme.S(12) + Theme.S(22) + Theme.S(2) + DescHeight(I18n.T(desc), cw - pad * 2) + Theme.S(12) + Theme.S(22) + Theme.S(36) + Theme.S(14);
+            var labels = AddSettingLabels(card, "Itens no Alt+C", desc, _mVisible);
+            var visLabel = MakeLabel(I18n.T("Na tela inicial"), Theme.Small, "desktopCardSub");
+            var maxLabel = MakeLabel(I18n.T("Máximo (1 a 50)"), Theme.Small, "desktopCardSub");
+            _rebindLang.Add(() => { visLabel.Text = I18n.T("Na tela inicial"); maxLabel.Text = I18n.T("Máximo (1 a 50)"); });
+            card.Controls.AddRange(new Control[] { visLabel, maxLabel });
+            card.Controls.Add(_mVisible);
+            var field = FrameSettingField(card, _mItems);
+            _mItems.AccessibleName = I18n.T("Máximo (1 a 50)");
+            Action layout = () =>
+            {
+                int available = Math.Max(1, card.Width - pad * 2);
+                labels.Item1.SetBounds(pad, Theme.S(12), available, Theme.S(22));
+                labels.Item2.SetBounds(pad, Theme.S(36), available, Math.Max(1, descH + Theme.S(2)));
+                int segW = Math.Min(Theme.S(260), Math.Max(Theme.S(120), available - Theme.S(150) - Theme.S(16)));
+                visLabel.SetBounds(pad, fieldsTop, segW, Theme.S(20));
+                _mVisible.SetBounds(pad, fieldsTop + Theme.S(22), segW, Theme.S(34));
+                int numX = pad + segW + Theme.S(16);
+                maxLabel.SetBounds(numX, fieldsTop, Theme.S(150), Theme.S(20));
+                field.SetBounds(numX, fieldsTop + Theme.S(22), Theme.S(120), Theme.S(34));
+            };
+            card.SizeChanged += (sender, e) => layout();
+            layout();
+            return card.Bottom + Theme.S(8);
         }
 
         Panel SettingsCard(Panel parent, int y, int height)
