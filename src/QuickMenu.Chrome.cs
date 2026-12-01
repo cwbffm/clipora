@@ -702,14 +702,14 @@ namespace ClclModerno
                             try { rb = rowBounds(); } catch { rb = Rectangle.Empty; }
                             if (!rb.IsEmpty) near = rb;
                         }
-                        if (!near.IsEmpty) ShowText(value, near);
+                        if (!near.IsEmpty) ShowText(value, near, true);
                     }
                     catch { }
                 };
                 _hoverDelay.Start();
             }
 
-            void ShowText(string value, Rectangle near)
+            void ShowText(string value, Rectangle near, bool above = false)
             {
                 int length = Math.Min(260, value.Length);
                 if (length < value.Length && char.IsHighSurrogate(value[length - 1])) length--;
@@ -725,8 +725,19 @@ namespace ClclModerno
                 int measured = TextRenderer.MeasureText(_text, Theme.Ui, new Size(textWidth, int.MaxValue), BodyFlags).Height;
                 int height = Math.Min(area.Height, Math.Max(Theme.S(44), Math.Min(Theme.S(132), measured + Theme.S(24))));
                 if (height <= Theme.S(24)) return;
+                int y;
+                if (above)
+                {
+                    // modelos: pop-up acima da linha, não embaixo da aplicação
+                    y = Math.Min(area.Bottom - gap, near.Top - gap - height);
+                    y = Math.Max(area.Top, y);
+                }
+                else
+                {
+                    y = Math.Max(area.Top, Math.Min(near.Top, area.Bottom - height));
+                }
                 Bounds = new Rectangle(right ? near.Right + gap : near.Left - gap - width,
-                    Math.Max(area.Top, Math.Min(near.Top, area.Bottom - height)), width, height);
+                    y, width, height);
                 Invalidate();
                 if (!Visible) Show();
             }

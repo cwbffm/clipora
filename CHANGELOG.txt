@@ -1,10 +1,9 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
-Versão 1.0.106
--------------
-• Mais histórico e Modelos: a prévia ao passar o mouse não fecha mais o submenu nem volta para o menu principal.
-• Pastas de modelos com o mesmo ícone em quadradinho dos modelos e do histórico, e prévia dos modelos sempre no pop-up escuro.
+Versão 1.0.107
+--------------
+• Alt+C Modelos: o pop-up do hover aparece acima da linha, não embaixo da aplicação.
 
 Versão 1.0.106
 --------------
