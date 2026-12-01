@@ -13,6 +13,9 @@ namespace ClclModerno
         readonly SplitterBar _navSplit = new SplitterBar();
         int _navSplitStartW;
         Panel _bar;
+        DarkButton _ok;
+        Label _pending;
+        Timer _dirtyWatch;
         bool _backupBusy;
         readonly List<Panel> _pages = new List<Panel>();
         readonly Dictionary<Control, Func<int, int>> _autoHeight = new Dictionary<Control, Func<int, int>>();
@@ -49,10 +52,29 @@ namespace ClclModerno
         {
             if (_finished) return;
             _finished = true;
+            StopDirtyWatch();
             if (ok && !BackupRestored) Apply(_store.Settings);
             Saved = ok;
             if (!ok) { Theme.Mode = (ThemeMode)_origTheme; Theme.AccentChoice = _origAccent; Theme.Preset = _origPreset; Theme.CustomAccent = Color.FromArgb(_origCustomAccent); Theme.Apply(); I18n.SetLang(_origLang); }
             if (Done != null) Done(ok);
+        }
+
+        void StopDirtyWatch()
+        {
+            if (_dirtyWatch == null) return;
+            _dirtyWatch.Stop();
+            _dirtyWatch.Dispose();
+            _dirtyWatch = null;
+        }
+
+        internal void UpdateDirtyState()
+        {
+            if (_finished || _openedValues == null || _ok == null || _ok.IsDisposed || _pending == null || _pending.IsDisposed) return;
+            bool hostVisible = Visible || (_bar != null && !_bar.IsDisposed && _bar.TopLevelControl != null && _bar.TopLevelControl.Visible);
+            if (!hostVisible) return;
+            bool dirty = HasChanges;
+            if (_ok.Enabled != dirty) _ok.Enabled = dirty;
+            if (_pending.Visible != dirty) _pending.Visible = dirty;
         }
         public bool SyncChanged;
         readonly HotkeyBox _snipKey = new HotkeyBox();
@@ -142,34 +164,29 @@ namespace ClclModerno
             // ---------- Botões ----------
             _bar = new Panel { Tag = "opaque", Bounds = new Rectangle(cx, ClientSize.Height - Theme.S(66), cw, Theme.S(66)), Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
             _bar.Paint += (o, e) => e.Graphics.DrawLine(Theme.PenOf(Theme.Border), 0, 0, _bar.Width, 0);
-            var ok = new DarkButton { Text = I18n.T("Salvar"), Primary = true };
+            _ok = new DarkButton { Text = I18n.T("Salvar"), Primary = true };
             var cancel = new DarkButton { Text = I18n.T("Cancelar") };
-            ok.SetBounds(cw - Theme.S(24) - Theme.S(110), Theme.S(14), Theme.S(110), Theme.S(36));
-            cancel.SetBounds(ok.Left - Theme.S(120), Theme.S(14), Theme.S(110), Theme.S(36));
-            ok.Click += (o, e) => Complete(true);
+            _ok.SetBounds(cw - Theme.S(24) - Theme.S(110), Theme.S(14), Theme.S(110), Theme.S(36));
+            cancel.SetBounds(_ok.Left - Theme.S(120), Theme.S(14), Theme.S(110), Theme.S(36));
+            _ok.Click += (o, e) => Complete(true);
             cancel.Click += (o, e) => Complete(false);
-            ok.Anchor = cancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _ok.Anchor = cancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             // Salvar só fica ativo quando algo mudou; ao lado, o aviso de alterações pendentes
-            var pending = MakeLabel(I18n.T("Alterações não salvas"), WStyle.Font(12.5f, false), "sub");
-            pending.TextAlign = ContentAlignment.MiddleRight;
-            pending.SetBounds(Theme.S(16), Theme.S(14), Math.Max(1, cancel.Left - Theme.S(28)), Theme.S(36));
-            pending.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            pending.Visible = false;
-            _rebindLang.Add(() => pending.Text = I18n.T("Alterações não salvas"));
-            _bar.Controls.Add(pending);
-            _bar.Controls.Add(ok); _bar.Controls.Add(cancel);
+            _pending = MakeLabel(I18n.T("Alterações não salvas"), WStyle.Font(12.5f, false), "sub");
+            _pending.TextAlign = ContentAlignment.MiddleRight;
+            _pending.SetBounds(Theme.S(16), Theme.S(14), Math.Max(1, cancel.Left - Theme.S(28)), Theme.S(36));
+            _pending.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _pending.Visible = false;
+            _rebindLang.Add(() => _pending.Text = I18n.T("Alterações não salvas"));
+            _bar.Controls.Add(_pending);
+            _bar.Controls.Add(_ok); _bar.Controls.Add(cancel);
             Controls.Add(_bar);
-            ok.Enabled = false;
-            var dirtyWatch = new Timer { Interval = 400 };
-            dirtyWatch.Tick += (o, e) =>
-            {
-                if (_finished || _openedValues == null || !Visible) return;
-                bool dirty = HasChanges;
-                if (ok.Enabled != dirty) ok.Enabled = dirty;
-                if (pending.Visible != dirty) pending.Visible = dirty;
-            };
-            dirtyWatch.Start();
-            Disposed += (o, e) => dirtyWatch.Dispose();
+            _ok.Enabled = false;
+            _dirtyWatch = new Timer { Interval = 400 };
+            _dirtyWatch.Tick += (o, e) => UpdateDirtyState();
+            _dirtyWatch.Start();
+            Disposed += (o, e) => StopDirtyWatch();
+            _bar.Disposed += (o, e) => StopDirtyWatch();
 
             _navSplit.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             _navSplit.Dragged += dx =>
@@ -289,6 +306,7 @@ namespace ClclModerno
             }
             CleanNavigation = true;
             _finished = true;
+            StopDirtyWatch();
             if (Done != null) Done(false);
         }
 

@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.118
+--------------
+• Configurações (Aparência): corrigido o botão Salvar ao alterar Tema ou Material da janela (Acrílico / Normal / Desligado) quando as Configurações estão abertas dentro da janela principal.
+
 Versão 1.0.117
 --------------
 • Menu rápido (Alt+C): prévia ao passar o mouse em Modelos e Mais histórico agora aparece na frente dos submenus e alinhada acima da linha, sem roubar foco nem ficar encoberta.

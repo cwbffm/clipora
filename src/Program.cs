@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.117.0")]
-[assembly: AssemblyFileVersion("1.0.117.0")]
+[assembly: AssemblyVersion("1.0.118.0")]
+[assembly: AssemblyFileVersion("1.0.118.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -1009,6 +1009,63 @@ namespace ClclModerno
                     Theme.TextSize = savedTextSize;
                     Theme.Compact = savedCompact;
                     Theme.SetScale(savedScale);
+                }
+            }
+            // SettingsForm embutido: UpdateDirtyState habilita Salvar ao alterar Material (Acrylic) ou Tema (ThemePreset)
+            {
+                string cfgDir = Path.Combine(Path.GetTempPath(), "clipora_cfg_dirty_" + Guid.NewGuid().ToString("N"));
+                int savedPreset = Theme.Preset, savedAccent = Theme.AccentChoice, savedCustomAccent = Theme.CustomAccent.ToArgb();
+                ThemeMode savedMode = Theme.Mode;
+                try
+                {
+                    Directory.CreateDirectory(cfgDir);
+                    var cfgStore = new Store(cfgDir);
+                    cfgStore.Load();
+                    using (var host = new PopupForm(cfgStore))
+                    using (var sf = new SettingsForm(cfgStore))
+                    {
+                        host.Opacity = 0;
+                        host.Show();
+                        host.ShowEmbedded(sf);
+                        Application.DoEvents();
+
+                        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                        var okBtn = (DarkButton)typeof(SettingsForm).GetField("_ok", flags).GetValue(sf);
+                        var acrylic = (Segmented)typeof(SettingsForm).GetField("_acrylic", flags).GetValue(sf);
+                        var presets = (PresetPicker)typeof(SettingsForm).GetField("_presets", flags).GetValue(sf);
+                        var hasChangesProp = typeof(SettingsForm).GetProperty("HasChanges", flags);
+
+                        bool initialClean = sf.DlgOwner == host && !sf.Visible && !okBtn.Enabled && !(bool)hasChangesProp.GetValue(sf, null);
+                        int origAcrylic = acrylic.Selected;
+                        acrylic.Selected = origAcrylic == 0 ? 1 : 0;
+                        sf.UpdateDirtyState();
+                        bool acrylicDirty = (bool)hasChangesProp.GetValue(sf, null) && okBtn.Enabled;
+
+                        acrylic.Selected = origAcrylic;
+                        sf.UpdateDirtyState();
+                        bool revertedClean = !(bool)hasChangesProp.GetValue(sf, null) && !okBtn.Enabled;
+
+                        int origPreset = presets.Selected;
+                        presets.Selected = origPreset == 0 ? 2 : 0;
+                        sf.UpdateDirtyState();
+                        bool presetDirty = (bool)hasChangesProp.GetValue(sf, null) && okBtn.Enabled;
+
+                        sf.Finish(false);
+                        Application.DoEvents();
+                        var watchField = typeof(SettingsForm).GetField("_dirtyWatch", flags).GetValue(sf);
+
+                        check("SettingsForm embutido atualiza Salvar/HasChanges ao alterar Acrylic e ThemePreset",
+                            initialClean && acrylicDirty && revertedClean && presetDirty && watchField == null);
+                    }
+                }
+                finally
+                {
+                    Theme.Mode = savedMode;
+                    Theme.Preset = savedPreset;
+                    Theme.AccentChoice = savedAccent;
+                    Theme.CustomAccent = Color.FromArgb(savedCustomAccent);
+                    Theme.Apply();
+                    try { if (Directory.Exists(cfgDir)) Directory.Delete(cfgDir, true); } catch { }
                 }
             }
             Console.WriteLine("Resultado: " + passed + " passou, " + failed + " falhou.");
