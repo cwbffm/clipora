@@ -3,6 +3,7 @@ CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 
 Versão 1.0.115
 --------------
+• Menu rápido (Alt+C) e tipos de arquivo: reconhecimento ampliado (JSON, YAML, TOML, .env, SQL, GraphQL, Proto, Vue/Svelte/Astro, csproj/sln, certificados, 3D/CAD, legendas, logs, pacotes e nomes sem extensão como Dockerfile e Makefile) com emblemas coloridos e etiqueta de extensão em vez de ícones em branco.
 • Leitores de tela: busca, cabeçalho, abas, filtros, histórico, modelos, grade de emojis/símbolos, prévia e rodapé agora têm nomes acessíveis.
 • Mais contraste nos temas escuros (textos secundários mais claros) e nos temas claros (verde, azul e vermelho mais escuros).
 • Texto pequeno um pouco maior (mínimo de 12 px) e etiquetas de versão com no mínimo 10 px.

@@ -376,6 +376,8 @@ namespace ClclModerno
                 if (dm != null && dm.AllowResize && dm.RowWidth > 0)
                     return new Size(dm.RowWidth, _rowHeight);
                 var preferred = base.GetPreferredSize(constrainingSize);
+                if (!string.IsNullOrEmpty(Badge))
+                    preferred.Width += Theme.S(Badge.Length * 7 + 20);
                 int pw = MaxWidth > 0 ? Math.Min(preferred.Width, MaxWidth) : preferred.Width;
                 return new Size(pw, _rowHeight);
             }
@@ -564,14 +566,21 @@ namespace ClclModerno
             var t = it.Type;
             string num = number <= 9 ? "&" + number : number == 10 ? "&0" : number.ToString();
             string label = QuickLabel(it.Preview);
+            var paths = it.Kind == ClipKind.Files
+                ? (it.Text ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                : null;
+            string badge = null;
+            if (paths != null && paths.Length > 1) badge = paths.Length + "×";
+            else if (paths != null && paths.Length == 1) badge = ClipTypes.FileBadge(paths[0]);
             var mi = new MenuRow(RowHeight, num + "   " + (label.Length > 48 ? label.Substring(0, 48) : label).Replace("&", "&&")) {
                 Tag = it, ClipLabel = label, ClipKey = number.ToString(), ClipType = it.Type, ClipPinned = it.Pinned,
+                Badge = badge,
                 ClipColor = !t.Swatch.IsEmpty ? t.Swatch : t.Color,
                 MaxWidth = Math.Max(Theme.S(180), MenuW - Px(12))
             };
             mi.Image = !t.Swatch.IsEmpty ? SwatchIcon(t.Swatch)
                 : it.Kind == ClipKind.Image ? ImageThumbIcon(it)
-                : it.Kind == ClipKind.Files ? ClipTypes.FileIcon((it.Text ?? "").Split('\n')[0])
+                : paths != null && paths.Length == 1 && ClipTypes.IsShellIconPath(paths[0]) ? ClipTypes.FileIcon(paths[0])
                 : null;
             mi.Image = mi.Image ?? Glyph(t.Glyph, t.Color, true);
             mi.ImageScaling = ToolStripItemImageScaling.SizeToFit;
@@ -584,9 +593,7 @@ namespace ClclModerno
             else if (it.Kind == ClipKind.Files) mi.ToolTipText = it.Text;
             if (it.Kind == ClipKind.Files && it.HasLocalDir)
             {
-                var paths = (it.Text ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                {
-                    ConfigureDropDown(mi);
+                ConfigureDropDown(mi);
                     mi.Click += (sender, e) => { _menu.Focus(); mi.ShowDropDown(); };
                     PopulateOnOpening(mi, () =>
                     {
@@ -597,7 +604,6 @@ namespace ClclModerno
                         else AddFileEntries(mi, paths);
                     });
                     return mi;
-                }
             }
             bool right = false;
             mi.MouseDown += (s, e) => { right = e.Button == MouseButtons.Right; if (right) ShowPasteAs(it); };
@@ -654,8 +660,10 @@ namespace ClclModerno
                 });
                 return folder;
             }
-            var file = Cmd(label, type.Glyph, "", () => { if (PickClip != null) PickClip(clip); });
-            file.Image = ClipTypes.FileIcon(path) ?? Glyph(type.Glyph, type.Color, true);
+            var file = (MenuRow)Cmd(label, type.Glyph, "", () => { if (PickClip != null) PickClip(clip); });
+            file.ClipColor = type.Color;
+            file.Badge = ClipTypes.FileBadge(path);
+            file.Image = (ClipTypes.IsShellIconPath(path) ? ClipTypes.FileIcon(path) : null) ?? Glyph(type.Glyph, type.Color, true);
             file.ImageScaling = ToolStripItemImageScaling.SizeToFit;
             if (ImagePreview.CanShow(clip))
             {

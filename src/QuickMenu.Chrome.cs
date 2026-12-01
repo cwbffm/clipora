@@ -483,13 +483,22 @@ namespace ClclModerno
                     var flags = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
                     TextRenderer.DrawText(e.Graphics, row.ClipKey, Theme.BadgeFont, capRect, activeRow ? Theme.AccentText : Theme.SubText, flags | TextFormatFlags.HorizontalCenter);
                     bounds.X += keyWidth + gap;
-                    int rightReserve = Theme.S(row.HasDropDownItems ? 26 : 12) + (row.ClipPinned ? Theme.S(18) : 0);
+                    int badgeW = MeasureRowBadgeWidth(e.Graphics, row.Badge);
+                    int rightReserve = Theme.S(row.HasDropDownItems ? 28 : 12) + (row.ClipPinned ? Theme.S(18) : 0) + (badgeW > 0 ? badgeW + Theme.S(8) : 0);
                     bounds.Width = Math.Max(0, e.Item.Width - bounds.X - rightReserve);
                     TextRenderer.DrawText(e.Graphics, row.ClipLabel, e.TextFont, bounds, e.TextColor, flags | TextFormatFlags.EndEllipsis);
+                    int rx = e.Item.Width - Theme.S(row.HasDropDownItems ? 28 : 12);
                     if (row.ClipPinned)
                     {
                         int px = e.Item.Width - Theme.S(row.HasDropDownItems ? 40 : 24);
                         Theme.Glyph(e.Graphics, Theme.GPin, new Rectangle(px, 0, Theme.S(16), e.Item.Height), Theme.Pin, Theme.IconSmall);
+                        rx = px - Theme.S(6);
+                    }
+                    if (badgeW > 0)
+                    {
+                        int bh = Theme.S(18);
+                        var br = new Rectangle(rx - badgeW, (e.Item.Height - bh) / 2, badgeW, bh);
+                        DrawRowBadge(e.Graphics, row.Badge, row.ClipColor, br, flags);
                     }
                     return;
                 }
@@ -512,9 +521,10 @@ namespace ClclModerno
                     }
                     int iconWidth = row.Owner == null ? Theme.S(18) : row.Owner.ImageScalingSize.Width;
                     int left = row.Image != null ? Theme.S(27) + iconWidth : Theme.S(18);
+                    int bw = MeasureRowBadgeWidth(e.Graphics, row.Badge);
                     int rightReserve = Theme.S(row.HasDropDownItems ? 32 : 18);
                     if (!string.IsNullOrEmpty(row.ShortcutKeyDisplayString)) rightReserve += Theme.S(58);
-                    if (!string.IsNullOrEmpty(row.Badge)) rightReserve += Theme.S(36);
+                    if (bw > 0) rightReserve += bw + Theme.S(10);
                     var tr = new Rectangle(left, 0, Math.Max(0, e.Item.Width - left - rightReserve), row.Height);
                     TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, tr, e.TextColor, flags | TextFormatFlags.EndEllipsis);
                     int rx = e.Item.Width - Theme.S(row.HasDropDownItems ? 32 : 14);
@@ -526,22 +536,37 @@ namespace ClclModerno
                         TextRenderer.DrawText(e.Graphics, row.ShortcutKeyDisplayString, sf, new Rectangle(rx - sw, 0, sw + 2, row.Height), activeRow ? Theme.AccentText : Theme.SubText, flags);
                         rx -= sw + Theme.S(10);
                     }
-                    if (!string.IsNullOrEmpty(row.Badge))
+                    if (bw > 0)
                     {
-                        var bf = Theme.BadgeFont;
-                        int bw = Math.Max(Theme.S(22), TextRenderer.MeasureText(e.Graphics, row.Badge, bf, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(12));
                         int labelEnd = left + TextRenderer.MeasureText(e.Graphics, e.Text, e.TextFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
                         int badgeX = Math.Min(rx - bw, labelEnd + Theme.S(8));
                         var br = new Rectangle(badgeX, (row.Height - Theme.S(18)) / 2, bw, Theme.S(18));
-                        var st = e.Graphics.Save();
-                        Theme.Smooth(e.Graphics);
-                        Theme.FillRound(e.Graphics, Color.FromArgb(Theme.IsDark ? 48 : 33, Theme.Accent), br, br.Height / 2f);
-                        e.Graphics.Restore(st);
-                        TextRenderer.DrawText(e.Graphics, row.Badge, bf, br, Theme.AccentText, flags | TextFormatFlags.HorizontalCenter);
+                        DrawRowBadge(e.Graphics, row.Badge, row.ClipColor, br, flags);
                     }
                     return;
                 }
                 base.OnRenderItemText(e);
+            }
+
+            static int MeasureRowBadgeWidth(Graphics g, string badge)
+            {
+                if (string.IsNullOrEmpty(badge)) return 0;
+                return Math.Max(Theme.S(22), TextRenderer.MeasureText(g, badge, Theme.BadgeFont, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(12));
+            }
+
+            static void DrawRowBadge(Graphics g, string badge, Color accentColor, Rectangle br, TextFormatFlags flags)
+            {
+                Color c = accentColor.IsEmpty ? Theme.Accent : accentColor;
+                Color bg = Color.FromArgb(Theme.IsDark ? 48 : 30, c);
+                Color bd = Color.FromArgb(Theme.IsDark ? 95 : 70, c);
+                Color fg = accentColor.IsEmpty
+                    ? Theme.AccentText
+                    : (Theme.IsDark ? Theme.Blend(c, Color.White, 0.35f) : Theme.Blend(c, Color.Black, 0.25f));
+                var st = g.Save();
+                Theme.Smooth(g);
+                Theme.FillAndDrawRound(g, bg, bd, br, br.Height / 2f, 1f);
+                g.Restore(st);
+                TextRenderer.DrawText(g, badge, Theme.BadgeFont, br, fg, flags | TextFormatFlags.HorizontalCenter);
             }
 
             protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)

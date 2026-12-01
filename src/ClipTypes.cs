@@ -66,7 +66,8 @@ namespace ClclModerno
             CAudio = Color.FromArgb(0xEC, 0x48, 0x99), CZip = Color.FromArgb(0xB0, 0x7D, 0x48), CExe = Color.FromArgb(0x64, 0x74, 0x8B),
             CCode = Color.FromArgb(0x10, 0xB9, 0x81), CMail = Color.FromArgb(0x06, 0xB6, 0xD4), CNum = Color.FromArgb(0xF5, 0x9E, 0x0B),
             CPath = Color.FromArgb(0xD9, 0x9A, 0x2B), CFile = Color.FromArgb(0x94, 0x9A, 0xA8),
-            CEbook = Color.FromArgb(0x92, 0x40, 0x0E), CDesign = Color.FromArgb(0xD9, 0x46, 0xEF), CData = Color.FromArgb(0x0E, 0xA5, 0xE9);
+            CEbook = Color.FromArgb(0x92, 0x40, 0x0E), CDesign = Color.FromArgb(0xD9, 0x46, 0xEF), CData = Color.FromArgb(0x0E, 0xA5, 0xE9),
+            CConfig = Color.FromArgb(0xF5, 0x9E, 0x0B), CCert = Color.FromArgb(0xEF, 0x44, 0x44), C3D = Color.FromArgb(0x06, 0xB6, 0xD4);
 
         static readonly Dictionary<string, string[]> Ext = new Dictionary<string, string[]>
         {
@@ -77,15 +78,21 @@ namespace ClclModerno
             {"ebook", new[] {"epub","mobi","azw","azw3","djvu","xps","oxps"}},
             {"img", new[] {"png","apng","jpg","jpeg","jpe","jfif","gif","bmp","dib","webp","tif","tiff","ico","cur","ani","icl","icns","svg","svgz","heic","heif","hif","avif","jxl","jxr","wdp","hdp","raw","dng","cr2","cr3","crw","nef","nrw","arw","sr2","orf","rw2","raf","pef","srw","3fr","erf","x3f","psb","tga","exr","hdr","dds","jp2","j2k","pcx","pbm","pgm","ppm","pnm","wmf","emf","qoi"}},
             {"design", new[] {"psd","ai","eps","fig","sketch","xd","indd","cdr","afdesign","afphoto"}},
-            {"data", new[] {"db","sqlite","mdb","accdb","parquet","bak","dump"}},
+            {"3d", new[] {"stl","obj","glb","gltf","fbx","dae","3ds","ply","blend","dwg","dxf","step","stp","iges","igs","3mf","scad"}},
+            {"data", new[] {"db","sqlite","sqlite3","db3","mdb","accdb","parquet","bak","dump","ldf","mdf","avro","orc","arrow"}},
+            {"log", new[] {"har","pcap","pcapng","cap","evtx","etl","dmp","trace","stackdump"}},
+            {"cert", new[] {"pem","crt","cer","der","pfx","p12","p7b","key","pub","ppk","jks","keystore","kdbx","kdb","gpg","asc"}},
             {"font", new[] {"ttf","otf","woff","woff2"}},
             {"video", new[] {"mp4","mkv","avi","mov","wmv","webm","flv","m4v","mpg","mpeg"}},
             {"audio", new[] {"mp3","wav","flac","aac","ogg","m4a","wma","opus"}},
-            {"zip", new[] {"zip","rar","7z","tar","gz","bz2","xz","cab"}},
+            {"sub", new[] {"srt","vtt","ass","ssa","sub","sbv"}},
+            {"zip", new[] {"zip","rar","7z","tar","gz","bz2","xz","cab","zst","zstd","lz4","lzma","tgz","tbz2","txz","deb","rpm","dmg","pkg","jar","war","ear","whl","asar"}},
             {"exe", new[] {"exe","msi","cmd","lnk","appx","msix","dll","apk"}},
-            {"code", new[] {"cs","js","ts","jsx","tsx","py","java","c","cpp","h","hpp","html","htm","css","scss","json","xml","sql","php","rb","go","rs","kt","swift","sh","ps1","bat","yml","yaml","ini","toml","tf","tfvars","vb","lua","dart","r","ipynb"}},
+            {"config", new[] {"json","jsonc","jsonl","ndjson","json5","geojson","yml","yaml","toml","ini","cfg","conf","env","properties","editorconfig","npmrc","nvmrc","prettierrc","eslintrc","babelrc","gitignore","gitattributes","gitmodules","dockerignore","npmignore","eslintignore","prettierignore","htaccess","xml","xsd","xslt","xsl","xaml","plist","rss","atom","wsdl"}},
+            {"code", new[] {"cs","js","mjs","cjs","ts","mts","cts","jsx","tsx","py","java","c","cpp","h","hpp","html","htm","css","scss","less","sass","sql","psql","plsql","ddl","dml","graphql","gql","proto","vue","svelte","astro","csproj","vbproj","fsproj","sln","slnx","props","targets","nuspec","vcxproj","xcodeproj","pbxproj","php","rb","go","rs","kt","swift","sh","bash","zsh","fish","ps1","psm1","psd1","bat","tf","tfvars","vb","lua","dart","r","ipynb","wasm","zig","nim","ex","exs","erl","clj","scala","groovy","gradle","cmake","jl","hs","ml","fs","fsx","fsi","sv"}},
             {"txt", new[] {"txt","md","log","tex","nfo"}},
             {"disk", new[] {"iso","img","bin","cue","vhd","vhdx"}},
+            {"torrent", new[] {"torrent","magnet"}},
         };
 
         static readonly Dictionary<string, string> ExtMap = BuildExtMap();
@@ -163,28 +170,108 @@ namespace ClclModerno
             return category == "img" || category == "design";
         }
 
+        static bool TrySpecialFile(string path, out string category, out string tag)
+        {
+            category = null;
+            tag = null;
+            string name = "";
+            try { name = Path.GetFileName(path ?? ""); } catch { }
+            if (string.IsNullOrEmpty(name)) return false;
+            string upper = name.ToUpperInvariant();
+            if (upper == "DOCKERFILE" || upper.StartsWith("DOCKERFILE.", StringComparison.Ordinal)) { category = "code"; tag = "DOCKER"; return true; }
+            if (upper == "MAKEFILE" || upper == "GNUMAKEFILE") { category = "code"; tag = "MAKE"; return true; }
+            if (upper == "RAKEFILE" || upper == "GEMFILE" || upper == "PODFILE" || upper == "FASTFILE" ||
+                upper == "VAGRANTFILE" || upper == "JENKINSFILE" || upper == "PROCFILE" || upper == "JUSTFILE" ||
+                upper == "TASKFILE" || upper == "CADDYFILE")
+            {
+                category = "code";
+                tag = upper.Length > 6 ? upper.Substring(0, 6) : upper;
+                return true;
+            }
+            if (upper == ".ENV" || upper.StartsWith(".ENV.", StringComparison.Ordinal)) { category = "config"; tag = "ENV"; return true; }
+            if (upper == ".GITIGNORE" || upper == ".GITATTRIBUTES" || upper == ".GITMODULES") { category = "config"; tag = "GIT"; return true; }
+            if (upper == ".DOCKERIGNORE") { category = "config"; tag = "DOCKER"; return true; }
+            if (upper == ".EDITORCONFIG" || upper == ".NPMRC" || upper == ".NVMRC" || upper == ".PRETTIERRC" ||
+                upper == ".ESLINTRC" || upper == ".BABELRC" || upper == ".NPMIGNORE" || upper == ".HTACCESS")
+            {
+                category = "config";
+                string t = upper.TrimStart('.');
+                tag = t.Length > 6 ? t.Substring(0, 6) : t;
+                return true;
+            }
+            if (upper == "README" || upper == "LICENSE" || upper == "LICENCE" || upper == "CHANGELOG" ||
+                upper == "AUTHORS" || upper == "CONTRIBUTING" || upper == "NOTICE")
+            {
+                category = "txt";
+                tag = upper.Length > 6 ? upper.Substring(0, 6) : upper;
+                return true;
+            }
+            return false;
+        }
+
+        public static string FileBadge(string path)
+        {
+            if (string.IsNullOrEmpty(path) || SafeIsDir(path)) return null;
+            string cat, tag;
+            if (TrySpecialFile(path, out cat, out tag)) return tag;
+            string ext = "";
+            try { ext = Path.GetExtension(path).TrimStart('.').ToUpperInvariant(); } catch { }
+            if (string.IsNullOrEmpty(ext)) return null;
+            if (ext == "GRAPHQL") return "GQL";
+            if (ext == "TORRENT") return "TOR";
+            if (ext == "TYPESCRIPT") return "TS";
+            if (ext == "MARKDOWN") return "MD";
+            return ext.Length > 6 ? ext.Substring(0, 6) : ext;
+        }
+
+        public static bool IsShellIconPath(string path)
+        {
+            if (string.IsNullOrEmpty(path) || IsUnc(path)) return false;
+            if (SafeIsDir(path)) return true;
+            string ext = "";
+            try { ext = Path.GetExtension(path); } catch { }
+            return string.Equals(ext, ".exe", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ext, ".lnk", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ext, ".ico", StringComparison.OrdinalIgnoreCase);
+        }
+
         public static ClipType OfFile(string path)
         {
             if (SafeIsDir(path)) return new ClipType { Label = I18n.T("PASTA"), Glyph = Theme.GFolder, Color = CFolder, Filter = "pasta" };
-            string ext = Path.GetExtension(path ?? "").TrimStart('.').ToUpperInvariant();
-            switch (Cat(ext))
+            string ext = "";
+            try { ext = Path.GetExtension(path ?? "").TrimStart('.').ToUpperInvariant(); } catch { }
+            string cat = Cat(ext);
+            string tag = ext;
+            string specialCat, specialTag;
+            if (TrySpecialFile(path, out specialCat, out specialTag))
+            {
+                cat = specialCat;
+                tag = specialTag;
+            }
+            switch (cat)
             {
                 case "pdf": return F("PDF", "\uEA90", CPdf, "documento");
                 case "word": return F(ext == "RTF" || ext == "ODT" ? I18n.T("DOCUMENTO") + " " + ext : "WORD", Theme.GDoc, CWord, "documento");
                 case "excel": return F(ext == "CSV" ? I18n.T("PLANILHA") + " CSV" : I18n.T("PLANILHA"), "\uE80A", CExcel, "documento");
                 case "ppt": return F(I18n.T("APRESENTAÇÃO"), "\uE8A1", CPpt, "documento");
-                case "txt": return F(I18n.T("TEXTO") + " " + ext, Theme.GDoc, CText, "documento");
+                case "txt": return F(I18n.T("TEXTO") + " " + tag, Theme.GDoc, CText, "documento");
+                case "sub": return F(I18n.T("TEXTO") + " " + tag, "\uED1E", CText, "documento");
                 case "ebook": return F("E-BOOK", "\uE82D", CEbook, "documento");
                 case "img": return F(I18n.T("IMAGEM") + " " + ext, Theme.GImage, CImage, "imagem");
                 case "design": return F("DESIGN " + ext, "\uE790", CDesign, "imagem");
+                case "3d": return F("3D " + ext, "\uF158", C3D, "arquivo");
                 case "video": return F(I18n.T("VÍDEO") + " " + ext, "\uE714", CVideo, "midia");
                 case "audio": return F(I18n.T("ÁUDIO") + " " + ext, "\uE8D6", CAudio, "midia");
                 case "zip": return F(I18n.T("COMPACTADOS") + " " + ext, "\uF012", CZip, "compactado");
                 case "disk": return F("ISO", "\uE958", CZip, "compactado");
-                case "code": return F(I18n.T("CÓDIGO") + " " + ext, "\uE943", CCode, "codigo");
+                case "config": return F(I18n.T("CÓDIGO") + " " + tag, "\uE90F", CConfig, "codigo");
+                case "code": return F(I18n.T("CÓDIGO") + " " + tag, "\uE943", CCode, "codigo");
                 case "data": return F("DATA " + ext, "\uE9F9", CData, "codigo");
+                case "log": return F("LOG " + ext, "\uE9D9", CData, "arquivo");
+                case "cert": return F("CERT " + ext, "\uE72E", CCert, "arquivo");
                 case "exe": return F("APP", "\uE756", CExe, "arquivo");
                 case "font": return F("FONT " + ext, "\uE8D2", CDesign, "arquivo");
+                case "torrent": return F("TORRENT", "\uE896", CCode, "arquivo");
             }
             return F(ext.Length > 0 && ext.Length <= 6 ? ext : I18n.T("ARQUIVOS"), "\uE8A5", CFile, "arquivo");
         }

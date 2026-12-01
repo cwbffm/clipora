@@ -364,10 +364,18 @@ namespace ClclModerno
             try
             {
                 var qmStore = new Store(Path.Combine(Path.GetTempPath(), "clipora_qm_" + Guid.NewGuid().ToString("N")));
+                string tempJson = Path.Combine(Path.GetTempPath(), "clipora_test_" + Guid.NewGuid().ToString("N") + ".json");
+                File.WriteAllText(tempJson, "{\"ok\":true}");
+                try
+                {
                 qmStore.Add(new ClipItem { Text = "Teste Alt+C" });
+                qmStore.Add(new ClipItem { Kind = ClipKind.Files, Text = tempJson });
                 var qm = new QuickMenu(qmStore);
                 qm.BuildForTest();
                 qmOk = qm.MenuForTest != null && qm.MenuForTest.Items.Count >= 4;
+                var jsonRow = qm.MenuForTest.Items.OfType<ToolStripMenuItem>().FirstOrDefault(i => i.Tag is ClipItem && ((ClipItem)i.Tag).Kind == ClipKind.Files);
+                bool jsonMenuOk = jsonRow != null && jsonRow.Image != null && !ClipTypes.IsShellIconPath(tempJson) && ClipTypes.FileBadge(tempJson) == "JSON";
+                check("Alt+C exibe emblema e badge para arquivo .json", jsonMenuOk);
                 qm.SearchForTest("coracao");
                 bool emojiHit = qm.MenuForTest.Items.OfType<ToolStripMenuItem>().Any(i => i.Tag is EmojiEntry && !((EmojiEntry)i.Tag).IsText);
                 qm.SearchForTest("seta");
@@ -386,7 +394,12 @@ namespace ClclModerno
                     qm2.BuildForTest();
                     qm2.Dispose();
                 }
-                try { Directory.Delete(qmStore.Dir, true); } catch { }
+                }
+                finally
+                {
+                    try { if (File.Exists(tempJson)) File.Delete(tempJson); } catch { }
+                    try { Directory.Delete(qmStore.Dir, true); } catch { }
+                }
             }
             catch (Exception ex) { Console.WriteLine("QM DEBUG: " + ex.Message); qmOk = false; }
             check("QuickMenu (Alt+C) monta sem erro", qmOk);
@@ -747,6 +760,60 @@ namespace ClclModerno
                 ClipTypes.IsImageExtension("foto.heic") &&
                 !ClipTypes.IsImageExtension("doc.pdf") &&
                 ClipTypes.Filters.All(f => !string.IsNullOrEmpty(ClipTypes.FilterGlyph(f[0])) && (f[0] == "" || !ClipTypes.FilterColor(f[0]).IsEmpty)));
+
+            check("ClipTypes reconhece novos tipos de arquivo, nomes sem extensão e badges",
+                ClipTypes.OfFile(@"C:\p\pkg.json").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\tsconfig.jsonc").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\data.jsonl").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\app.yaml").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\Cargo.toml").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\.env").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\.env.local").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\pom.xml").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\q.sql").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\schema.graphql").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\svc.proto").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\App.vue").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\Page.svelte").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\Index.astro").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\App.csproj").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\App.sln").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\Dockerfile").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\Makefile").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\.gitignore").Filter == "codigo" &&
+                ClipTypes.OfFile(@"C:\p\cert.pem").Label == "CERT PEM" &&
+                ClipTypes.OfFile(@"C:\p\ca.crt").Label == "CERT CRT" &&
+                ClipTypes.OfFile(@"C:\p\id.pfx").Label == "CERT PFX" &&
+                ClipTypes.OfFile(@"C:\p\vault.kdbx").Label == "CERT KDBX" &&
+                ClipTypes.OfFile(@"C:\p\part.stl").Label == "3D STL" &&
+                ClipTypes.OfFile(@"C:\p\mesh.obj").Label == "3D OBJ" &&
+                ClipTypes.OfFile(@"C:\p\scene.glb").Label == "3D GLB" &&
+                ClipTypes.OfFile(@"C:\p\model.blend").Label == "3D BLEND" &&
+                ClipTypes.OfFile(@"C:\p\plan.dwg").Label == "3D DWG" &&
+                ClipTypes.OfFile(@"C:\p\cut.dxf").Label == "3D DXF" &&
+                ClipTypes.OfFile(@"C:\p\movie.srt").Filter == "documento" &&
+                ClipTypes.OfFile(@"C:\p\caps.vtt").Filter == "documento" &&
+                ClipTypes.OfFile(@"C:\p\net.har").Label == "LOG HAR" &&
+                ClipTypes.OfFile(@"C:\p\cap.pcap").Label == "LOG PCAP" &&
+                ClipTypes.OfFile(@"C:\p\sys.evtx").Label == "LOG EVTX" &&
+                ClipTypes.OfFile(@"C:\p\a.zst").Filter == "compactado" &&
+                ClipTypes.OfFile(@"C:\p\a.lz4").Filter == "compactado" &&
+                ClipTypes.OfFile(@"C:\p\a.deb").Filter == "compactado" &&
+                ClipTypes.OfFile(@"C:\p\a.rpm").Filter == "compactado" &&
+                ClipTypes.OfFile(@"C:\p\a.dmg").Filter == "compactado" &&
+                ClipTypes.OfFile(@"C:\p\iso.torrent").Label == "TORRENT" &&
+                ClipTypes.FileBadge(@"C:\p\pkg.json") == "JSON" &&
+                ClipTypes.FileBadge(@"C:\p\Dockerfile") == "DOCKER" &&
+                ClipTypes.FileBadge(@"C:\p\Makefile") == "MAKE" &&
+                ClipTypes.FileBadge(@"C:\p\.gitignore") == "GIT" &&
+                ClipTypes.FileBadge(@"C:\p\.env.production") == "ENV" &&
+                ClipTypes.FileBadge(@"C:\p\schema.graphql") == "GQL" &&
+                ClipTypes.FileBadge(@"C:\p\iso.torrent") == "TOR" &&
+                ClipTypes.IsShellIconPath(@"C:\p\app.exe") &&
+                ClipTypes.IsShellIconPath(@"C:\p\app.lnk") &&
+                ClipTypes.IsShellIconPath(@"C:\p\app.ico") &&
+                !ClipTypes.IsShellIconPath(@"C:\p\pkg.json") &&
+                !ClipTypes.IsShellIconPath(@"C:\p\Dockerfile"));
 
             // BackupProtection: bordas de criptografia, autenticação e formato
             {
