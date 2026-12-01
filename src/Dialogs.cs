@@ -1095,7 +1095,7 @@ namespace ClclModerno
     internal class HeroBanner : PaintedControl
     {
         public string TitleText = "", DescText = "", BadgeText = "";
-        public HeroBanner() { Height = Theme.S(62); }
+        public HeroBanner() { Height = Theme.S(54); }
         public void Set(string title, string desc, string badge)
         {
             TitleText = title ?? ""; DescText = desc ?? ""; BadgeText = badge ?? "";
@@ -1130,7 +1130,7 @@ namespace ClclModerno
         /// <summary>Altura para a descrição caber em até duas linhas na largura dada.</summary>
         public int PreferredHeight(int width)
         {
-            return Math.Max(Theme.S(62), Theme.S(12) + Theme.S(21) + Theme.S(2) + DescHeight(width, null) + Theme.S(12));
+            return Math.Max(Theme.S(54), Theme.S(10) + Theme.S(20) + Theme.S(2) + DescHeight(width, null) + Theme.S(10));
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1143,10 +1143,10 @@ namespace ClclModerno
             Theme.DrawRound(g, Theme.Blend(Theme.Bg, Theme.Border, 0.8f), r, Theme.Sf(11));
 
             int descH = DescHeight(Width, g);
-            int block = Theme.S(21) + (descH > 0 ? Theme.S(2) + descH : 0);
-            int top = Math.Max(Theme.S(8), (Height - block) / 2);
+            int block = Theme.S(20) + (descH > 0 ? Theme.S(2) + descH : 0);
+            int top = Math.Max(Theme.S(6), (Height - block) / 2);
             // ponto de status alinhado ao título
-            float dot = Theme.Sf(8), cx = Theme.Sf(19), cy = top + Theme.S(21) / 2f;
+            float dot = Theme.Sf(8), cx = Theme.Sf(19), cy = top + Theme.S(20) / 2f;
             using (var halo = new SolidBrush(Color.FromArgb(Theme.IsDark ? 50 : 40, Theme.Accent)))
                 g.FillEllipse(halo, cx - dot, cy - dot, dot * 2, dot * 2);
             using (var b = new SolidBrush(Theme.Accent)) g.FillEllipse(b, cx - dot / 2, cy - dot / 2, dot, dot);
@@ -1162,9 +1162,9 @@ namespace ClclModerno
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             }
             int tw = TextWidth(Width, g);
-            Theme.Text1(g, TitleText, Theme.UiBold, Theme.Text, new Rectangle(PadX, top, tw, Theme.S(21)));
+            Theme.Text1(g, TitleText, Theme.UiBold, Theme.Text, new Rectangle(PadX, top, tw, Theme.S(20)));
             if (descH > 0)
-                TextRenderer.DrawText(g, DescText, Theme.Small, new Rectangle(PadX, top + Theme.S(23), tw, descH), Theme.SubText, DescFlags);
+                TextRenderer.DrawText(g, DescText, Theme.Small, new Rectangle(PadX, top + Theme.S(22), tw, descH), Theme.SubText, DescFlags);
         }
     }
 

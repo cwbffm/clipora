@@ -1,6 +1,15 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.113
+--------------
+• Configurações mais compactas: menos espaço entre cartões e dentro deles, títulos de seção com respiro acima.
+• Coluna de campos alinhada (idioma e atalhos na mesma largura).
+• Textos mais claros: “Modo de abertura”, “Posição da janela” e “Menu compacto (recomendado)”.
+• Hero mais baixo nas páginas de Configurações.
+• Interruptores com área de clique maior, foco visível e acionamento por Espaço/Enter.
+• Barra de rolagem do campo “Programas ignorados” segue o tema escuro.
+
 Versão 1.0.112
 --------------
 • Revertido o redesenho das Configurações da 1.0.111. Geral, Menu rápido e Histórico voltam ao layout da 1.0.110.

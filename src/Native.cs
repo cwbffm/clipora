@@ -54,6 +54,8 @@ namespace ClclModerno
         [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr hmon, int type, out uint dx, out uint dy);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(System.Drawing.Point p, int flags);
         [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+        public static extern int SetWindowTheme(IntPtr hWnd, string subApp, string subIdList);
 
         /// <summary>Texto nítido em cada monitor: pede ao Windows "DPI por monitor (V2)".</summary>
         public static void EnableDpiAwareness()

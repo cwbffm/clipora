@@ -155,26 +155,26 @@ namespace ClclModerno
                     Invalidate(true);
                 }
             };
-            y = Row(pg, y, "Idioma", "Escolha o idioma do Clipora. Automático segue o idioma do Windows.", _lang, Theme.S(195));
+            y = Row(pg, y, "Idioma", "Escolha o idioma do Clipora. Automático segue o idioma do Windows.", _lang, Theme.S(190));
             y = SectionTitle(pg, y, "Atalhos");
             _hotkey.SetValue(s.HotkeyMods, s.HotkeyKey);
-            y = Row(pg, y, "Atalho para abrir", "Clique no campo e pressione a combinação desejada.", _hotkey, Theme.S(170));
-            _quickMode.Options = I18n.TA(new[] { "Menu compacto (como no CLCL)", "Janela completa" });
+            y = Row(pg, y, "Atalho para abrir", "Clique no campo e pressione a combinação desejada.", _hotkey, Theme.S(190));
+            _quickMode.Options = I18n.TA(new[] { "Menu compacto (recomendado)", "Janela completa" });
             _quickMode.Selected = s.QuickMenu ? 0 : 1;
             _quickMode.Changed += i => heroGeral.Set(I18n.T(i == 0 ? "Menu rápido ativo" : "Janela completa ativa"), heroGeral.DescText, heroGeral.BadgeText);
-            y = Block(pg, y, "O atalho abre", "Menu compacto: lista numerada no cursor, com Modelos, Emojis e Símbolos em submenus. Escolheu, colou.", _quickMode);
+            y = Block(pg, y, "Modo de abertura", "Menu compacto: lista numerada no cursor, com Modelos, Emojis e Símbolos em submenus. Escolheu, colou.", _quickMode);
             _fullKey.SetValue(s.FullMods, s.FullKey);
-            y = Row(pg, y, "Abrir a janela completa", "Atalho para a janela grande (histórico com prévia, edição, pastas).", _fullKey, Theme.S(170));
+            y = Row(pg, y, "Abrir a janela completa", "Atalho para a janela grande (histórico com prévia, edição, pastas).", _fullKey, Theme.S(190));
             _plainKey.SetValue(s.PlainMods, s.PlainKey);
-            y = Row(pg, y, "Colar como texto simples", "Em qualquer programa: cola o que está copiado sem formatação (negrito, cores, tabelas).", _plainKey, Theme.S(170));
+            y = Row(pg, y, "Colar como texto simples", "Em qualquer programa: cola o que está copiado sem formatação (negrito, cores, tabelas).", _plainKey, Theme.S(190));
             _prevKey.SetValue(s.PrevMods, s.PrevKey);
-            y = Row(pg, y, "Colar o item anterior", "Em qualquer programa: cola o penúltimo item copiado. Aperte de novo para voltar mais um.", _prevKey, Theme.S(170));
+            y = Row(pg, y, "Colar o item anterior", "Em qualquer programa: cola o penúltimo item copiado. Aperte de novo para voltar mais um.", _prevKey, Theme.S(190));
             _winC.Checked = s.WinCHotkey;
             y = Row(pg, y, "Atalho extra Win+C", "Quando ligado, Win+C abre o Clipora. Ao desligar, o atalho volta ao Windows.", _winC, 0);
             y = SectionTitle(pg, y, "Comportamento da janela");
             _pos.Options = I18n.TA(new[] { "Mouse", "Cursor de texto", "Centro", "Onde deixei" });
             _pos.Selected = s.PopupPos;
-            y = Block(pg, y, "Onde abrir a janela", "Perto do mouse, do cursor de texto, no centro, ou no último lugar para onde você arrastou a janela.", _pos);
+            y = Block(pg, y, "Posição da janela", "Perto do mouse, do cursor de texto, no centro, ou no último lugar para onde você arrastou a janela.", _pos);
             _autoPaste.Checked = s.AutoPaste;
             y = Row(pg, y, "Colar automaticamente", "Ao escolher um item, cola direto no programa em que você estava.", _autoPaste, 0);
             _onTop.Checked = s.AlwaysOnTop;
@@ -408,6 +408,15 @@ namespace ClclModerno
             y = Row(pg, y, "Guardar imagens", "Inclui imagens e prints no histórico.", _images, 0);
             _ignore.Text = string.Join("\r\n", (s.IgnoreApps ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries));
             _ignore.Height = Theme.S(122);
+            // barra de rolagem do campo multilinha segue o tema (o controle nativo nasce clara no escuro)
+            Action darkScroll = () =>
+            {
+                try { if (Native.IsWindows && _ignore.IsHandleCreated) Native.SetWindowTheme(_ignore.Handle, Theme.IsDark ? "DarkMode_Explorer" : "Explorer", null); }
+                catch { }
+            };
+            _ignore.HandleCreated += (o, e) => darkScroll();
+            Theme.Changed += darkScroll;
+            Disposed += (o, e) => Theme.Changed -= darkScroll;
             y = Block(pg, y, "Programas ignorados", "Um por linha, nome do executável sem .exe (ex.: KeePass). Nada copiado neles entra no histórico.", _ignore);
             var lock1 = MakeLabel(I18n.T("🔒  O histórico é salvo criptografado com a sua conta do Windows. Conteúdo marcado como privado por gerenciadores de senha é sempre ignorado."), Theme.Small, "sub");
             var privacyNotice = SettingsNotice(pg, y + Theme.S(8), lock1);
@@ -1100,7 +1109,7 @@ namespace ClclModerno
         {
             var label = MakeLabel(I18n.T(title).ToUpperInvariant(), WStyle.Font(11f, true), "sub");
             _rebindLang.Add(() => label.Text = I18n.T(title).ToUpperInvariant());
-            label.SetBounds(Theme.S(28), y + Theme.S(2), page.ClientSize.Width - Theme.S(76), Theme.S(20));
+            label.SetBounds(Theme.S(28), y + Theme.S(18), page.ClientSize.Width - Theme.S(76), Theme.S(20));
             label.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             page.Controls.Add(label);
             return label.Bottom + Theme.S(8);
@@ -1142,14 +1151,14 @@ namespace ClclModerno
 
         int Row(Panel page, int y, string title, string desc, Control control, int controlWidth)
         {
-            int pad = Theme.S(14);
+            int pad = Theme.S(14), padY = Theme.S(8);
             if (controlWidth > 0) control.Width = controlWidth;
             int preferredWidth = control.Width;
             int height = control is NumericUpDown ? Theme.S(34) : control.Height;
             Func<int, int> fieldWidth = cw => Math.Max(1, Math.Min(preferredWidth, cw / 2 - pad));
             Func<int, int> textWidth = cw => Math.Max(Theme.S(80), cw - fieldWidth(cw) - pad * 3);
             // altura pelo texto na largura real do cartão (muda com o idioma e com a janela)
-            Func<int, int> heightFor = cw => Math.Max(height + pad * 2, Theme.S(12) + Theme.S(22) + Theme.S(2) + DescHeight(I18n.T(desc), textWidth(cw)) + Theme.S(12));
+            Func<int, int> heightFor = cw => Math.Max(height + padY * 2, padY + Theme.S(22) + Theme.S(2) + DescHeight(I18n.T(desc), textWidth(cw)) + padY);
             int cardW = Math.Max(1, page.Width - Theme.S(76));
             var card = SettingsCard(page, y, heightFor(cardW));
             var labels = AddSettingLabels(card, title, desc, control);
@@ -1160,7 +1169,7 @@ namespace ClclModerno
                 int tw = Math.Max(1, card.Width - width - pad * 3);
                 int descH = DescHeight(I18n.T(desc), tw);
                 int block = Theme.S(22) + (descH > 0 ? Theme.S(2) + descH : 0);
-                int top = Math.Max(Theme.S(8), (card.Height - block) / 2);
+                int top = Math.Max(padY, (card.Height - block) / 2);
                 labels.Item1.SetBounds(pad, top, tw, Theme.S(22));
                 labels.Item2.SetBounds(pad, top + Theme.S(24), tw, Math.Max(1, card.Height - top - Theme.S(24) - Theme.S(6)));
                 field.SetBounds(card.Width - pad - width, (card.Height - height) / 2, width, height);
@@ -1168,17 +1177,17 @@ namespace ClclModerno
             card.SizeChanged += (sender, e) => layout();
             layout();
             _autoHeight[card] = heightFor; // a página refaz a altura quando a largura ou o idioma mudam
-            return card.Bottom + Theme.S(12);
+            return card.Bottom + Theme.S(6);
         }
 
         int Block(Panel page, int y, string title, string desc, Control control)
         {
-            int pad = Theme.S(14);
+            int pad = Theme.S(14), padY = Theme.S(8);
             int controlHeight = control.Height;
             int preferredWidth = control.Width;
             Func<int, int> descFor = cw => DescHeight(I18n.T(desc), cw - pad * 2);
-            Func<int, int> controlTopFor = cw => { int d = descFor(cw); return Theme.S(12) + Theme.S(22) + (d > 0 ? Theme.S(2) + d : 0) + Theme.S(10); };
-            Func<int, int> heightFor = cw => controlTopFor(cw) + controlHeight + Theme.S(14);
+            Func<int, int> controlTopFor = cw => { int d = descFor(cw); return padY + Theme.S(22) + (d > 0 ? Theme.S(2) + d : 0) + Theme.S(8); };
+            Func<int, int> heightFor = cw => controlTopFor(cw) + controlHeight + padY;
             int cardW = Math.Max(1, page.Width - Theme.S(76));
             var card = SettingsCard(page, y, heightFor(cardW));
             var labels = AddSettingLabels(card, title, desc, control);
@@ -1188,14 +1197,14 @@ namespace ClclModerno
                 int available = Math.Max(1, card.Width - pad * 2);
                 int width = control is Segmented ? Math.Min(available, Theme.S(500))
                     : control is TextBoxBase || control is PresetPicker ? available : Math.Min(available, preferredWidth);
-                labels.Item1.SetBounds(pad, Theme.S(12), available, Theme.S(22));
-                labels.Item2.SetBounds(pad, Theme.S(36), available, Math.Max(1, descFor(card.Width) + Theme.S(2)));
+                labels.Item1.SetBounds(pad, padY, available, Theme.S(22));
+                labels.Item2.SetBounds(pad, padY + Theme.S(24), available, Math.Max(1, descFor(card.Width) + Theme.S(2)));
                 field.SetBounds(pad, controlTopFor(card.Width), width, controlHeight);
             };
             card.SizeChanged += (sender, e) => layout();
             layout();
             _autoHeight[card] = heightFor; // a página refaz a altura quando a largura ou o idioma mudam
-            return card.Bottom + Theme.S(8);
+            return card.Bottom + Theme.S(6);
         }
 
         Tuple<Label, Label> AddSettingLabels(Panel card, string title, string desc, Control control)
@@ -1278,12 +1287,12 @@ namespace ClclModerno
 
         int ActionRow(Panel page, int y, params DarkButton[] buttons)
         {
-            var card = SettingsCard(page, y, Theme.S(52));
+            var card = SettingsCard(page, y, Theme.S(48));
             var widths = buttons.Select(button => Math.Max(Theme.S(100), button.Width)).ToArray();
             card.Controls.AddRange(buttons);
             Action place = () =>
             {
-                int pad = Theme.S(8), gap = Theme.S(6);
+                int pad = Theme.S(6), gap = Theme.S(6);
                 int available = Math.Max(1, card.Width - pad * 2 - gap * (buttons.Length - 1));
                 int desired = widths.Sum(), x = pad;
                 for (int i = 0; i < buttons.Length; i++)
@@ -1295,7 +1304,7 @@ namespace ClclModerno
             };
             card.SizeChanged += (sender, e) => place();
             place();
-            return card.Bottom + Theme.S(8);
+            return card.Bottom + Theme.S(6);
         }
 
         /// <summary>
@@ -1446,12 +1455,12 @@ namespace ClclModerno
 
         Panel SettingsNotice(Panel page, int y, Label text)
         {
-            var card = SettingsCard(page, y, Theme.S(48));
+            var card = SettingsCard(page, y, Theme.S(44));
             text.Tag = "desktopCardSub";
             card.Controls.Add(text);
             Action layout = () =>
             {
-                int pad = Theme.S(14);
+                int pad = Theme.S(12);
                 int width = Math.Max(1, card.Width - pad * 2);
                 int height = TextRenderer.MeasureText(text.Text, text.Font, new Size(width, int.MaxValue),
                     TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;

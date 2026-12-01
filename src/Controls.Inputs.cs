@@ -325,20 +325,47 @@ namespace ClclModerno
     {
         bool _on;
         public event EventHandler CheckedChanged;
-        public ToggleSwitch() { Size = new Size(Theme.S(42), Theme.S(22)); Cursor = Cursors.Hand; }
+        public ToggleSwitch()
+        {
+            Size = new Size(Theme.S(42), Theme.S(32)); // área de clique 32px; o desenho continua com 22px
+            Cursor = Cursors.Hand;
+            SetStyle(ControlStyles.Selectable, true);
+            TabStop = true;
+            AccessibleRole = AccessibleRole.CheckButton;
+        }
         public bool Checked { get { return _on; } set { if (_on != value) { _on = value; Invalidate(); if (CheckedChanged != null) CheckedChanged(this, EventArgs.Empty); } } }
         protected override void OnClick(EventArgs e) { Checked = !Checked; }
+        protected override bool IsInputKey(Keys keyData)
+        {
+            var key = keyData & Keys.KeyCode;
+            return key == Keys.Space || key == Keys.Enter || base.IsInputKey(keyData);
+        }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter)
+            {
+                Checked = !Checked;
+                e.Handled = e.SuppressKeyPress = true;
+                return;
+            }
+            base.OnKeyDown(e);
+        }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             Fill.Bg(this, g, Parent != null ? Parent.BackColor : Theme.Bg);
             Theme.Smooth(g);
-            var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            float vh = Math.Min(Height - 2f, Theme.S(22));
+            float top = (Height - vh) / 2f;
+            var r = new RectangleF(0.5f, top, Width - 1, vh - 1);
             Theme.FillRound(g, _on ? Theme.Accent : Theme.Surface2, r, r.Height / 2);
             if (!_on) Theme.DrawRound(g, Theme.Border, r, r.Height / 2);
-            float d = Height - Theme.S(8);
+            if (Focused && ShowFocusCues) Theme.DrawRound(g, Theme.Accent, RectangleF.Inflate(r, 2f, 2f), (r.Height + 4) / 2);
+            float d = vh - Theme.S(8);
             float x = _on ? Width - d - Theme.S(4) : Theme.S(4);
-            g.FillEllipse(Theme.BrushOf(_on ? Theme.OnAccent : Theme.SubText), x, Theme.S(4), d, d);
+            g.FillEllipse(Theme.BrushOf(_on ? Theme.OnAccent : Theme.SubText), x, top + Theme.S(4), d, d);
         }
     }
 
