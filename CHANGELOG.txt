@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.109
+--------------
+• Configurações: o menu lateral tem o mesmo espaçamento do menu de emojis (Alt+C), linhas mais justas.
+
 Versão 1.0.108
 --------------
 • Alt+C Histórico: o pop-up do hover aparece acima da linha, não embaixo da aplicação.

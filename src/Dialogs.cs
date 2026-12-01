@@ -663,7 +663,7 @@ namespace ClclModerno
                     groupTop = -1;
                 }
                 if (k == ExpandableRow && !CompactIcons) y += Theme.S(8);
-                if (k < index) y += Theme.S(k >= ExpandableRow && ExpandableRow >= 0 && !CompactIcons ? 38 : 42);
+                if (k < index) y += Theme.S(k >= ExpandableRow && ExpandableRow >= 0 && !CompactIcons ? 32 : 36);
             }
             return y;
         }
@@ -673,7 +673,7 @@ namespace ClclModerno
             int pad = CompactIcons ? Theme.S(8) : Theme.S(10);
             bool settings = ExpandableRow >= 0 && i >= ExpandableRow && !CompactIcons;
             if (settings && i > ExpandableRow) pad += Theme.S(4);
-            return new Rectangle(pad, ItemTop(i, out gt) - _scroll, Math.Max(Theme.S(24), Width - pad * 2), Theme.S(settings ? 36 : 40));
+            return new Rectangle(pad, ItemTop(i, out gt) - _scroll, Math.Max(Theme.S(24), Width - pad * 2), Theme.S(34));
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
