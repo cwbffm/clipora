@@ -578,7 +578,7 @@ namespace ClclModerno
             if (it.Kind == ClipKind.Text || ImagePreview.CanShow(it))
             {
                 mi.AutoToolTip = false;
-                mi.MouseEnter += (sender, e) => _tip.Queue(it, mi, () => OwnerBounds(mi));
+                mi.MouseEnter += (sender, e) => _tip.Queue(it, mi, () => OwnerBounds(mi), true);
                 mi.MouseLeave += (sender, e) => _tip.Hide();
             }
             else if (it.Kind == ClipKind.Files) mi.ToolTipText = it.Text;
@@ -660,7 +660,7 @@ namespace ClclModerno
             if (ImagePreview.CanShow(clip))
             {
                 file.AutoToolTip = false;
-                file.MouseEnter += (sender, e) => _tip.Queue(clip, file, () => OwnerBounds(file));
+                file.MouseEnter += (sender, e) => _tip.Queue(clip, file, () => OwnerBounds(file), true);
                 file.MouseLeave += (sender, e) => _tip.Hide();
             }
             else file.ToolTipText = path;

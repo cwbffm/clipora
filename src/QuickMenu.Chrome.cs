@@ -640,7 +640,7 @@ namespace ClclModerno
                 base.WndProc(ref m);
             }
 
-            public void Queue(ClipItem item, ToolStripItem row, Func<Rectangle> rowBounds)
+            public void Queue(ClipItem item, ToolStripItem row, Func<Rectangle> rowBounds, bool above = false)
             {
                 try
                 {
@@ -667,7 +667,7 @@ namespace ClclModerno
                                 return;
                             }
                             var near = hoveredBounds();
-                            if (!near.IsEmpty && !string.IsNullOrWhiteSpace(item.Text)) ShowText(item.Text, near);
+                            if (!near.IsEmpty && !string.IsNullOrWhiteSpace(item.Text)) ShowText(item.Text, near, above);
                         }
                         catch { }
                     };

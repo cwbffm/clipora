@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.108
+--------------
+• Alt+C Histórico: o pop-up do hover aparece acima da linha, não embaixo da aplicação.
+
 Versão 1.0.107
 --------------
 • Alt+C Modelos: o pop-up do hover aparece acima da linha, não embaixo da aplicação.
