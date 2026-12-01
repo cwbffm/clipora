@@ -632,6 +632,22 @@ namespace ClclModerno
             int _previewGeneration;
             const TextFormatFlags BodyFlags = TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis |
                 TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+            static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+            const uint SWP_NOSIZE = 0x0001;
+            const uint SWP_NOMOVE = 0x0002;
+            const uint SWP_NOACTIVATE = 0x0010;
+            const uint SWP_SHOWWINDOW = 0x0040;
+
+            [DllImport("user32.dll", SetLastError = true)]
+            [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            [return: MarshalAs(UnmanagedType.Bool)]
+            static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+            void BringToTopNoActivate()
+            {
+                if (!IsDisposed && IsHandleCreated)
+                    SetWindowPos(Handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            }
 
             protected override void OnSizeChanged(EventArgs e)
             {
@@ -743,28 +759,34 @@ namespace ClclModerno
                 var area = Screen.FromRectangle(near).WorkingArea;
                 int gap = Theme.S(8);
                 int leftRoom = near.Left - area.Left - gap, rightRoom = area.Right - near.Right - gap;
-                bool right = rightRoom >= Theme.S(280) || rightRoom >= leftRoom;
-                int width = Math.Min(Theme.S(350), right ? rightRoom : leftRoom);
+                bool stackAbove = above && rightRoom < Theme.S(280);
+                bool right = !stackAbove && (rightRoom >= Theme.S(280) || rightRoom >= leftRoom);
+                int width = stackAbove
+                    ? Math.Min(Theme.S(350), area.Width - gap * 2)
+                    : Math.Min(Theme.S(350), right ? rightRoom : leftRoom);
                 if (width < Theme.S(155)) return;
                 int textWidth = width - Theme.S(28);
                 int measured = TextRenderer.MeasureText(_text, Theme.Ui, new Size(textWidth, int.MaxValue), BodyFlags).Height;
                 int height = Math.Min(area.Height, Math.Max(Theme.S(44), Math.Min(Theme.S(132), measured + Theme.S(24))));
                 if (height <= Theme.S(24)) return;
+                int x;
                 int y;
-                if (above)
+                if (stackAbove)
                 {
-                    // modelos: pop-up acima da linha, não embaixo da aplicação
-                    y = Math.Min(area.Bottom - gap, near.Top - gap - height);
-                    y = Math.Max(area.Top, y);
+                    // modelos/submenus sem espaço à direita: empilha acima da linha alinhado à esquerda (ou abaixo se não couber)
+                    x = Math.Max(area.Left + gap, Math.Min(near.Left, area.Right - width - gap));
+                    int aboveY = near.Top - gap - height;
+                    y = aboveY >= area.Top ? aboveY : Math.Max(area.Top, Math.Min(near.Bottom + gap, area.Bottom - height));
                 }
                 else
                 {
+                    x = right ? near.Right + gap : near.Left - gap - width;
                     y = Math.Max(area.Top, Math.Min(near.Top, area.Bottom - height));
                 }
-                Bounds = new Rectangle(right ? near.Right + gap : near.Left - gap - width,
-                    y, width, height);
+                Bounds = new Rectangle(x, y, width, height);
                 Invalidate();
                 if (!Visible) Show();
+                BringToTopNoActivate();
             }
 
             async void ShowImage(ClipItem item, ToolStripItem row, Func<Rectangle> hoveredBounds)
@@ -825,7 +847,8 @@ namespace ClclModerno
                     int y = lateral ? near.Top : (down ? area.Bottom - below : area.Top + above - size.Height);
                     Bounds = PopupForm.FitWithinWorkingArea(area, new Rectangle(new Point(x, y), size), Size.Empty);
                     Invalidate();
-                    Show();
+                    if (!Visible) Show();
+                    BringToTopNoActivate();
                 }
                 catch (ArgumentException) { }
                 catch (ExternalException) { }
