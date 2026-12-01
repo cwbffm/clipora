@@ -460,13 +460,42 @@ namespace ClclModerno
             return new Rectangle((e.Index % Cols) * Tile, (e.Index / Cols) * Tile, Tile, Tile);
         }
 
+        const int MaxCachedFonts = 16;
         static readonly Dictionary<int, Font> _emojiFonts = new Dictionary<int, Font>();
         static readonly Dictionary<int, Font> _symFonts = new Dictionary<int, Font>();
+        static bool _fontCleanupHooked;
         static Font CachedFont(Dictionary<int, Font> cache, string family, int px)
         {
+            if (!_fontCleanupHooked)
+            {
+                _fontCleanupHooked = true;
+                Theme.ScaleChanged += ClearFontCaches;
+                Application.ApplicationExit += OnAppExitClearFonts;
+            }
             Font f;
-            if (!cache.TryGetValue(px, out f)) cache[px] = f = new Font(family, px, FontStyle.Regular, GraphicsUnit.Pixel);
+            if (!cache.TryGetValue(px, out f))
+            {
+                if (cache.Count >= MaxCachedFonts) ClearFontCache(cache);
+                cache[px] = f = new Font(family, px, FontStyle.Regular, GraphicsUnit.Pixel);
+            }
             return f;
+        }
+
+        static void OnAppExitClearFonts(object sender, EventArgs e) { ClearFontCaches(); }
+
+        public static void ClearFontCaches()
+        {
+            ClearFontCache(_emojiFonts);
+            ClearFontCache(_symFonts);
+        }
+
+        static void ClearFontCache(Dictionary<int, Font> cache)
+        {
+            foreach (var f in cache.Values)
+            {
+                try { f.Dispose(); } catch { }
+            }
+            cache.Clear();
         }
 
         public static void Draw(Graphics g, EmojiEntry e, RectangleF dest, bool wide = false)

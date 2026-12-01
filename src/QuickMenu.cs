@@ -13,7 +13,7 @@ namespace ClclModerno
     /// Menu compacto do atalho (Alt+C), no estilo do CLCL: histórico numerado, Modelos em pastas,
     /// Emojis e Símbolos em submenus, e o tamanho ajustável (Pequeno…Extra grande, largura e quantidade de itens).
     /// </summary>
-    internal partial class QuickMenu
+    internal partial class QuickMenu : IDisposable
     {
         readonly Store _store;
         public Action<ClipItem> PickClip, TogglePinClip, DeleteClip, SaveAsTemplate, ToggleRevealClip, EditClip;
@@ -1208,15 +1208,32 @@ namespace ClclModerno
             _panelThemeKey = 0;
         }
 
+        bool _disposed;
+
         /// <summary>Usado pela prévia/teste: monta e mostra o menu num ponto da tela.</summary>
         internal ContextMenuStrip MenuForTest { get { return _menu; } }
         internal void BuildForTest() { _at = new Point(100, 100); Build(); }
         internal void SearchForTest(string q) { if (_search != null) _search.Text = q ?? ""; }
-        internal void DisposeForTest()
+        internal void DisposeForTest() { Dispose(); }
+
+        public void Dispose()
         {
+            if (_disposed) return;
+            _disposed = true;
             Theme.Changed -= ClearGlyphCache;
             ClearGlyphCache();
+            foreach (var img in _owned)
+            {
+                try { img.Dispose(); } catch { }
+            }
+            _owned.Clear();
+            _search = null;
             if (_menu != null) { _menu.Dispose(); _menu = null; }
+            if (_pasteMenu != null) { _pasteMenu.Dispose(); _pasteMenu = null; }
+            if (_tip != null) { _tip.Dispose(); _tip = null; }
+            if (_host != null) { _host.Dispose(); _host = null; }
+            if (_font != null) { _font.Dispose(); _font = null; }
+            if (_small != null) { _small.Dispose(); _small = null; }
         }
 
     }

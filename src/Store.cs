@@ -758,12 +758,15 @@ namespace ClclModerno
             try
             {
                 var path = Path.Combine(P(ImageDir), name);
-
-                return Unprotect(ReadBounded(path, MaxHistoryImageFile));
+                byte[] raw = ReadBounded(path, MaxHistoryImageFile);
+                if (Native.IsWindows && (raw.Length < 4 || BitConverter.ToInt32(raw, 0) != MagicEncrypted))
+                    throw new InvalidDataException("Imagem do histórico sem cabeçalho criptografado.");
+                return Unprotect(raw);
             }
             catch (FileNotFoundException) { return null; }
             catch (DirectoryNotFoundException) { return null; }
             catch (HistorySizeException) { throw; }
+            catch (InvalidDataException ex) { throw new HistoryImageReadException(ex); }
             catch (IOException ex) { throw new HistoryImageReadException(ex); }
             catch (UnauthorizedAccessException ex) { throw new HistoryImageReadException(ex); }
             catch (System.Security.Cryptography.CryptographicException ex) { throw new HistoryImageReadException(ex); }
@@ -848,19 +851,24 @@ namespace ClclModerno
 
         // ---------- Modelos ----------
         const int MagicTemplates = 0x544C434D; // "MCLT"
+        const int MaxTemplatesFile = 32 * 1024 * 1024;
 
         void LoadTemplates()
         {
-            if (!File.Exists(P("modelos.dat"))) return;
-            using (var r = new BinaryReader(File.OpenRead(P("modelos.dat")), Encoding.UTF8))
+            var path = P("modelos.dat");
+            if (!File.Exists(path)) return;
+            byte[] raw = ReadBounded(path, MaxTemplatesFile);
+            using (var r = new BinaryReader(new MemoryStream(raw), Encoding.UTF8))
             {
                 int first = r.ReadInt32();
                 if (first != MagicTemplates)
                 {
+                    if (first < 0 || first > 100000) throw new InvalidDataException("Contagem de modelos inválida.");
                     for (int i = 0; i < first; i++) Templates.Add(new Template { Name = r.ReadString(), Text = r.ReadString() });
                     return;
                 }
                 int ver = r.ReadInt32();
+                if (ver < 1 || ver > 3) throw new InvalidDataException("Versão de modelos incompatível.");
                 int nf = r.ReadInt32();
                 if (nf < 0 || nf > 50000) throw new InvalidDataException("Contagem de pastas inválida.");
                 for (int i = 0; i < nf; i++) EnsureFolder(r.ReadString());
@@ -878,10 +886,11 @@ namespace ClclModerno
 
         public void SaveTemplates()
         {
-            PrepareTemplatesSave()();
+            long stamp = PrepareTemplatesSave()();
+            if (stamp > 0) Settings.SyncStamp = stamp;
         }
 
-        public Action PrepareTemplatesSave()
+        public Func<long> PrepareTemplatesSave()
         {
             var folders = new List<string>(Folders);
             var templates = Templates.Select(t => new Template
@@ -897,7 +906,7 @@ namespace ClclModerno
             return () => WriteTemplatesSnapshot(folders, templates, syncFolder);
         }
 
-        void WriteTemplatesSnapshot(List<string> folders, List<Template> templates, string syncFolder)
+        long WriteTemplatesSnapshot(List<string> folders, List<Template> templates, string syncFolder)
         {
             using (var ms = new MemoryStream())
             {
@@ -915,16 +924,16 @@ namespace ClclModerno
                 }
                 SafeWrite(P("modelos.dat"), ms.ToArray());
             }
-            WriteSync(folders, templates, syncFolder);
+            return WriteSync(folders, templates, syncFolder);
         }
 
         // ---------- Sincronização dos modelos (pasta do OneDrive/Drive) ----------
         public const string SyncFileName = "Clipora-modelos.xml";
         public string SyncFile { get { return string.IsNullOrEmpty(Settings.SyncFolder) ? null : Path.Combine(Settings.SyncFolder, SyncFileName); } }
 
-        void WriteSync(List<string> folders, List<Template> templates, string syncFolder)
+        long WriteSync(List<string> folders, List<Template> templates, string syncFolder)
         {
-            if (string.IsNullOrEmpty(syncFolder)) return;
+            if (string.IsNullOrEmpty(syncFolder)) return 0;
             var f = Path.Combine(syncFolder, SyncFileName);
             try
             {
@@ -933,9 +942,9 @@ namespace ClclModerno
                 BuildTemplatesXml(folders, templates).Save(tmp);
                 if (File.Exists(f)) File.Replace(tmp, f, null);
                 else File.Move(tmp, f);
-                Settings.SyncStamp = File.GetLastWriteTimeUtc(f).Ticks;
+                return File.GetLastWriteTimeUtc(f).Ticks;
             }
-            catch (Exception ex) { CrashLog.Write("Sincronização de modelos (gravar)", ex); }
+            catch (Exception ex) { CrashLog.Write("Sincronização de modelos (gravar)", ex); return 0; }
         }
 
         /// <summary>Se outro PC atualizou o arquivo da pasta de sincronização, carrega os modelos de lá.</summary>
@@ -1224,8 +1233,10 @@ namespace ClclModerno
 
         public int ImportTemplates(string file)
         {
+            byte[] raw = ReadBounded(file, MaxTemplatesFile);
             var doc = new System.Xml.XmlDocument { XmlResolver = null };
-            using (var xr = System.Xml.XmlReader.Create(file, SafeXmlSettings())) doc.Load(xr);
+            using (var ms = new MemoryStream(raw))
+            using (var xr = System.Xml.XmlReader.Create(ms, SafeXmlSettings())) doc.Load(xr);
             return LoadTemplatesFromDoc(doc);
         }
 
@@ -1258,7 +1269,8 @@ namespace ClclModerno
         }
 
         [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "MoveFileExW",
-            CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+            CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true),
+         System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
         static extern bool MoveFileEx(string source, string destination, uint flags);
 
         static void ReplaceSavedFile(string temporary, string destination)

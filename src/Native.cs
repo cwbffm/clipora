@@ -17,44 +17,44 @@ namespace ClclModerno
         public const int CS_DROPSHADOW = 0x00020000;
         public const int WS_EX_TOOLWINDOW = 0x00000080;
 
-        [DllImport("user32.dll", SetLastError = true)]
+        [DllImport("user32.dll", SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern bool DestroyIcon(IntPtr hIcon);
-        [DllImport("user32.dll", SetLastError = true)]
+        [DllImport("user32.dll", SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern bool AddClipboardFormatListener(IntPtr hwnd);
-        [DllImport("user32.dll", SetLastError = true)]
+        [DllImport("user32.dll", SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
-        [DllImport("user32.dll", SetLastError = true)]
+        [DllImport("user32.dll", SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern bool RegisterHotKey(IntPtr hWnd, int id, int fsModifiers, int vk);
-        [DllImport("user32.dll", SetLastError = true)]
+        [DllImport("user32.dll", SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern bool SetForegroundWindow(IntPtr hWnd);
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern bool IsWindow(IntPtr hWnd);
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern bool IsIconic(IntPtr hWnd);
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
-        [DllImport("kernel32.dll")]
+        [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern uint GetCurrentThreadId();
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern bool BringWindowToTop(IntPtr hWnd);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        [DllImport("user32.dll", CharSet = CharSet.Unicode), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern bool SetProcessDPIAware();
-        [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
-        [DllImport("shcore.dll")] static extern int SetProcessDpiAwareness(int v);
-        [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr hmon, int type, out uint dx, out uint dy);
-        [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(System.Drawing.Point p, int flags);
-        [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
-        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
+        [DllImport("shcore.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern int SetProcessDpiAwareness(int v);
+        [DllImport("shcore.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern int GetDpiForMonitor(IntPtr hmon, int type, out uint dx, out uint dy);
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern IntPtr MonitorFromPoint(System.Drawing.Point p, int flags);
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] public static extern uint GetDpiForWindow(IntPtr hwnd);
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern int SetWindowTheme(IntPtr hWnd, string subApp, string subIdList);
 
         /// <summary>Texto nítido em cada monitor: pede ao Windows "DPI por monitor (V2)".</summary>
@@ -79,25 +79,25 @@ namespace ClclModerno
             return Theme.Scale;
         }
 
-        [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
-        [DllImport("dwmapi.dll")] static extern int DwmFlush();
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
+        [DllImport("dwmapi.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern int DwmFlush();
         /// <summary>Esconde (ou mostra) a janela das capturas de tela — usado para ler o que está atrás dela.</summary>
         public static bool ExcludeFromCapture(IntPtr hwnd, bool exclude)
         {
             if (!IsWindows) return false;
             try { bool ok = SetWindowDisplayAffinity(hwnd, exclude ? 0x11u : 0u); if (ok) DwmFlush(); return ok; } catch { return false; }
         }
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern short GetAsyncKeyState(int vKey);
         public static bool GetAsyncKeyStateSafe(int vk)
         {
             if (!IsWindows) return false;
             try { return (GetAsyncKeyState(vk) & 0x8000) != 0; } catch { return false; }
         }
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        [DllImport("user32.dll", CharSet = CharSet.Unicode), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder sb, int max);
 
-        [DllImport("dwmapi.dll")]
+        [DllImport("dwmapi.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
         [StructLayout(LayoutKind.Sequential)]
@@ -108,7 +108,7 @@ namespace ClclModerno
         private struct MOUSEINPUT { public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
         [StructLayout(LayoutKind.Sequential)]
         private struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
-        [DllImport("user32.dll", SetLastError = true)]
+        [DllImport("user32.dll", SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         private static extern uint SendInput(uint n, INPUT[] inputs, int size);
 
         private const uint KEYEVENTF_KEYUP = 0x0002;
@@ -155,14 +155,14 @@ namespace ClclModerno
         /// Com Alt/Win ainda apertado (atalho Alt+C), envia uma tecla "vazia" (0xE8) para o Windows não tratar
         /// o soltar do Alt como "abrir/fechar menu" — era isso que fechava o menu sozinho.
         /// </summary>
-        [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
-        [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(System.Drawing.Point p);
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern IntPtr WindowFromPoint(System.Drawing.Point p);
         public static IntPtr RootOf(IntPtr h) { if (!IsWindows || h == IntPtr.Zero) return h; try { var r = GetAncestor(h, 2); return r == IntPtr.Zero ? h : r; } catch { return h; } }
         public static IntPtr WindowAt(System.Drawing.Point p) { if (!IsWindows) return IntPtr.Zero; try { return WindowFromPoint(p); } catch { return IntPtr.Zero; } }
 
         // ----- leveza -----
-        [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr proc, IntPtr min, IntPtr max);
-        [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+        [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern bool SetProcessWorkingSetSize(IntPtr proc, IntPtr min, IntPtr max);
+        [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern IntPtr GetCurrentProcess();
         /// <summary>Devolve ao Windows a memória que o Clipora não está usando (fica leve parado na bandeja).</summary>
         public static void TrimMemory()
         {
@@ -171,8 +171,8 @@ namespace ClclModerno
         }
 
         delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
-        [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
-        [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern bool UnhookWinEvent(IntPtr hook);
         static WinEventProc _fgProc; // mantém vivo enquanto o gancho existir
 
         /// <summary>O Windows avisa quando a janela em primeiro plano muda (sem precisar ficar verificando).</summary>
@@ -211,8 +211,8 @@ namespace ClclModerno
             uint fgThread = GetWindowThreadProcessId(GetForegroundWindow(), out pid);
             uint me = GetCurrentThreadId();
             bool a1 = false, a2 = false;
-            if (fgThread != me) a1 = AttachThreadInput(me, fgThread, true);
-            if (target != me && target != fgThread) a2 = AttachThreadInput(me, target, true);
+            if (fgThread != 0 && fgThread != me) a1 = AttachThreadInput(me, fgThread, true);
+            if (target != 0 && target != me && target != fgThread) a2 = AttachThreadInput(me, target, true);
             BringWindowToTop(hwnd);
             SetForegroundWindow(hwnd);
             if (a1) AttachThreadInput(me, fgThread, false);
@@ -254,11 +254,11 @@ namespace ClclModerno
             public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
             public RECT rcCaret;
         }
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         static extern bool GetGUIThreadInfo(uint idThread, ref GUITHREADINFO info);
         [StructLayout(LayoutKind.Sequential)]
         struct POINT { public int X, Y; }
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         static extern bool ClientToScreen(IntPtr hWnd, ref POINT p);
 
         /// <summary>Posição do cursor de texto (caret) da janela em foco, se houver.</summary>
@@ -288,23 +288,24 @@ namespace ClclModerno
             {
                 uint pid;
                 GetWindowThreadProcessId(hwnd, out pid);
+                if (pid == 0) return "";
                 using (var p = System.Diagnostics.Process.GetProcessById((int)pid)) return p.ProcessName;
             }
             catch { return ""; }
         }
 
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern IntPtr GetClipboardOwner();
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         static extern bool ReleaseCapture();
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         static extern bool RedrawWindow(IntPtr hWnd, IntPtr rect, IntPtr region, uint flags);
         [StructLayout(LayoutKind.Sequential)]
         struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
 
         /// <summary>
@@ -358,7 +359,7 @@ namespace ClclModerno
             else tb.HandleCreated += (s, e) => SetCueBanner(tb.Handle, text);
         }
 
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        [DllImport("user32.dll", CharSet = CharSet.Unicode), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder sb, int max);
         public static string ClassName(IntPtr hwnd)
         {

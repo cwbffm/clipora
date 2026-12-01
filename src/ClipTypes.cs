@@ -24,7 +24,7 @@ namespace ClclModerno
         static readonly Regex KeyPrefix = new Regex(@"^(sk-[\w-]{16,}|sk_(live|test)_\w{10,}|rk_live_\w{10,}|gh[pous]_\w{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|npm_\w{20,}|hf_\w{20,}|xox[baprs]-[\w-]{10,}|AKIA[0-9A-Z]{16}|AIza[\w-]{35}|ya29\.[\w-]{20,}|SG\.[\w-]{16,}\.[\w-]{16,})$", RegexOptions.Compiled);
         static readonly Regex PrivateKey = new Regex(@"-----BEGIN [A-Z ]*PRIVATE KEY-----", RegexOptions.Compiled);
         static readonly Regex OtpSpaced = new Regex(@"^\d{3}[ -]\d{3}$", RegexOptions.Compiled);
-        static readonly Regex OtpPlain = new Regex(@"^\d{6}$", RegexOptions.Compiled);
+        static readonly Regex OtpPlain = new Regex(@"^\d{4,8}$", RegexOptions.Compiled);
         static readonly Regex Guid = new Regex(@"^[0-9a-fA-F]{8}(-?[0-9a-fA-F]{4}){3}-?[0-9a-fA-F]{12}$", RegexOptions.Compiled);
         static readonly Regex HexOnly = new Regex(@"^[0-9a-fA-F]+$", RegexOptions.Compiled);
 

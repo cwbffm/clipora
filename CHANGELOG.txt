@@ -1,6 +1,19 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.114
+--------------
+• Configurações reorganizadas em páginas: Geral, Aparência, Menu rápido, Histórico e privacidade, Modelos e pastas, Captura de tela e Sobre, com menu lateral estilo Fluent.
+• Nova página Aparência: temas, cor de destaque com seletor RGB, material da janela, estilo do histórico, animações, painel de prévia e tom de pele dos emojis.
+• Sobre mostra as novidades da versão instalada e abre o histórico completo de versões (changelog) offline.
+• Backup de configurações e modelos com senha opcional, salvo em arquivo .clipora criptografado.
+• Editor de modelos e seletor de pastas redesenhados, com criação de pasta e navegação mais clara.
+• Visualizador de imagens do histórico com ajuste à janela, tamanho real e zoom.
+• Edição rápida de itens de texto (F2) com contador de caracteres e Ctrl+Enter para confirmar.
+• Janelas e diálogos seguem o tema, inclusive a barra de título clara ou escura.
+• Atualizações verificam a assinatura digital quando disponível, além do SHA-256.
+• Correções: imagens da área de transferência são liberadas corretamente, segredos não entram no modo acumular e as notas em português aparecem completas.
+
 Versão 1.0.113
 --------------
 • Configurações mais compactas: menos espaço entre cartões e dentro deles, títulos de seção com respiro acima.

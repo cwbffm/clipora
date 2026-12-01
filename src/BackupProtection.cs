@@ -30,6 +30,7 @@ namespace ClclModerno
 
         internal static byte[] Encrypt(byte[] plain, string password)
         {
+            if (string.IsNullOrEmpty(password)) throw new ArgumentException("A senha não pode ser vazia.", "password");
             if (plain.Length > MaxBytes - HeaderSize - TagSize - 16) throw new InvalidDataException("Backup muito grande.");
             var salt = new byte[SaltSize];
             using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(salt);

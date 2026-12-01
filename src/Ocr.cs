@@ -16,8 +16,9 @@ namespace ClclModerno
     /// </summary>
     internal static class OcrService
     {
-        static bool _checked;
-        static bool _available;
+        static readonly object _initLock = new object();
+        static volatile bool _checked;
+        static volatile bool _available;
         static Type _tEngine, _tDecoder, _tStream, _tWriter, _tAsyncExt;
         static MethodInfo _mAsTask;
 
@@ -33,30 +34,34 @@ namespace ClclModerno
         static void EnsureInit()
         {
             if (_checked) return;
-            _checked = true;
-            try
+            lock (_initLock)
             {
-                var asmRt = Assembly.Load("System.Runtime.WindowsRuntime, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089");
-                if (asmRt == null) return;
-                _tAsyncExt = asmRt.GetType("System.WindowsRuntimeSystemExtensions");
-                _tEngine = Type.GetType("Windows.Media.Ocr.OcrEngine, Windows, ContentType=WindowsRuntime");
-                _tDecoder = Type.GetType("Windows.Graphics.Imaging.BitmapDecoder, Windows, ContentType=WindowsRuntime");
-                _tStream = Type.GetType("Windows.Storage.Streams.InMemoryRandomAccessStream, Windows, ContentType=WindowsRuntime");
-                _tWriter = Type.GetType("Windows.Storage.Streams.DataWriter, Windows, ContentType=WindowsRuntime");
-                if (_tAsyncExt == null || _tEngine == null || _tDecoder == null || _tStream == null || _tWriter == null) return;
-
-                foreach (var m in _tAsyncExt.GetMethods(BindingFlags.Public | BindingFlags.Static))
+                if (_checked) return;
+                try
                 {
-                    if (m.Name == "AsTask" && m.IsGenericMethodDefinition && m.GetParameters().Length == 1 && m.GetGenericArguments().Length == 1
-                        && m.GetParameters()[0].ParameterType.Name == "IAsyncOperation`1")
+                    var asmRt = Assembly.Load("System.Runtime.WindowsRuntime, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089");
+                    if (asmRt == null) return;
+                    _tAsyncExt = asmRt.GetType("System.WindowsRuntimeSystemExtensions");
+                    _tEngine = Type.GetType("Windows.Media.Ocr.OcrEngine, Windows, ContentType=WindowsRuntime");
+                    _tDecoder = Type.GetType("Windows.Graphics.Imaging.BitmapDecoder, Windows, ContentType=WindowsRuntime");
+                    _tStream = Type.GetType("Windows.Storage.Streams.InMemoryRandomAccessStream, Windows, ContentType=WindowsRuntime");
+                    _tWriter = Type.GetType("Windows.Storage.Streams.DataWriter, Windows, ContentType=WindowsRuntime");
+                    if (_tAsyncExt == null || _tEngine == null || _tDecoder == null || _tStream == null || _tWriter == null) return;
+
+                    foreach (var m in _tAsyncExt.GetMethods(BindingFlags.Public | BindingFlags.Static))
                     {
-                        _mAsTask = m;
-                        break;
+                        if (m.Name == "AsTask" && m.IsGenericMethodDefinition && m.GetParameters().Length == 1 && m.GetGenericArguments().Length == 1
+                            && m.GetParameters()[0].ParameterType.Name == "IAsyncOperation`1")
+                        {
+                            _mAsTask = m;
+                            break;
+                        }
                     }
+                    _available = _mAsTask != null;
                 }
-                _available = _mAsTask != null;
+                catch { _available = false; }
+                finally { _checked = true; }
             }
-            catch { _available = false; }
         }
 
         static object AwaitOp(object asyncOp, Type resultType)

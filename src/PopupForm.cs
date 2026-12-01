@@ -236,7 +236,15 @@ namespace ClclModerno
             _menu.Opening += (s, e) => { if (_menu.IsHandleCreated) Native.ApplyFrame(_menu.Handle, Theme.IsDark, true); };
             _menu.Closed += (s, e) => _search.Box.Focus();
 
-            Disposed += (sender, e) => { I18n.Changed -= ApplyLanguage; Theme.Changed -= OnThemeChanged; if (_animTimer != null) _animTimer.Dispose(); };
+            Disposed += (sender, e) =>
+            {
+                I18n.Changed -= ApplyLanguage;
+                Theme.Changed -= OnThemeChanged;
+                if (_animTimer != null) _animTimer.Dispose();
+                DropBackdrop();
+                if (_scene != null) { _scene.Dispose(); _scene = null; }
+                _sceneBase = null;
+            };
             Theme.Changed += OnThemeChanged;
             ApplySize();
             Theme.Restyle(this);

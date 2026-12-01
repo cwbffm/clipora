@@ -17,7 +17,7 @@ namespace ClclModerno
             T("MAIÚSCULAS", s => s.ToUpper(Pt)),
             T("minúsculas", s => s.ToLower(Pt)),
             T("Primeira Letra De Cada Palavra", s => Pt.TextInfo.ToTitleCase(s.ToLower(Pt))),
-            T("Primeira letra da frase", s => s.Length == 0 ? s : char.ToUpper(s.TrimStart()[0], Pt) + s.TrimStart().Substring(1).ToLower(Pt)),
+            T("Primeira letra da frase", s => string.IsNullOrWhiteSpace(s) ? s : char.ToUpper(s.TrimStart()[0], Pt) + s.TrimStart().Substring(1).ToLower(Pt)),
             T("-", null),
             T("Em uma linha só (remover quebras)", s => Regex.Replace(s, @"\s*\r?\n\s*", " ").Trim()),
             T("Remover espaços extras", s => string.Join("\r\n", Lines(s).Select(l => Regex.Replace(l.Trim(), @"[ \t]{2,}", " ")))),

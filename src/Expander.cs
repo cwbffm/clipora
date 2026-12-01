@@ -19,10 +19,10 @@ namespace ClclModerno
         [StructLayout(LayoutKind.Sequential)]
         public struct MSLLHOOKSTRUCT { public POINT pt; public uint mouseData, flags, time; public IntPtr dwExtraInfo; }
 
-        [DllImport("user32.dll", SetLastError = true)] public static extern IntPtr SetWindowsHookEx(int id, HookProc fn, IntPtr hMod, uint thread);
-        [DllImport("user32.dll")] public static extern bool UnhookWindowsHookEx(IntPtr h);
-        [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
-        [DllImport("kernel32.dll")] public static extern IntPtr GetModuleHandle(string name);
+        [DllImport("user32.dll", SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] public static extern IntPtr SetWindowsHookEx(int id, HookProc fn, IntPtr hMod, uint thread);
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] public static extern bool UnhookWindowsHookEx(IntPtr h);
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] public static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+        [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] public static extern IntPtr GetModuleHandle(string name);
     }
 
     /// <summary>
@@ -45,34 +45,31 @@ namespace ClclModerno
                 lock (Gate)
                 {
                     if (_host != null || _failed) return _host;
-                    Control created = null;
-                    using (var ready = new System.Threading.ManualResetEvent(false))
+                    var ready = new System.Threading.Tasks.TaskCompletionSource<Control>();
+                    try
                     {
-                        try
+                        var thread = new System.Threading.Thread(() =>
                         {
-                            var thread = new System.Threading.Thread(() =>
+                            Control created = null;
+                            try
                             {
-                                try
-                                {
-                                    var control = new Control();
-                                    var handle = control.Handle; // cria a janela nesta linha de execução
-                                    created = control;
-                                }
-                                catch (Exception ex) { CrashLog.Write("Linha dos ganchos", ex); }
-                                ready.Set();
-                                if (created != null) Application.Run();
-                            });
-                            thread.IsBackground = true;
-                            thread.Name = "Clipora - ganchos de teclado e mouse";
-                            thread.Priority = System.Threading.ThreadPriority.AboveNormal;
-                            thread.SetApartmentState(System.Threading.ApartmentState.STA);
-                            thread.Start();
-                            ready.WaitOne(5000);
-                        }
-                        catch (Exception ex) { CrashLog.Write("Linha dos ganchos", ex); }
+                                var control = new Control();
+                                var handle = control.Handle; // cria a janela nesta linha de execução
+                                created = control;
+                            }
+                            catch (Exception ex) { CrashLog.Write("Linha dos ganchos", ex); }
+                            ready.TrySetResult(created);
+                            if (created != null) Application.Run();
+                        });
+                        thread.IsBackground = true;
+                        thread.Name = "Clipora - ganchos de teclado e mouse";
+                        thread.Priority = System.Threading.ThreadPriority.AboveNormal;
+                        thread.SetApartmentState(System.Threading.ApartmentState.STA);
+                        thread.Start();
+                        if (ready.Task.Wait(5000)) _host = ready.Task.Result;
                     }
-                    _host = created;
-                    _failed = created == null; // sem a linha própria, os ganchos ficam na janela como antes
+                    catch (Exception ex) { CrashLog.Write("Linha dos ganchos", ex); }
+                    _failed = _host == null; // sem a linha própria, os ganchos ficam na janela como antes
                     return _host;
                 }
             }
@@ -101,9 +98,9 @@ namespace ClclModerno
     /// </summary>
     internal class Expander : IDisposable
     {
-        [DllImport("user32.dll")] static extern int ToUnicodeEx(uint vk, uint scan, byte[] state, [Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder buf, int bufSize, uint flags, IntPtr hkl);
-        [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
-        [DllImport("user32.dll")] static extern short GetKeyState(int vk);
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern int ToUnicodeEx(uint vk, uint scan, byte[] state, [Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder buf, int bufSize, uint flags, IntPtr hkl);
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern IntPtr GetKeyboardLayout(uint thread);
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern short GetKeyState(int vk);
 
         const int WH_KEYBOARD_LL = 13, WH_MOUSE_LL = 14;
         const int WM_KEYDOWN = 0x100, WM_SYSKEYDOWN = 0x104;
@@ -115,7 +112,7 @@ namespace ClclModerno
         readonly byte[] _kbState = new byte[256];
         readonly StringBuilder _charBuf = new StringBuilder(8);
         readonly Control _ui;
-        Dictionary<string, Template> _abbr = new Dictionary<string, Template>(StringComparer.Ordinal);
+        volatile Dictionary<string, Template> _abbr = new Dictionary<string, Template>(StringComparer.Ordinal);
         public Action<Template, int> Expand; // (modelo, quantos caracteres apagar)
         public Func<bool> Enabled = () => true;
 
@@ -237,7 +234,8 @@ namespace ClclModerno
 
             int bufLen = _buf.Length;
             char lastCh = _buf[bufLen - 1];
-            foreach (var kv in _abbr)
+            var abbr = _abbr;
+            foreach (var kv in abbr)
             {
                 var ab = kv.Key;
                 int abLen = ab.Length;
@@ -308,10 +306,22 @@ namespace ClclModerno
             if (_text.Length > 0) Theme.Text1(g, _text, Theme.Small, Theme.SubText, new Rectangle(Theme.S(16), Theme.S(28), Width - Theme.S(22), Theme.S(20)));
         }
 
+        internal static Control Ui;
+
         public static void Show(string title, string text, int ms = 1800)
         {
             try
             {
+                var ui = Ui;
+                if (ui == null && Application.OpenForms.Count > 0) ui = Application.OpenForms[0];
+                if (ui != null && ui.InvokeRequired)
+                {
+                    if (!ui.IsDisposed && ui.IsHandleCreated)
+                        ui.BeginInvoke((Action)(() => Show(title, text, ms)));
+                    return;
+                }
+                if (ui == null && System.Threading.Thread.CurrentThread.GetApartmentState() != System.Threading.ApartmentState.STA)
+                    return;
                 if (_current != null && !_current.IsDisposed) _current.Close();
                 var t = new Toast(title, text ?? "", ms);
                 var c = Cursor.Position;

@@ -14,6 +14,9 @@ if ($UpdatePublicKey) {
         if (!$rsa.PublicOnly -or $rsa.KeySize -lt 2048) { throw 'Use somente uma chave publica RSA de no minimo 2048 bits.' }
     } finally { $rsa.Dispose() }
     $updateResource += "/resource:$keyPath,Clipora.UpdatePublicKey"
+} else {
+    # Sem chave pública, mantém a verificação por SHA-256 (como nas versões anteriores).
+    $updateResource += '/define:ALLOW_UNSIGNED_UPDATES'
 }
 Push-Location $PSScriptRoot
 try {

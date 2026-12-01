@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.113.0")]
-[assembly: AssemblyFileVersion("1.0.113.0")]
+[assembly: AssemblyVersion("1.0.114.0")]
+[assembly: AssemblyFileVersion("1.0.114.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -333,7 +333,8 @@ namespace ClclModerno
             I18n.SetLang(langBeforeNotes);
             check("Notas offline incluem a versão instalada e as anteriores",
                 releaseNotes.Count > 1 && releaseNotes[0].Version == Updater.CurrentVersionText &&
-                releaseNotes.Any(entry => entry.Version == "1.0.38") && releaseNotes.All(entry => entry.Body.Length > 0));
+                releaseNotes.Any(entry => entry.Version == "1.0.38") && releaseNotes.All(entry => entry.Body.Length > 0) &&
+                releaseNotes[0].Body.Contains("Configurações"));
 
             EmojiData.Load();
             check("EmojiData carregado", EmojiData.All.Count > 1000 && EmojiData.Search("coração", 0).Count > 0);
@@ -380,6 +381,11 @@ namespace ClclModerno
                 int emojiAt = mixed.FindIndex(i => i.Tag is EmojiEntry);
                 check("Alt+C compacto busca emoji e símbolo no topo", emojiHit && symbolHit && moreEmoji && clipAt >= 0 && emojiAt > clipAt);
                 qm.DisposeForTest();
+                using (var qm2 = new QuickMenu(qmStore))
+                {
+                    qm2.BuildForTest();
+                    qm2.Dispose();
+                }
                 try { Directory.Delete(qmStore.Dir, true); } catch { }
             }
             catch (Exception ex) { Console.WriteLine("QM DEBUG: " + ex.Message); qmOk = false; }
@@ -668,6 +674,275 @@ namespace ClclModerno
                     AutomaticUpdate.VerifyReleaseSignature(publicKey, version, hash, signature) &&
                     !AutomaticUpdate.VerifyReleaseSignature(publicKey, new Version(1, 2, 4), hash, signature) &&
                     !AutomaticUpdate.VerifyReleaseSignature(publicKey, version, new string('b', 64), signature));
+            }
+
+            // Transforms: casos de borda
+            check("Transforms maiúsculas/minúsculas/título/frase",
+                tx("MAIÚSCULAS", "olá ação") == "OLÁ AÇÃO" &&
+                tx("minúsculas", "OLÁ AÇÃO") == "olá ação" &&
+                tx("Primeira Letra De Cada Palavra", "olá mundo clipora") == "Olá Mundo Clipora" &&
+                tx("Primeira letra da frase", "") == "" &&
+                tx("Primeira letra da frase", "   ") == "   " &&
+                tx("Primeira letra da frase", "  olá MUNDO") == "Olá mundo");
+            check("Transforms linhas e espaços",
+                tx("Em uma linha só (remover quebras)", "  a\r\n  b\n c  ") == "a b c" &&
+                tx("Remover espaços extras", "  a   b\t\tc  ") == "a b c" &&
+                tx("Remover linhas vazias", "a\r\n   \r\nb\n\nc") == "a\r\nb\r\nc" &&
+                tx("Remover linhas duplicadas", "b\r\na\r\nb") == "b\r\na" &&
+                tx("Ordenar linhas (A–Z)", "c\r\na\r\nb") == "a\r\nb\r\nc");
+            check("Transforms listas, aspas, citação, acentos e números",
+                tx("Lista com marcadores (•)", "x\r\n\r\ny") == "• x\r\n• y" &&
+                tx("Lista numerada", "x\r\n\r\ny") == "1. x\r\n2. y" &&
+                tx("Entre aspas “ ”", "oi") == "“oi”" &&
+                tx("Citação (> no início)", "a\r\nb") == "> a\r\n> b" &&
+                tx("Remover acentos", "São Paulo — Café!") == "Sao Paulo — Cafe!" &&
+                tx("Só números", "(41) 99988-7766") == "41999887766");
+            check("Transforms URL/Base64/JSON/Cor casos de borda",
+                tx("Decodificar URL", tx("Codificar para URL", "a b+c")) == "a b+c" &&
+                tx("Decodificar URL", "a+b%20c") == "a b c" &&
+                tx("Decodificar URL", "%ZZ") == "%ZZ" &&
+                tx("Decodificar Base64", "!!!invalido!!!") == "!!!invalido!!!" &&
+                tx("Formatar JSON", "{\"s\":\"a{b}:[1,\\\"x\\\"]\",\"e\":{}}") == "{\r\n  \"s\": \"a{b}:[1,\\\"x\\\"]\",\r\n  \"e\": {}\r\n}" &&
+                tx("Cor: HEX ⇄ RGB", "#0f8") == "rgb(0, 255, 136)" &&
+                tx("Cor: HEX ⇄ RGB", "rgba(10, 20, 30, 0.5)") == "#0A141E" &&
+                tx("Cor: HEX ⇄ RGB", "não é cor") == "não é cor" &&
+                Transforms.CleanUrl("https://open.spotify.com/track/1?si=abc&t=2") == "https://open.spotify.com/track/1?t=2" &&
+                Transforms.CleanUrl("https://www.youtube.com/watch?v=1&feature=share&pp=ygU") == "https://www.youtube.com/watch?v=1" &&
+                Transforms.CleanUrl("https://site.com/p?utm_source=x") == "https://site.com/p" &&
+                Transforms.CleanUrl("https://site.com/sem-query") == null &&
+                Transforms.CleanUrl("https://site.com/?a=1 com espaco") == null);
+
+            // ClipTypes e Secrets: casos de borda
+            check("Secrets casos de borda",
+                !Secrets.IsSecret(null, "") &&
+                !Secrets.IsSecret("", "") &&
+                Secrets.IsSecret("-----BEGIN RSA PRIVATE KEY-----\nMIIE...", "") &&
+                Secrets.IsSecret("Bearer 1234567890abcdefg", "") &&
+                !Secrets.IsSecret("Bearer curto", "") &&
+                !Secrets.IsSecret("Bearer abc def ghij klmn opqr", "") &&
+                !Secrets.IsSecret(new string('A', 301) + "a1!", "") &&
+                !Secrets.IsSecret("0123456789abcdef0123456789abcdef", "") &&
+                !Secrets.IsSecret("user@example.com!A1", "") &&
+                Secrets.IsSecret("abcd", "KeePassXC") &&
+                Secrets.IsSecret("654321", "WhatsApp Web") &&
+                !Secrets.IsSecret("654321", "Bloco de Notas") &&
+                Secrets.IsSecret("1234", "Google Chrome") &&
+                Secrets.IsSecret("12345678", "Google Chrome") &&
+                !Secrets.IsSecret("1234", "Excel") &&
+                !Secrets.IsSecret("12345678", "Excel") &&
+                !Secrets.IsSecret("123", "Google Chrome") &&
+                !Secrets.IsSecret("123456789", "Google Chrome"));
+            check("ClipTypes classificação de texto, arquivos e cores",
+                new ClipItem { Sensitive = true, Text = "segredo" }.Type.Filter == "sensivel" &&
+                new ClipItem { Kind = ClipKind.Image }.Type.Filter == "imagem" &&
+                new ClipItem { Kind = ClipKind.Files, Text = @"C:\A\x.cs" + "\n" + @"C:\A\y.py" }.Type.Filter == "codigo" &&
+                new ClipItem { Kind = ClipKind.Files, Text = @"C:\A\x.pdf" + "\n" + @"C:\A\y.mp3" }.Type.Filter == "arquivo" &&
+                new ClipItem { Text = "www.clipora.app" }.Type.Filter == "link" &&
+                new ClipItem { Text = "contato@clipora.app" }.Type.Filter == "email" &&
+                new ClipItem { Text = "#0f8" }.Type.Swatch == Color.FromArgb(0, 255, 136) &&
+                new ClipItem { Text = "R$ 1.234,56" }.Type.Filter == "texto" &&
+                ClipTypes.ParseColor("7C6CF6") == Color.FromArgb(124, 108, 246) &&
+                ClipTypes.ParseColor("123456").IsEmpty &&
+                ClipTypes.ParseColor("rgb(300, 0, 0)").IsEmpty &&
+                ClipTypes.IsImageExtension("foto.heic") &&
+                !ClipTypes.IsImageExtension("doc.pdf") &&
+                ClipTypes.Filters.All(f => !string.IsNullOrEmpty(ClipTypes.FilterGlyph(f[0])) && (f[0] == "" || !ClipTypes.FilterColor(f[0]).IsEmpty)));
+
+            // BackupProtection: bordas de criptografia, autenticação e formato
+            {
+                byte[] plainBk = System.Text.Encoding.UTF8.GetBytes("dados-backup-clipora-✓");
+                byte[] encBk = BackupProtection.Encrypt(plainBk, "SenhaPortátil#2026");
+                bool encEmptyBlocked = false, encNullBlocked = false;
+                try { BackupProtection.Encrypt(plainBk, ""); } catch (ArgumentException) { encEmptyBlocked = true; }
+                try { BackupProtection.Encrypt(plainBk, null); } catch (ArgumentException) { encNullBlocked = true; }
+                bool emptyPassBlocked = false, truncBlocked = false, ivTamperBlocked = false, plainHeaderOk = false;
+                try { BackupProtection.Decrypt(encBk, ""); } catch (InvalidDataException) { emptyPassBlocked = true; }
+                try { BackupProtection.Decrypt(encBk.Take(encBk.Length - 5).ToArray(), "SenhaPortátil#2026"); } catch (InvalidDataException) { truncBlocked = true; }
+                byte[] ivTampered = (byte[])encBk.Clone();
+                ivTampered[20] ^= 0x55;
+                try { BackupProtection.Decrypt(ivTampered, "SenhaPortátil#2026"); } catch (InvalidDataException) { ivTamperBlocked = true; }
+                plainHeaderOk = !BackupProtection.IsEncrypted(new byte[] { 1, 2, 3 }) && BackupProtection.IsEncrypted(encBk);
+                string bpDir = Path.Combine(Path.GetTempPath(), "clipora_bp_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    Directory.CreateDirectory(bpDir);
+                    string encFile = Path.Combine(bpDir, "enc.clipora");
+                    string plainFile = Path.Combine(bpDir, "plain.clipora");
+                    File.WriteAllBytes(encFile, encBk);
+                    File.WriteAllText(plainFile, "<clipora-backup version=\"5\"/>");
+                    check("BackupProtection roundtrip, IsEncryptedFile e rejeições",
+                        encEmptyBlocked && encNullBlocked &&
+                        plainHeaderOk && emptyPassBlocked && truncBlocked && ivTamperBlocked &&
+                        BackupProtection.IsEncryptedFile(encFile) && !BackupProtection.IsEncryptedFile(plainFile) &&
+                        BackupProtection.Decrypt(encBk, "SenhaPortátil#2026").SequenceEqual(plainBk));
+                }
+                finally { try { if (Directory.Exists(bpDir)) Directory.Delete(bpDir, true); } catch { } }
+            }
+
+            // Store: INI/config roundtrip, histórico Trim/Deduplicação, pastas/modelos XML
+            {
+                string stEdgeDir = Path.Combine(Path.GetTempPath(), "clipora_st_edge_" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    Directory.CreateDirectory(stEdgeDir);
+                    var s1 = new Store(stEdgeDir);
+                    s1.Settings.MaxItems = 12;
+                    s1.Settings.Language = "fr";
+                    s1.Settings.PlainMods = Native.MOD_CONTROL | Native.MOD_SHIFT;
+                    s1.Settings.PlainKey = 0x50;
+                    s1.Settings.MenuItems = 35;
+                    s1.Settings.MaxAgeDays = 7;
+                    s1.Settings.IgnoreApps = "App1;App2";
+                    s1.Settings.MenuPosition = new Point(123, 456);
+                    s1.Settings.SideTypes = "texto,link";
+                    s1.SaveSettings();
+
+                    var s2 = new Store(stEdgeDir);
+                    s2.Load();
+                    check("INI config roundtrip preserva tipos e MenuPosition",
+                        s2.Settings.MaxItems == 12 && s2.Settings.Language == "fr" &&
+                        s2.Settings.PlainMods == (Native.MOD_CONTROL | Native.MOD_SHIFT) && s2.Settings.PlainKey == 0x50 &&
+                        s2.Settings.MenuItems == 35 && s2.Settings.MaxAgeDays == 7 &&
+                        s2.Settings.IgnoreApps == "App1;App2" &&
+                        s2.Settings.MenuPosition.HasValue && s2.Settings.MenuPosition.Value == new Point(123, 456) &&
+                        s2.Settings.SideTypes == "texto,link");
+
+                    File.AppendAllText(Path.Combine(stEdgeDir, "config.ini"), "\r\nMaxItems=nao_numero\r\nMenuPosition=invalido\r\n");
+                    var s3 = new Store(stEdgeDir);
+                    s3.Load();
+                    check("INI tolera valores inválidos sem falhar", s3.Settings.MaxItems == 12);
+
+                    s2.Settings.MaxItems = 2;
+                    s2.AddClipboardItem(new ClipItem { Text = "primeiro" });
+                    s2.AddClipboardItem(new ClipItem { Text = "fixo", Pinned = true });
+                    s2.AddClipboardItem(new ClipItem { Text = "segundo" });
+                    s2.AddClipboardItem(new ClipItem { Text = "terceiro" });
+                    s2.AddClipboardItem(new ClipItem { Text = "primeiro" }); // duplicado move para o topo
+                    check("AddClipboardItem deduplica e Trim preserva fixados",
+                        s2.History[0].Text == "primeiro" && s2.History.Any(h => h.Pinned && h.Text == "fixo") &&
+                        s2.History.Count(h => !h.Pinned) <= s2.Settings.MaxItems);
+
+                    var sTpl = new Store(Path.Combine(stEdgeDir, "tpl_only"));
+                    sTpl.EnsureFolder("Trab/Sub");
+                    sTpl.Templates.Add(new Template { Name = "M1", Text = "T1", Folder = "Trab/Sub", Abbrev = ";m1" });
+                    sTpl.RenameFolder("Trab", "Trabalho");
+                    bool renamedOk = sTpl.Folders.Contains("Trabalho/Sub") && sTpl.Templates[0].Folder == "Trabalho/Sub" && sTpl.CountIn("Trabalho") == 1;
+                    string xmlExport = Path.Combine(stEdgeDir, "modelos.xml");
+                    sTpl.ExportTemplates(xmlExport);
+                    sTpl.DeleteFolder("Trabalho");
+                    bool deletedOk = !sTpl.Folders.Contains("Trabalho/Sub") && sTpl.Templates.Count == 0;
+                    int xmlImp = sTpl.ImportTemplates(xmlExport);
+                    check("Pastas Rename/Delete", renamedOk && deletedOk);
+                    check("Export/ImportTemplates XML roundtrip",
+                        xmlImp == 1 && sTpl.Folders.Contains("Trabalho/Sub") && sTpl.Templates.Count == 1 && sTpl.Templates[0].Abbrev == ";m1");
+                }
+                finally { try { if (Directory.Exists(stEdgeDir)) Directory.Delete(stEdgeDir, true); } catch { } }
+            }
+
+            // Expander + ExpandTemplate placeholders
+            {
+                int cbNone, cbCrLf;
+                string eEmpty = Store.ExpandTemplate("", "x", out cbNone);
+                string eCrLf = Store.ExpandTemplate("A{cursor}B\r\nC", "", out cbCrLf);
+                string eDates = Store.ExpandTemplate("{data}|{hora}|{datahora}|{diasemana}|{area}-{area}", "OK");
+                check("ExpandTemplate placeholders e normalização CRLF",
+                    eEmpty == "" && cbNone == 0 && eCrLf == "AB\r\nC" && cbCrLf == 3 &&
+                    !eDates.Contains("{data}") && !eDates.Contains("{hora}") && !eDates.Contains("{diasemana}") && eDates.EndsWith("OK-OK"));
+
+                using (var hostCtrl = new Control())
+                using (var expander = new Expander(hostCtrl))
+                {
+                    expander.Load(new[]
+                    {
+                        new Template { Name = "vazio", Abbrev = "" },
+                        new Template { Name = "curto", Abbrev = "a" },
+                        new Template { Name = "ok1", Abbrev = ";ok", Text = "Primeiro" },
+                        new Template { Name = "dup", Abbrev = ";ok", Text = "Segundo" },
+                        new Template { Name = "ok2", Abbrev = ";oi", Text = "Terceiro" }
+                    });
+                    check("Expander.Load filtra abreviações curtas e duplicadas", expander.Count == 2);
+                }
+            }
+
+            // I18n: paridade nos 10 idiomas e funções auxiliares
+            {
+                string savedLang = I18n.ActiveLang;
+                bool codesOk = I18n.Codes.Length == 11 && I18n.Labels.Length == 11;
+                int expectedKeys = I18n.KeyCount("en");
+                bool parityOk = expectedKeys >= 200;
+                for (int i = 2; i < I18n.Codes.Length; i++)
+                {
+                    if (I18n.KeyCount(I18n.Codes[i]) != expectedKeys) parityOk = false;
+                }
+                I18n.SetLang("en");
+                string retrEs = I18n.Retranslate("Settings", "en");
+                I18n.SetLang("es");
+                string retrFromEn = I18n.Retranslate("Settings", "en");
+                string retrUnknown = I18n.Retranslate("TextoLivreSemChave", "en");
+                string[] newKeys = new[]
+                {
+                    "Senha do backup (opcional)", "Confirme a senha do backup", "As senhas não coincidem.",
+                    "Senha do backup", "Senha incorreta ou backup danificado.", "Lista", "Símbolo",
+                    "Verificação da assinatura da atualização"
+                };
+                bool newKeysOk = true;
+                foreach (string code in I18n.Codes.Skip(2))
+                {
+                    I18n.SetLang(code);
+                    foreach (string nk in newKeys)
+                    {
+                        string tr = I18n.T(nk);
+                        if (string.IsNullOrEmpty(tr) || (code == "en" && tr == nk)) newKeysOk = false;
+                    }
+                }
+                I18n.SetLang(savedLang);
+                check("I18n paridade nos 10 idiomas, Retranslate e ResolveSystemLanguage",
+                    codesOk && parityOk && newKeysOk && retrEs == "Settings" && retrFromEn == "Configuración" && retrUnknown == "TextoLivreSemChave" &&
+                    I18n.IndexOf("inexistente") == 0 &&
+                    I18n.ResolveSystemLanguage(new[] { "es-MX" }) == "es" &&
+                    I18n.ResolveSystemLanguage(new[] { "de-AT" }) == "de" &&
+                    I18n.ResolveSystemLanguage(new[] { "zh-TW" }) == "zh" &&
+                    I18n.ResolveSystemLanguage(new[] { "it-CH" }) == "it" &&
+                    I18n.ResolveSystemLanguage(new[] { "ru-RU" }) == "ru" &&
+                    I18n.ResolveSystemLanguage(new[] { "ja-JP" }) == "ja" &&
+                    I18n.ResolveSystemLanguage(new string[0]) == "en");
+            }
+
+            // Theme: Blend, Scale, FontScale, RowH, OnAccent e Previews
+            {
+                float savedScale = Theme.Scale;
+                int savedTextSize = Theme.TextSize;
+                bool savedCompact = Theme.Compact;
+                try
+                {
+                    Theme.SetScale(0.5f); // deve limitar no mínimo 1.0
+                    bool minScaleOk = Math.Abs(Theme.Scale - 1f) < 0.001f && Theme.S(10) == 10;
+                    Theme.SetScale(1.5f);
+                    bool scaleOk = Math.Abs(Theme.Scale - 1.5f) < 0.001f && Theme.S(10) == 15 && Math.Abs(Theme.Sf(10f) - 15f) < 0.01f;
+                    Theme.TextSize = 0; float fs0 = Theme.FontScale;
+                    Theme.TextSize = 2; float fs2 = Theme.FontScale;
+                    Theme.Compact = true; int rCompact = Theme.RowH;
+                    Theme.Compact = false; int rFull = Theme.RowH;
+                    bool blendOk = Theme.Blend(Color.Black, Color.White, 0f).ToArgb() == Color.Black.ToArgb() &&
+                        Theme.Blend(Color.Black, Color.White, 1f).ToArgb() == Color.White.ToArgb() &&
+                        Theme.Blend(Color.Black, Color.White, 0.5f).R == 127;
+                    bool previewOk = Theme.PresetNames.Keys.All(p =>
+                        !Theme.PresetPreviewBg(p).IsEmpty && !Theme.PresetPreviewSurface(p).IsEmpty &&
+                        !Theme.PresetPreviewBorder(p).IsEmpty && !Theme.PresetPreviewAccent(p).IsEmpty &&
+                        !Theme.PresetPreviewText(p).IsEmpty) &&
+                        Theme.PresetPreviewBg(999) == Theme.PresetPreviewBg(Theme.DefaultPreset);
+                    bool contrastOk = Theme.Contrast(Color.Black, Color.White) >= 20.9 &&
+                        Math.Abs(Theme.Contrast(Color.Gray, Color.Gray) - 1.0) < 0.01 &&
+                        !Theme.OnAccent.IsEmpty && Theme.Contrast(Theme.OnAccent, Theme.AccentDim) >= 4.0;
+                    check("Theme Blend, Scale, FontScale, RowH, Previews e Contrast",
+                        minScaleOk && scaleOk && fs0 < 1f && fs2 > 1f && rCompact < rFull && blendOk && previewOk && contrastOk);
+                }
+                finally
+                {
+                    Theme.TextSize = savedTextSize;
+                    Theme.Compact = savedCompact;
+                    Theme.SetScale(savedScale);
+                }
             }
             Console.WriteLine("Resultado: " + passed + " passou, " + failed + " falhou.");
             return failed == 0 ? 0 : 1;

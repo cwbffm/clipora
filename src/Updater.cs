@@ -3,7 +3,7 @@ using System.IO;
 using System.Net;
 using System.Reflection;
 using System.Text;
-using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
 
 namespace ClclModerno
 {
@@ -24,8 +24,11 @@ namespace ClclModerno
         public const string ReleasesUrl = "https://github.com/" + Repo + "/releases/latest";
         public const string ApiUrl = "https://api.github.com/repos/" + Repo + "/releases/latest";
 
-        static readonly Regex TagRx = new Regex("\"tag_name\"\\s*:\\s*\"([^\"]{1,40})\"", RegexOptions.Compiled);
-        static readonly Regex HtmlUrlRx = new Regex("\"html_url\"\\s*:\\s*\"(https://github\\.com/[^\"]{1,300})\"", RegexOptions.Compiled);
+        sealed class LatestReleaseDto
+        {
+            public string tag_name { get; set; }
+            public string html_url { get; set; }
+        }
 
         public static Version CurrentVersion
         {
@@ -85,16 +88,14 @@ namespace ClclModerno
                 {
                     if (stream == null) return info;
                     string json = ReadLimited(stream, 262144);
-                    var mTag = TagRx.Match(json);
-                    if (!mTag.Success) return info;
-                    info.LatestTag = mTag.Groups[1].Value.Trim();
+                    var release = new JavaScriptSerializer().Deserialize<LatestReleaseDto>(json);
+                    if (release == null || string.IsNullOrWhiteSpace(release.tag_name)) return info;
+                    info.LatestTag = release.tag_name.Trim();
                     info.HasUpdate = IsNewerVersion(info.LatestTag, CurrentVersion);
-                    var mUrl = HtmlUrlRx.Match(json);
-                    if (mUrl.Success)
+                    if (!string.IsNullOrWhiteSpace(release.html_url))
                     {
                         Uri u;
-                        string candidate = mUrl.Groups[1].Value.Replace("\\/", "/");
-                        if (Uri.TryCreate(candidate, UriKind.Absolute, out u)
+                        if (Uri.TryCreate(release.html_url.Trim(), UriKind.Absolute, out u)
                             && u.Scheme == Uri.UriSchemeHttps
                             && string.Equals(u.Host, "github.com", StringComparison.OrdinalIgnoreCase))
                             info.DownloadUrl = u.AbsoluteUri;
@@ -102,7 +103,7 @@ namespace ClclModerno
                     info.Ok = true;
                 }
             }
-            catch { }
+            catch (Exception ex) { CrashLog.Write("Verificação de atualização", ex); }
             return info;
         }
 

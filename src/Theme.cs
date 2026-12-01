@@ -114,13 +114,76 @@ namespace ClclModerno
         {
             if (scale < 1f) scale = 1f;
             Scale = scale;
-            ResetFonts();
+            var oldFonts = DetachFonts();
             if (ScaleChanged != null) ScaleChanged();
+            DisposeFontsDeferred(oldFonts);
         }
 
         public static void ResetFonts()
         {
+            var oldFonts = DetachFonts();
+            DisposeFontsDeferred(oldFonts);
+        }
+
+        static Font[] DetachFonts()
+        {
+            var old = new[] { _ui, _uiBold, _small, _title, _icon, _iconSmall, _big, _mono, _badge, _smallBold };
             _ui = _uiBold = _small = _title = _icon = _iconSmall = _big = _mono = _badge = _smallBold = null;
+            return old;
+        }
+
+        static void DisposeFontsDeferred(Font[] fonts)
+        {
+            if (fonts == null || fonts.Length == 0) return;
+            Form host = null;
+            try
+            {
+                foreach (Form f in Application.OpenForms)
+                {
+                    if (f != null && !f.IsDisposed && f.IsHandleCreated) { host = f; break; }
+                }
+            }
+            catch { }
+            if (host != null)
+            {
+                try
+                {
+                    host.BeginInvoke((Action)(() => DisposeUnusedFonts(fonts)));
+                    return;
+                }
+                catch { }
+            }
+            DisposeUnusedFonts(fonts);
+        }
+
+        static void DisposeUnusedFonts(Font[] fonts)
+        {
+            var inUse = new System.Collections.Generic.HashSet<Font>();
+            try
+            {
+                foreach (Form f in Application.OpenForms)
+                {
+                    if (f != null && !f.IsDisposed) CollectUsedFonts(f, inUse);
+                }
+            }
+            catch { }
+            for (int i = 0; i < fonts.Length; i++)
+            {
+                var font = fonts[i];
+                if (font != null && !inUse.Contains(font))
+                {
+                    try { font.Dispose(); } catch { }
+                }
+            }
+        }
+
+        static void CollectUsedFonts(Control c, System.Collections.Generic.HashSet<Font> inUse)
+        {
+            if (c.Font != null) inUse.Add(c.Font);
+            foreach (Control child in c.Controls)
+            {
+                if (child != null && !child.IsDisposed) CollectUsedFonts(child, inUse);
+            }
         }
         static readonly Color[] AccentPresets =
         {

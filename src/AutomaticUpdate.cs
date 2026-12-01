@@ -135,10 +135,11 @@ namespace ClclModerno
                 if (asset == null) throw new IOException(I18n.T("Pacote compatível indisponível."));
                 string hash = asset.digest.Substring(7);
                 stage = I18n.T("Verificação da assinatura da atualização");
-                VerifyReleaseSignature(asset.browser_download_url, version, hash);
+                byte[] signature = VerifyReleaseSignature(asset.browser_download_url, version, hash);
                 stage = I18n.T("download do instalador");
                 dir = Path.Combine(Path.GetTempPath(), "Clipora-update-" + Guid.NewGuid().ToString("N"));
                 CreatePrivateDirectory(dir);
+                if (signature != null) File.WriteAllBytes(Path.Combine(dir, "Setup.sig"), signature);
                 string setup = Path.Combine(dir, "Setup.exe");
                 // até 3 tentativas para quedas de conexão; bloqueio da rede não adianta repetir
                 for (int attempt = 1; ; attempt++)
@@ -172,17 +173,56 @@ namespace ClclModerno
             }
         }
 
-        static void VerifyReleaseSignature(string assetUrl, Version version, string hash)
+        static byte[] VerifyReleaseSignature(string assetUrl, Version version, string hash)
         {
             using (var key = typeof(AutomaticUpdate).Assembly.GetManifestResourceStream("Clipora.UpdatePublicKey"))
             {
-                if (key == null) return; // build de transição, sem chave de publicação configurada
+                if (key == null)
+                {
+#if ALLOW_UNSIGNED_UPDATES
+                    return null;
+#else
+                    throw new InvalidDataException("Chave pública de atualização ausente.");
+#endif
+                }
                 string publicKey;
                 using (var reader = new StreamReader(key)) publicKey = reader.ReadToEnd();
                 byte[] signature = new byte[1025];
                 int length = 0;
                 using (var response = Request(assetUrl + ".sig").GetResponse())
                 using (var input = response.GetResponseStream())
+                    while (length < signature.Length)
+                    {
+                        int count = input.Read(signature, length, signature.Length - length);
+                        if (count == 0) break;
+                        length += count;
+                    }
+                if (length < 256 || length > 1024) throw new InvalidDataException("Assinatura de atualização inválida.");
+                Array.Resize(ref signature, length);
+                if (!VerifyReleaseSignature(publicKey, version, hash, signature))
+                    throw new InvalidDataException("Assinatura de atualização inválida.");
+                return signature;
+            }
+        }
+
+        static void VerifyPackageSignature(string sigPath, Version version, string hash)
+        {
+            using (var key = typeof(AutomaticUpdate).Assembly.GetManifestResourceStream("Clipora.UpdatePublicKey"))
+            {
+                if (key == null)
+                {
+#if ALLOW_UNSIGNED_UPDATES
+                    return;
+#else
+                    throw new InvalidDataException("Chave pública de atualização ausente.");
+#endif
+                }
+                if (!File.Exists(sigPath)) throw new InvalidDataException("Assinatura de atualização ausente.");
+                string publicKey;
+                using (var reader = new StreamReader(key)) publicKey = reader.ReadToEnd();
+                byte[] signature = new byte[1025];
+                int length = 0;
+                using (var input = File.OpenRead(sigPath))
                     while (length < signature.Length)
                     {
                         int count = input.Read(signature, length, signature.Length - length);
@@ -286,7 +326,11 @@ namespace ClclModerno
             catch (UnauthorizedAccessException) { return false; }
         }
 
-        static string Quote(string value) { return "\"" + value + "\""; }
+        static string Quote(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return "\"\"";
+            return "\"" + Regex.Replace(value, @"(\\+)$", "$1$1") + "\"";
+        }
 
         public sealed class Package : IDisposable
         {
@@ -330,6 +374,7 @@ namespace ClclModerno
         static void Clean(string dir)
         {
             try { File.Delete(Path.Combine(dir, "Setup.exe")); } catch { }
+            try { File.Delete(Path.Combine(dir, "Setup.sig")); } catch { }
             try { File.Delete(Path.Combine(dir, "Update.exe")); } catch { }
             try { Directory.Delete(dir); } catch { }
         }
@@ -375,6 +420,7 @@ namespace ClclModerno
                 string exe = args[3];
                 if (!int.TryParse(args[1], out pid) || !long.TryParse(args[2], out started) ||
                     !Version.TryParse(args[5], out version) || !Supports(exe)) return 1;
+                VerifyPackageSignature(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Setup.sig"), version, args[4]);
                 if (!Verify(setup, args[4])) return 2;
                 using (var owner = Process.GetProcessById(pid))
                 using (var ready = EventWaitHandle.OpenExisting("Clipora_Update_" + args[6]))

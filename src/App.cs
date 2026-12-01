@@ -78,6 +78,7 @@ namespace ClclModerno
             _popup.ExternalShutdownRequested += ShutdownForInstaller;
             _popup.CurrentClipboardText = () => { try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { return ""; } };
             var _ = _popup.Handle; // cria a janela agora (para BeginInvoke)
+            Toast.Ui = _popup;
 
             _msg = new MessageWindow(this);
             Native.AddClipboardFormatListener(_msg.Handle);
@@ -650,7 +651,7 @@ namespace ClclModerno
         {
             try
             {
-                SetClipboard(DataFor(item), item.Key);
+                SetClipboardItem(item);
                 _store.MoveToTop(item);
                 ScheduleSave();
                 _popup.RefreshData();
@@ -659,13 +660,22 @@ namespace ClclModerno
             AfterCopy(mode);
         }
 
-        static DataObject DataFor(ClipItem item)
+        void SetClipboardItem(ClipItem item)
         {
+            Image ownedImage = null;
+            try { SetClipboard(DataFor(item, out ownedImage), item.Key); }
+            finally { if (ownedImage != null) ownedImage.Dispose(); }
+        }
+
+        static DataObject DataFor(ClipItem item, out Image ownedImage)
+        {
+            ownedImage = null;
             var data = new DataObject();
             if (item.Kind == ClipKind.Image)
             {
                 var image = item.FullImage();
                 if (image == null) throw new InvalidDataException(I18n.T("Imagem inválida ou grande demais para abrir."));
+                ownedImage = image;
                 data.SetImage(image);
             }
             else if (item.Kind == ClipKind.Files)
@@ -682,21 +692,21 @@ namespace ClclModerno
         /// <summary>Cola um texto no programa em foco sem trocar de vez o que está copiado.</summary>
         void PasteTransient(string text, int cursorBack = 0)
         {
-            DataObject saved = null; string savedKey = null;
+            DataObject saved = null; string savedKey = null; Image savedImage = null;
             try
             {
                 if (Clipboard.ContainsText()) { var t = Clipboard.GetText(); saved = new DataObject(); saved.SetText(t, TextDataFormat.UnicodeText); savedKey = ClipItem.TextKey(t); }
                 else if (Clipboard.ContainsFileDropList()) { saved = new DataObject(); var f = Clipboard.GetFileDropList(); saved.SetFileDropList(f); savedKey = "files"; }
-                else if (Clipboard.ContainsImage()) { saved = new DataObject(); saved.SetImage(Clipboard.GetImage()); savedKey = "I:"; }
+                else if (Clipboard.ContainsImage()) { savedImage = Clipboard.GetImage(); if (savedImage != null) { saved = new DataObject(); saved.SetImage(savedImage); savedKey = "I:"; } }
             }
-            catch { saved = null; }
+            catch { saved = null; if (savedImage != null) { savedImage.Dispose(); savedImage = null; } }
             try
             {
                 var data = new DataObject();
                 data.SetText(text, TextDataFormat.UnicodeText);
                 SetClipboard(data, ClipItem.TextKey(text));
             }
-            catch { return; }
+            catch { if (savedImage != null) savedImage.Dispose(); return; }
             Delay(40, () =>
             {
                 Native.SendCtrlV();
@@ -711,7 +721,7 @@ namespace ClclModerno
                             Clipboard.SetDataObject(saved, true, 8, 60);
                         }
                         catch { }
-                        finally { Delay(300, () => _restoring = false); }
+                        finally { if (savedImage != null) savedImage.Dispose(); Delay(300, () => _restoring = false); }
                     });
             });
         }
@@ -769,7 +779,7 @@ namespace ClclModerno
             else _prevIdx = 1;
             if (_prevIdx >= list.Count) _prevIdx = 1;
             var item = list[_prevIdx];
-            try { SetClipboard(DataFor(item), item.Key); } catch { return; }
+            try { SetClipboardItem(item); } catch { return; }
             Delay(cycling ? 90 : 40, Native.SendCtrlV);
             Toast.Show(_prevIdx == 1 ? I18n.T("Colado o item anterior") : I18n.F("Colado o {0}º item", _prevIdx + 1), I18n.F("{0}   ·   aperte de novo para voltar mais um", item.Preview));
             _prevLast = DateTime.Now;
@@ -784,7 +794,7 @@ namespace ClclModerno
             if (_store.History.Count > 0)
             {
                 var top = _store.History[0];
-                try { SetClipboard(DataFor(top), top.Key); } catch { }
+                try { SetClipboardItem(top); } catch { }
             }
         }
 
@@ -855,17 +865,20 @@ namespace ClclModerno
         {
             if (_store.Settings.Paused || _restoring) return;
             int seq = ++_clipSeq;
-            TryCaptureClipboard(seq, 0);
+            var owner = Native.GetClipboardOwner();
+            var fgw = Native.GetForegroundWindow();
+            TryCaptureClipboard(seq, 0, owner, fgw);
         }
 
-        void TryCaptureClipboard(int seq, int attempt)
+        void TryCaptureClipboard(int seq, int attempt, IntPtr owner, IntPtr fgw)
         {
             if (seq != _clipSeq || _store.Settings.Paused || _restoring) return;
             ClipItem item = null;
-            try { item = ReadClipboard(); }
+            string fullSource = null;
+            try { item = ReadClipboard(owner, fgw, out fullSource); }
             catch (System.Runtime.InteropServices.ExternalException)
             {
-                if (attempt < 5) Delay(45, () => TryCaptureClipboard(seq, attempt + 1));
+                if (attempt < 5) Delay(45, () => TryCaptureClipboard(seq, attempt + 1, owner, fgw));
                 return;
             }
             catch { return; }
@@ -887,14 +900,14 @@ namespace ClclModerno
             }
 
             // Senhas, tokens e códigos: ficam ocultos e somem sozinhos
-            if (item.Kind == ClipKind.Text && _store.Settings.ProtectSecrets && Secrets.IsSecret(item.Text, item.Source))
+            if (item.Kind == ClipKind.Text && _store.Settings.ProtectSecrets && Secrets.IsSecret(item.Text, fullSource ?? item.Source))
             {
                 item.Sensitive = true;
                 item.Expires = DateTime.Now.AddMinutes(Math.Max(1, _store.Settings.SecretMinutes));
             }
 
-            // Modo acumular: soma o texto ao item anterior
-            if (_accumulate && item.Kind == ClipKind.Text)
+            // Modo acumular: soma o texto ao item anterior (nunca mistura segredos)
+            if (_accumulate && item.Kind == ClipKind.Text && !item.Sensitive)
             {
                 if (_accum != null && _store.History.Contains(_accum))
                 {
@@ -963,8 +976,9 @@ namespace ClclModerno
             return set;
         }
 
-        ClipItem ReadClipboard()
+        ClipItem ReadClipboard(IntPtr owner, IntPtr fgw, out string fullSource)
         {
+            fullSource = null;
             var obj = Clipboard.GetDataObject();
             if (obj == null) return null;
             // Respeita gerenciadores de senha e apps que pedem para não registrar
@@ -975,15 +989,16 @@ namespace ClclModerno
                 if (ms != null && ms.Length >= 4) { var b = ms.ToArray(); if (BitConverter.ToInt32(b, 0) == 0) return null; }
             }
 
-            var owner = Native.GetClipboardOwner();
-            var fgw = Native.GetForegroundWindow();
+            if (owner == IntPtr.Zero) owner = Native.GetClipboardOwner();
+            if (fgw == IntPtr.Zero) fgw = Native.GetForegroundWindow();
             var ignore = GetIgnoreApps();
             if (ignore.Count > 0)
             {
                 string p1 = Native.ProcessName(owner), p2 = Native.ProcessName(fgw);
                 if ((p1.Length > 0 && ignore.Contains(p1)) || (p2.Length > 0 && ignore.Contains(p2))) return null;
             }
-            string source = Native.GetWindowTitle(fgw);
+            fullSource = Native.GetWindowTitle(fgw);
+            string source = fullSource;
             int dash = source.LastIndexOf(" - ");
             if (dash > 0 && dash < source.Length - 3) source = source.Substring(dash + 3);
             if (source.Length > 40) source = source.Substring(0, 40) + "…";
@@ -1166,13 +1181,15 @@ namespace ClclModerno
             var write = _store.PrepareHistorySave();
             var writeTemplates = _store.PrepareTemplatesSave();
             Exception historyFailure = null;
+            long syncStamp = 0;
             var task = System.Threading.Tasks.Task.Run(() =>
             {
                 try { write(); } catch (Exception ex) { historyFailure = ex; }
-                lock (_prefLock) return SavePreferenceSnapshot(writeTemplates);
+                lock (_prefLock) return SavePreferenceSnapshot(() => { syncStamp = writeTemplates(); });
             });
             _historyWrite = task;
             string preferenceError = await task;
+            if (syncStamp > _store.Settings.SyncStamp) _store.Settings.SyncStamp = syncStamp;
             if (_historyWrite != task) return;
             ReportHistorySave(historyFailure);
             if (preferenceError != null && preferenceError != _lastPreferenceError) Warn(preferenceError);
@@ -1201,13 +1218,7 @@ namespace ClclModerno
                 if (!_historySaveFailed)
                 {
                     _historySaveFailed = true;
-                    try
-                    {
-                        File.AppendAllText(Path.Combine(_store.Dir, "erros.log"),
-                            DateTimeOffset.Now.ToString("o") + " SaveHistory " + Describe(failure) + Environment.NewLine);
-                    }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
+                    CrashLog.Write("SaveHistory", failure);
                     _tray.ShowBalloonTip(6000, I18n.T("Clipora · Histórico"),
                         I18n.T("Falha ao salvar o histórico. Verifique o espaço em disco e as permissões da pasta de dados.") +
                             "\n" + Shorten(failure.Message, 140),
@@ -1217,19 +1228,6 @@ namespace ClclModerno
         }
 
         static string Shorten(string s, int max) { s = (s ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim(); return s.Length <= max ? s : s.Substring(0, max - 1) + "…"; }
-
-        /// <summary>Tipo, código e mensagem do erro (e da causa interna), numa linha, para o erros.log.</summary>
-        static string Describe(Exception failure)
-        {
-            var sb = new System.Text.StringBuilder();
-            for (var e = failure; e != null; e = e.InnerException)
-            {
-                if (sb.Length > 0) sb.Append(" <- ");
-                sb.Append(e.GetType().FullName).Append(" 0x").Append(e.HResult.ToString("X8")).Append(": ")
-                  .Append((e.Message ?? "").Replace('\r', ' ').Replace('\n', ' '));
-            }
-            return sb.ToString();
-        }
 
         string SavePreferences() { return SavePreferenceSnapshot(_store.SaveTemplates); }
 
@@ -1246,13 +1244,7 @@ namespace ClclModerno
 
         void LogPreferenceFailure(string operation, Exception failure)
         {
-            try
-            {
-                File.AppendAllText(Path.Combine(_store.Dir, "erros.log"), DateTimeOffset.Now.ToString("o") +
-                    " " + operation + " " + Describe(failure) + Environment.NewLine);
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            CrashLog.Write(operation, failure);
         }
 
         bool UpdateIdle
@@ -1376,6 +1368,8 @@ namespace ClclModerno
             WindowsPrintScreen(true); // ao sair, devolve o Print Screen para o Windows
             foreach (var id in _tplHot.Keys) Native.UnregisterHotKey(_msg.Handle, id);
             _expander.Stop();
+            var disposableQuick = _quick as IDisposable;
+            if (disposableQuick != null) disposableQuick.Dispose();
             _tray.Visible = false;
             _tray.Dispose();
             _msg.DestroyHandle();

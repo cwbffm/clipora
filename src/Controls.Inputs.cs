@@ -19,7 +19,39 @@ namespace ClclModerno
         Rectangle _left, _right;
         readonly ToolTip _tip = new ToolTip();
         public event Action<int> Changed;
-        public FilterChips() { Height = Theme.S(34); }
+        public FilterChips()
+        {
+            Height = Theme.S(34);
+            SetStyle(ControlStyles.Selectable, true);
+            TabStop = true;
+            AccessibleRole = AccessibleRole.List;
+        }
+        protected override bool IsInputKey(Keys keyData)
+        {
+            var key = keyData & Keys.KeyCode;
+            return key == Keys.Left || key == Keys.Right || key == Keys.Home || key == Keys.End ||
+                key == Keys.Space || key == Keys.Enter || base.IsInputKey(keyData);
+        }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (Labels.Length == 0) return;
+            if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter)
+            {
+                if (_sel >= 0 && _sel < Labels.Length && Changed != null) Changed(_sel);
+                e.Handled = e.SuppressKeyPress = true;
+                return;
+            }
+            int next = e.KeyCode == Keys.Home ? 0 : e.KeyCode == Keys.End ? Labels.Length - 1 :
+                e.KeyCode == Keys.Left ? Math.Max(0, _sel - 1) :
+                e.KeyCode == Keys.Right ? Math.Min(Labels.Length - 1, _sel + 1) : -1;
+            if (next < 0) return;
+            Selected = next;
+            AccessibleDescription = Labels[next];
+            e.Handled = e.SuppressKeyPress = true;
+        }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
         protected override void Dispose(bool disposing) { if (disposing) _tip.Dispose(); base.Dispose(disposing); }
         public int MinIconWidth
         {
@@ -209,6 +241,8 @@ namespace ClclModerno
                 if (cwid > 0)
                     TextRenderer.DrawText(g, Counts[i].ToString(), Theme.Small, new Rectangle(cx + natW - cwid - Theme.S(4), r.Y, cwid, r.Height), sel ? textCol : Theme.Faint, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TF);
             }
+            if (Focused && ShowFocusCues && _sel >= 0 && _sel < _r.Count)
+                Theme.DrawRound(g, Theme.Accent, _r[_sel], Theme.Sf(8), Theme.Sf(1.5f));
             // setas de rolagem (quando não cabe)
             foreach (var pair in new[] { new { R = _left, G = "\uE76B", Id = -2 }, new { R = _right, G = "\uE76C", Id = -3 } })
             {
@@ -238,7 +272,44 @@ namespace ClclModerno
         readonly List<Rectangle> _r = new List<Rectangle>();
         public event Action<int> Changed;
         public int[] Choices;
-        public PresetPicker() { Cursor = Cursors.Hand; }
+        public PresetPicker()
+        {
+            Cursor = Cursors.Hand;
+            SetStyle(ControlStyles.Selectable, true);
+            TabStop = true;
+            AccessibleRole = AccessibleRole.List;
+        }
+        protected override bool IsInputKey(Keys keyData)
+        {
+            var key = keyData & Keys.KeyCode;
+            return key == Keys.Left || key == Keys.Right || key == Keys.Up || key == Keys.Down ||
+                key == Keys.Home || key == Keys.End || key == Keys.Space || key == Keys.Enter || base.IsInputKey(keyData);
+        }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (Choices == null || Choices.Length == 0) return;
+            if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter)
+            {
+                if (Changed != null) Changed(_sel);
+                e.Handled = e.SuppressKeyPress = true;
+                return;
+            }
+            int idx = Array.IndexOf(Choices, _sel);
+            if (idx < 0) idx = 0;
+            int cols = ColumnsFor(Width);
+            int next = e.KeyCode == Keys.Home ? 0 : e.KeyCode == Keys.End ? Choices.Length - 1 :
+                e.KeyCode == Keys.Left ? Math.Max(0, idx - 1) :
+                e.KeyCode == Keys.Right ? Math.Min(Choices.Length - 1, idx + 1) :
+                e.KeyCode == Keys.Up ? Math.Max(0, idx - cols) :
+                e.KeyCode == Keys.Down ? Math.Min(Choices.Length - 1, idx + cols) : -1;
+            if (next < 0) return;
+            Selected = Choices[next];
+            AccessibleDescription = I18n.T(Theme.PresetNames[Choices[next]]);
+            e.Handled = e.SuppressKeyPress = true;
+        }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
         public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; Invalidate(); if (Changed != null) Changed(value); } } }
         int ColumnsFor(int width) { return Math.Max(1, Math.Min(4, width / Theme.S(106))); }
 
@@ -316,6 +387,8 @@ namespace ClclModerno
                     new Rectangle(labelX, mini.Bottom + Theme.S(2), Math.Max(1, r.Right - labelX - Theme.S(4)), r.Bottom - mini.Bottom - Theme.S(3)),
                     sel ? Theme.AccentText : Theme.SubText,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                if (Focused && ShowFocusCues && sel)
+                    Theme.DrawRound(g, Theme.Accent, RectangleF.Inflate(r, -2f, -2f), Theme.Sf(8), Theme.Sf(1.5f));
             }
         }
     }
@@ -377,7 +450,32 @@ namespace ClclModerno
         public bool DesignStyle;
         public string Glyph;
         bool _hover, _down;
-        public DarkButton() { Height = Theme.S(34); Cursor = Cursors.Hand; Font = Theme.Ui; }
+        public DarkButton()
+        {
+            Height = Theme.S(34);
+            Cursor = Cursors.Hand;
+            Font = Theme.Ui;
+            SetStyle(ControlStyles.Selectable, true);
+            TabStop = true;
+            AccessibleRole = AccessibleRole.PushButton;
+        }
+        protected override bool IsInputKey(Keys keyData)
+        {
+            var key = keyData & Keys.KeyCode;
+            return key == Keys.Space || key == Keys.Enter || base.IsInputKey(keyData);
+        }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (Enabled && (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter))
+            {
+                OnClick(EventArgs.Empty);
+                e.Handled = e.SuppressKeyPress = true;
+                return;
+            }
+            base.OnKeyDown(e);
+        }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
         protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { _hover = false; _down = false; Invalidate(); }
         protected override void OnMouseDown(MouseEventArgs e) { _down = true; Invalidate(); }
@@ -417,6 +515,8 @@ namespace ClclModerno
                 }
                 TextRenderer.DrawText(g, Text, font, textBounds, dink,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+                if (Focused && ShowFocusCues)
+                    Theme.DrawRound(g, Theme.Accent, RectangleF.Inflate(r, -1.5f, -1.5f), Theme.Sf(8.5f), Theme.Sf(1.5f));
                 return;
             }
             Color bg = !Enabled ? Theme.Surface2 : Primary ? (_hover ? Theme.Accent : Theme.AccentDim) : (_hover ? Theme.Hover : Theme.Surface);
@@ -436,6 +536,8 @@ namespace ClclModerno
                 TextRenderer.DrawText(g, Text, Font, new Rectangle(x, 0, Math.Max(0, Width - x - Theme.S(4)), Height), ink,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
+            if (Focused && ShowFocusCues && Enabled)
+                Theme.DrawRound(g, Theme.Accent, RectangleF.Inflate(r, -1.5f, -1.5f), Theme.Sf(6.5f), Theme.Sf(1.5f));
         }
     }
 
@@ -693,7 +795,41 @@ namespace ClclModerno
         readonly ToolTip _tip = new ToolTip();
         public event Action<int> Changed;
         public event Action<int> Clicked;
-        public SwatchPicker() { Height = Theme.S(30); Cursor = Cursors.Hand; }
+        public SwatchPicker()
+        {
+            Height = Theme.S(30);
+            Cursor = Cursors.Hand;
+            SetStyle(ControlStyles.Selectable, true);
+            TabStop = true;
+            AccessibleRole = AccessibleRole.List;
+        }
+        protected override bool IsInputKey(Keys keyData)
+        {
+            var key = keyData & Keys.KeyCode;
+            return key == Keys.Left || key == Keys.Right || key == Keys.Up || key == Keys.Down ||
+                key == Keys.Home || key == Keys.End || key == Keys.Space || key == Keys.Enter || base.IsInputKey(keyData);
+        }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (Colors == null || Colors.Length == 0) return;
+            if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter)
+            {
+                if (Clicked != null) Clicked(_sel);
+                e.Handled = e.SuppressKeyPress = true;
+                return;
+            }
+            int next = e.KeyCode == Keys.Home ? 0 : e.KeyCode == Keys.End ? Colors.Length - 1 :
+                e.KeyCode == Keys.Left || e.KeyCode == Keys.Up ? Math.Max(0, _sel - 1) :
+                e.KeyCode == Keys.Right || e.KeyCode == Keys.Down ? Math.Min(Colors.Length - 1, _sel + 1) : -1;
+            if (next < 0) return;
+            Selected = next;
+            if (next < Names.Length) AccessibleDescription = Names[next];
+            if (Clicked != null) Clicked(next);
+            e.Handled = e.SuppressKeyPress = true;
+        }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
         protected override void Dispose(bool disposing) { if (disposing) _tip.Dispose(); base.Dispose(disposing); }
         public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; Invalidate(); if (Changed != null) Changed(value); } } }
         Rectangle Slot(int i)
@@ -729,6 +865,8 @@ namespace ClclModerno
                         g.FillEllipse(br, r.X + inset, r.Y + inset, r.Width - inset * 2, r.Height - inset * 2);
                 }
                 else g.FillEllipse(Theme.BrushOf(c), r.X + inset, r.Y + inset, r.Width - inset * 2, r.Height - inset * 2);
+                if (Focused && ShowFocusCues && Enabled && i == _sel)
+                    using (var p = new Pen(Theme.Accent, Theme.Sf(1.5f))) g.DrawEllipse(p, r.X, r.Y, r.Width - 1, r.Height - 1);
             }
         }
     }
