@@ -43,13 +43,13 @@ namespace ClclModerno
             {
                 Dark = true, Adaptive = true,
                 Bg = H(0x0E1014), Surface = H(0x14171F), Surface2 = H(0x1C202B), Hover = H(0x1F2533), Selected = H(0x162C27),
-                Border = H(0x252B38), Text = H(0xF2F4F8), Sub = H(0x98A2B3), Faint = H(0x7C8798), Disabled = H(0x626C7E),
+                Border = H(0x252B38), Text = H(0xF2F4F8), Sub = H(0x98A2B3), Faint = H(0x8590A2), Disabled = H(0x626C7E),
                 Accent = H(0x34D399), AccentText = H(0x6EE7B7), Pin = H(0xFBBF24), Danger = H(0xF87171),
                 LightAlt = new Pal
                 {
                     Dark = false, Bg = H(0xF4F6F8), Surface = H(0xFFFFFF), Surface2 = H(0xEAEFF4), Hover = H(0xEDF2F7), Selected = H(0xE2F7EF),
                     Border = H(0xD7DFE8), Text = H(0x11161F), Sub = H(0x526071), Faint = H(0x5F6A78), Disabled = H(0x8593A5),
-                    Accent = H(0x059669), AccentText = H(0x047857), Pin = H(0xD97706), Danger = H(0xDC2626)
+                    Accent = H(0x047454), AccentText = H(0x03664A), Pin = H(0xD97706), Danger = H(0xC81E1E)
                 }
             },
             null, // ID 1 reservado para configurações antigas
@@ -58,7 +58,7 @@ namespace ClclModerno
             {
                 Dark = true, Adaptive = false,
                 Bg = H(0x08080A), Surface = H(0x111114), Surface2 = H(0x1A1A1F), Hover = H(0x222229), Selected = H(0x23232B),
-                Border = H(0x292932), Text = H(0xF5F5F7), Sub = H(0xA1A1AA), Faint = H(0x7C8798), Disabled = H(0x696973),
+                Border = H(0x292932), Text = H(0xF5F5F7), Sub = H(0xA1A1AA), Faint = H(0x8B8B95), Disabled = H(0x696973),
                 Accent = H(0xE4E4E7), AccentText = H(0xFFFFFF), Pin = H(0xFBBF24), Danger = H(0xF87171)
             },
             // 3: Branco (sempre claro)
@@ -67,7 +67,7 @@ namespace ClclModerno
                 Dark = false, Adaptive = false,
                 Bg = H(0xF4F6F9), Surface = H(0xFFFFFF), Surface2 = H(0xE9EDF2), Hover = H(0xEFF2F6), Selected = H(0xE0ECFF),
                 Border = H(0xD5DCE6), Text = H(0x11161F), Sub = H(0x526071), Faint = H(0x5F6A78), Disabled = H(0x8593A5),
-                Accent = H(0x2563EB), AccentText = H(0x1D4ED8), Pin = H(0xD97706), Danger = H(0xDC2626)
+                Accent = H(0x1D54D4), AccentText = H(0x1744B5), Pin = H(0xD97706), Danger = H(0xC41C1C)
             },
             // 4: Grafite Âmbar
             new Pal
@@ -628,13 +628,13 @@ namespace ClclModerno
         static Font F(string fam, float px, FontStyle st = FontStyle.Regular) { PickFamilies(); return new Font(fam, Sf(px * FontScale), st, GraphicsUnit.Pixel); }
         public static Font Ui { get { PickFamilies(); return _ui ?? (_ui = F(_fam, 13.5f)); } }
         public static Font UiBold { get { PickFamilies(); return _uiBold ?? (_uiBold = F(_famBold, 13.5f)); } }
-        public static Font Small { get { PickFamilies(); return _small ?? (_small = F(_fam, 11.5f)); } }
+        public static Font Small { get { PickFamilies(); return _small ?? (_small = new Font(_fam, Sf(Math.Max(11.5f, 12f * FontScale)), FontStyle.Regular, GraphicsUnit.Pixel)); } }
         public static Font Title { get { PickFamilies(); return _title ?? (_title = F(_famTitle, 18f)); } }
         public static Font Big { get { PickFamilies(); return _big ?? (_big = F(_fam, 22f)); } }
         public static Font Mono { get { return _mono ?? (_mono = new Font(HasFont("Cascadia Mono") ? "Cascadia Mono" : "Consolas", Sf(12.5f * FontScale), FontStyle.Regular, GraphicsUnit.Pixel)); } }
         static Font _mono, _badge, _smallBold;
-        public static Font SmallBold { get { PickFamilies(); return _smallBold ?? (_smallBold = F(_famBold, 11.5f)); } }
-        public static Font BadgeFont { get { return _badge ?? (_badge = new Font("Segoe UI", Sf(9.5f * FontScale), FontStyle.Bold, GraphicsUnit.Pixel)); } }
+        public static Font SmallBold { get { PickFamilies(); return _smallBold ?? (_smallBold = new Font(_famBold, Sf(Math.Max(11.5f, 12f * FontScale)), FontStyle.Regular, GraphicsUnit.Pixel)); } }
+        public static Font BadgeFont { get { return _badge ?? (_badge = new Font("Segoe UI", Sf(Math.Max(10f, 10f * FontScale)), FontStyle.Bold, GraphicsUnit.Pixel)); } }
         static bool HasFont(string n) { foreach (var f in FontFamily.Families) if (f.Name == n) return true; return false; }
 
         static string IconFamily()

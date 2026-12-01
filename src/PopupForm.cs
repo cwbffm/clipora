@@ -75,6 +75,17 @@ namespace ClclModerno
             _folder = store.Settings.LastFolder ?? "";
 
             _search.Placeholder = "Buscar…";
+            _search.Box.AccessibleName = _search.Placeholder;
+            _header.AccessibleName = _header.Caption;
+            _tabs.AccessibleName = I18n.T("Navegação");
+            _chips.AccessibleName = I18n.T("Tudo");
+            _histCrumb.AccessibleName = I18n.T("Histórico");
+            _crumb.AccessibleName = I18n.T("Modelos");
+            _history.AccessibleName = I18n.T("Histórico");
+            _templates.AccessibleName = I18n.T("Modelos");
+            _grid.AccessibleName = I18n.T("Emojis");
+            _cats.AccessibleName = I18n.T("Emojis");
+            _preview.AccessibleName = I18n.T("PRÉVIA");
             _search.ShowShortcutBadge = true;
             _search.SuppressNativeCue = false;
             _search.GhostBorder = true;
@@ -469,6 +480,7 @@ namespace ClclModerno
             _status.Invalidate();
             _header.ShowBack = _embedded != null;
             _header.Caption = I18n.T("Configurações");
+            _header.AccessibleName = _header.Caption;
             _header.Invalidate();
         }
 
@@ -784,11 +796,21 @@ namespace ClclModerno
             if (IsDisposed) return;
             if (InvokeRequired) { BeginInvoke((Action)ApplyLanguage); return; }
             _tabs.Tabs = new[] { I18n.T("Histórico"), I18n.T("Modelos"), I18n.T("Emojis"), I18n.T("Símbolos") };
+            _tabs.AccessibleName = I18n.T("Navegação");
             UpdateSidebar();
             _histCrumb.RootName = I18n.T("Histórico");
+            _histCrumb.AccessibleName = _histCrumb.RootName;
             _crumb.RootName = I18n.T("Modelos");
+            _crumb.AccessibleName = _crumb.RootName;
+            _history.AccessibleName = I18n.T("Histórico");
+            _templates.AccessibleName = I18n.T("Modelos");
+            _chips.AccessibleName = I18n.T("Tudo");
+            _preview.AccessibleName = I18n.T("PRÉVIA");
             int t = _tabs.Selected;
+            _grid.AccessibleName = I18n.T(t == TabSymbols ? "Símbolos" : "Emojis");
+            _cats.AccessibleName = _grid.AccessibleName;
             _search.Placeholder = I18n.T(t == TabHistory ? "Buscar no histórico…" : t == TabTemplates ? "Buscar em todos os modelos…" : t == TabEmoji ? "Buscar emoji (ex.: coração, risada, festa)…" : "Buscar símbolo (ex.: seta, grau, euro)…");
+            _search.Box.AccessibleName = _search.Placeholder;
             _searchCue.Text = _search.Placeholder; if (_search.Box.IsHandleCreated) Native.SetCueBanner(_search.Box.Handle, _search.Placeholder);
             MinimumSize = new Size(MinW, MinH);
             Refilter(true);
@@ -1199,6 +1221,9 @@ namespace ClclModerno
             _tplPanel.Visible = t == TabTemplates;
             _emojiPanel.Visible = t >= TabEmoji;
             _search.Placeholder = I18n.T(t == TabHistory ? "Buscar no histórico…" : t == TabTemplates ? "Buscar em todos os modelos…" : t == TabEmoji ? "Buscar emoji (ex.: coração, risada, festa)…" : "Buscar símbolo (ex.: seta, grau, euro)…");
+            _search.Box.AccessibleName = _search.Placeholder;
+            _grid.AccessibleName = I18n.T(t == TabSymbols ? "Símbolos" : "Emojis");
+            _cats.AccessibleName = _grid.AccessibleName;
             _searchCue.Text = _search.Placeholder; if (_search.Box.IsHandleCreated) Native.SetCueBanner(_search.Box.Handle, _search.Placeholder); _searchCue.Bounds = _search.Box.Bounds;
             _searchCue.BackColor = _search.Box.BackColor; _searchCue.ForeColor = Theme.SubText;
             _searchCue.Visible = !_search.Box.Focused && _search.Box.TextLength == 0;
@@ -1435,6 +1460,7 @@ namespace ClclModerno
             else if (t == TabTemplates) _footer.Hint = I18n.T(_search.Box.Text.Length > 0 ? "Duplo clique ou Enter: colar/abrir · Ctrl+M mover" : "Arraste um modelo para uma pasta · Ctrl+M mover · ⌫ voltar");
             else if (t == TabEmoji) _footer.Hint = I18n.T("Enter inserir · botão direito: tons de pele");
             else _footer.Hint = I18n.T("Enter inserir · Tab trocar aba");
+            _footer.AccessibleName = _footer.Hint;
             _footer.Invalidate();
         }
 

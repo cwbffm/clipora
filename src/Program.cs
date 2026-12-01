@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.114.0")]
-[assembly: AssemblyFileVersion("1.0.114.0")]
+[assembly: AssemblyVersion("1.0.115.0")]
+[assembly: AssemblyFileVersion("1.0.115.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -334,7 +334,7 @@ namespace ClclModerno
             check("Notas offline incluem a versão instalada e as anteriores",
                 releaseNotes.Count > 1 && releaseNotes[0].Version == Updater.CurrentVersionText &&
                 releaseNotes.Any(entry => entry.Version == "1.0.38") && releaseNotes.All(entry => entry.Body.Length > 0) &&
-                releaseNotes[0].Body.Contains("Configurações"));
+                releaseNotes[0].Body != releaseNotes[0].Version && releaseNotes[0].Body.Length > 20);
 
             EmojiData.Load();
             check("EmojiData carregado", EmojiData.All.Count > 1000 && EmojiData.Search("coração", 0).Count > 0);

@@ -1,6 +1,13 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.115
+--------------
+• Leitores de tela: busca, cabeçalho, abas, filtros, histórico, modelos, grade de emojis/símbolos, prévia e rodapé agora têm nomes acessíveis.
+• Mais contraste nos temas escuros (textos secundários mais claros) e nos temas claros (verde, azul e vermelho mais escuros).
+• Texto pequeno um pouco maior (mínimo de 12 px) e etiquetas de versão com no mínimo 10 px.
+• Rótulos acessíveis acompanham a troca de idioma e de aba.
+
 Versão 1.0.114
 --------------
 • Configurações reorganizadas em páginas: Geral, Aparência, Menu rápido, Histórico e privacidade, Modelos e pastas, Captura de tela e Sobre, com menu lateral estilo Fluent.
