@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.110
+--------------
+• Configurações → Geral: menu mais compacto. Cards, seções e hero com menos espaçamento; exportar/importar backup em linha menor.
+
 Versão 1.0.109
 --------------
 • Configurações: o menu lateral tem o mesmo espaçamento do menu de emojis (Alt+C), linhas mais justas.

@@ -185,7 +185,7 @@ namespace ClclModerno
             y = SectionTitle(pg, y, "Backup de configurações e modelos");
             var bkDesc = MakeLabel(I18n.T("Salve ou restaure todas as configurações, temas, atalhos, favoritos, pastas e modelos em um único arquivo."), Theme.Small, "sub");
             _rebindLang.Add(() => bkDesc.Text = I18n.T("Salve ou restaure todas as configurações, temas, atalhos, favoritos, pastas e modelos em um único arquivo."));
-            bkDesc.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(36)); pg.Controls.Add(bkDesc); y += Theme.S(42);
+            bkDesc.SetBounds(Theme.S(28), y, Theme.S(490), Theme.S(34)); pg.Controls.Add(bkDesc); y += Theme.S(36);
             var expBk = new DarkButton { Text = I18n.T("Exportar backup…"), Glyph = "\uE74E" };
             var impBk = new DarkButton { Text = I18n.T("Importar backup…"), Glyph = "\uE8E5" };
             _rebindLang.Add(() => { expBk.Text = I18n.T("Exportar backup…"); impBk.Text = I18n.T("Importar backup…"); });
@@ -1080,7 +1080,7 @@ namespace ClclModerno
             t.SetBounds(Theme.S(28), Theme.S(20), p.ClientSize.Width - Theme.S(76), Theme.S(32));
             t.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             p.Controls.Add(t);
-            return Theme.S(62);
+            return Theme.S(52);
         }
 
         int Hero(Panel p, int y, string title, string desc, string badge, out HeroBanner hero)
@@ -1093,17 +1093,17 @@ namespace ClclModerno
             h.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             p.Controls.Add(h);
             _autoHeight[h] = h.PreferredHeight; // descrição em até 2 linhas, sem corte
-            return h.Bottom + Theme.S(12);
+            return h.Bottom + Theme.S(8);
         }
 
         int SectionTitle(Panel page, int y, string title)
         {
             var label = MakeLabel(I18n.T(title).ToUpperInvariant(), WStyle.Font(11f, true), "sub");
             _rebindLang.Add(() => label.Text = I18n.T(title).ToUpperInvariant());
-            label.SetBounds(Theme.S(28), y + Theme.S(4), page.ClientSize.Width - Theme.S(76), Theme.S(20));
+            label.SetBounds(Theme.S(28), y + Theme.S(2), page.ClientSize.Width - Theme.S(76), Theme.S(20));
             label.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             page.Controls.Add(label);
-            return label.Bottom + Theme.S(10);
+            return label.Bottom + Theme.S(8);
         }
 
         /// <summary>Altura que o texto de descrição ocupa na largura dada (para os cartões terem o tamanho do conteúdo).</summary>
@@ -1195,7 +1195,7 @@ namespace ClclModerno
             card.SizeChanged += (sender, e) => layout();
             layout();
             _autoHeight[card] = heightFor; // a página refaz a altura quando a largura ou o idioma mudam
-            return card.Bottom + Theme.S(12);
+            return card.Bottom + Theme.S(8);
         }
 
         Tuple<Label, Label> AddSettingLabels(Panel card, string title, string desc, Control control)
@@ -1278,12 +1278,12 @@ namespace ClclModerno
 
         int ActionRow(Panel page, int y, params DarkButton[] buttons)
         {
-            var card = SettingsCard(page, y, Theme.S(58));
+            var card = SettingsCard(page, y, Theme.S(52));
             var widths = buttons.Select(button => Math.Max(Theme.S(100), button.Width)).ToArray();
             card.Controls.AddRange(buttons);
             Action place = () =>
             {
-                int pad = Theme.S(10), gap = Theme.S(8);
+                int pad = Theme.S(8), gap = Theme.S(6);
                 int available = Math.Max(1, card.Width - pad * 2 - gap * (buttons.Length - 1));
                 int desired = widths.Sum(), x = pad;
                 for (int i = 0; i < buttons.Length; i++)
@@ -1295,7 +1295,7 @@ namespace ClclModerno
             };
             card.SizeChanged += (sender, e) => place();
             place();
-            return card.Bottom + Theme.S(10);
+            return card.Bottom + Theme.S(8);
         }
 
         /// <summary>
@@ -1432,7 +1432,7 @@ namespace ClclModerno
             };
             card.SizeChanged += (sender, e) => layout();
             layout();
-            return card.Bottom + Theme.S(12);
+            return card.Bottom + Theme.S(8);
         }
 
         Panel SettingsCard(Panel parent, int y, int height)
