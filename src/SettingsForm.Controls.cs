@@ -398,40 +398,6 @@ namespace ClclModerno
         }
 
         /// <summary>Um cartão só para os itens do Alt+C: quantos na tela inicial e o total, lado a lado.</summary>
-        int ItemsCard(Panel page, int y)
-        {
-            int pad = Theme.S(14);
-            int cardW = Math.Max(1, page.Width - Theme.S(76));
-            const string desc = "Os mais recentes aparecem na tela inicial; acima disso vão para “Mais histórico ›”.";
-            int descH = DescHeight(I18n.T(desc), cardW - pad * 2);
-            int fieldsTop = Theme.S(12) + Theme.S(22) + Theme.S(2) + descH + Theme.S(12);
-            var card = SettingsCard(page, y, fieldsTop + Theme.S(22) + Theme.S(36) + Theme.S(14));
-            _autoHeight[card] = cw => Theme.S(12) + Theme.S(22) + Theme.S(2) + DescHeight(I18n.T(desc), cw - pad * 2) + Theme.S(12) + Theme.S(22) + Theme.S(36) + Theme.S(14);
-            var labels = AddSettingLabels(card, "Itens no Alt+C", desc, _mVisible);
-            var visLabel = MakeLabel(I18n.T("Na tela inicial"), Theme.Small, "desktopCardSub");
-            var maxLabel = MakeLabel(I18n.T("Máximo (1 a 50)"), Theme.Small, "desktopCardSub");
-            _rebindLang.Add(() => { visLabel.Text = I18n.T("Na tela inicial"); maxLabel.Text = I18n.T("Máximo (1 a 50)"); });
-            card.Controls.AddRange(new Control[] { visLabel, maxLabel });
-            card.Controls.Add(_mVisible);
-            var field = FrameSettingField(card, _mItems);
-            _mItems.AccessibleName = I18n.T("Máximo (1 a 50)");
-            Action layout = () =>
-            {
-                int available = Math.Max(1, card.Width - pad * 2);
-                labels.Item1.SetBounds(pad, Theme.S(12), available, Theme.S(22));
-                labels.Item2.SetBounds(pad, Theme.S(36), available, Math.Max(1, descH + Theme.S(2)));
-                int segW = Math.Min(Theme.S(260), Math.Max(Theme.S(120), available - Theme.S(150) - Theme.S(16)));
-                visLabel.SetBounds(pad, fieldsTop, segW, Theme.S(20));
-                _mVisible.SetBounds(pad, fieldsTop + Theme.S(22), segW, Theme.S(34));
-                int numX = pad + segW + Theme.S(16);
-                maxLabel.SetBounds(numX, fieldsTop, Theme.S(150), Theme.S(20));
-                field.SetBounds(numX, fieldsTop + Theme.S(22), Theme.S(120), Theme.S(34));
-            };
-            card.SizeChanged += (sender, e) => layout();
-            layout();
-            return card.Bottom + Theme.S(8);
-        }
-
         Panel SettingsCard(Panel parent, int y, int height)
         {
             var card = new RoundedSettingPanel(false);

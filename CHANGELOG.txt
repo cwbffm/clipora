@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.123
+--------------
+• Aparência exibe cartões maiores de Estilo do histórico ao lado do Tema. Menu rápido traz cartões de atalho e limite de itens, com prévia numerada do Alt+C.
+
 Versão 1.0.122
 --------------
 • As sete abas de Configurações usam o Painel com resumo, com cartões em colunas em janelas largas. Novas instalações seguem o tema e a cor de destaque do Windows.
