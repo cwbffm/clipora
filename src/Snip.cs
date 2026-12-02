@@ -533,14 +533,12 @@ namespace ClclModerno
             g.DrawRectangle(Theme.PenOf(Theme.Accent, Math.Max(1.5f, Px(1.5f))), _sel.X, _sel.Y, _sel.Width - 1, _sel.Height - 1);
             if (_drag != Drag.Creating)
             {
-                var rim = Theme.IsDark ? Color.White : Color.FromArgb(24, 28, 36);
                 float rimW = Math.Max(1.5f, Px(1.5f));
                 foreach (var h in Handles())
                 {
                     var sh = h; sh.Offset(0, 1);
-                    g.FillEllipse(Theme.BrushOf(Color.FromArgb(75, 0, 0, 0)), sh);
-                    g.FillEllipse(Theme.BrushOf(Theme.Accent), h);
-                    g.DrawEllipse(Theme.PenOf(rim, rimW), h);
+                    Theme.FillRound(g, Color.FromArgb(85, 0, 0, 0), sh, Px(2));
+                    Theme.FillAndDrawRound(g, Color.White, Theme.Accent, h, Px(2), rimW);
                 }
             }
 
@@ -601,20 +599,29 @@ namespace ClclModerno
             var mon = Monitor(new Point(_sel.X + _sel.Width / 2, _sel.Y + _sel.Height / 2));
             int b = Px(34), gap = Px(4), pad = Px(7);
 
-            // grade lateral compacta em 2 colunas (à direita; se não couber, à esquerda; senão, por dentro)
-            int toolRows = (Tools.Length + 1) / 2;
+            // A seleção alta usa uma coluna interna; áreas baixas mantêm todas as ferramentas em duas colunas.
             int sepH = Px(9);
             int availableHeight = Math.Max(1, mon.Height - Px(8) - Px(50));
+            bool tall = Math.Min(availableHeight, _sel.Height - Px(12)) >= Px(475) && _sel.Width >= Px(150);
+            int columns = tall ? 1 : 2;
+            int toolRows = (Tools.Length + columns - 1) / columns;
             int maxToolSize = (availableHeight - 6 * gap - sepH * 3 - pad * 2) / (toolRows + 4);
-            b = Math.Max(12, Math.Min(b, maxToolSize));
+            if (tall) maxToolSize = Math.Min(maxToolSize, (_sel.Height - Px(12) - 6 * gap - sepH * 3 - pad * 2) / (toolRows + 4));
+            b = Math.Max(12, Math.Min(tall ? Px(28) : b, maxToolSize));
             int sizeH = Math.Max(12, Math.Min(b, Px(26)));
-            int vw = 2 * b + gap + pad * 2;
-            int vh = (toolRows + 3) * b + sizeH + 6 * gap + sepH * 3 + pad * 2;
-            int vx = _sel.Right + Px(10);
-            if (vx + vw > mon.Right - Px(4)) vx = _sel.Left - Px(10) - vw;
-            if (vx < mon.Left + Px(4)) vx = _sel.Right - vw - Px(6);
+            int toolWidth = columns * b + (columns - 1) * gap;
+            int controlsWidth = Math.Max(toolWidth, Px(tall ? 52 : 48));
+            int vw = controlsWidth + pad * 2;
+            int vh = toolRows * (b + gap) + b * 3 + sizeH + 6 * gap + sepH * 3 + pad * 2;
+            int vx = _sel.Right - vw - Px(6);
+            if (!tall && (_sel.Height < vh + Px(12) || _sel.Width < vw * 2))
+            {
+                vx = _sel.Right + Px(10);
+                if (vx + vw > mon.Right - Px(4)) vx = _sel.Left - Px(10) - vw;
+                if (vx < mon.Left + Px(4)) vx = _sel.Right - vw - Px(6);
+            }
             vx = Math.Max(mon.Left + Px(4), Math.Min(vx, mon.Right - vw - Px(4)));
-            int vy = Math.Max(mon.Top + Px(4), Math.Min(_sel.Top, mon.Bottom - vh - Px(4)));
+            int vy = Math.Max(mon.Top + Px(4), Math.Min(_sel.Top + Px(6), mon.Bottom - vh - Px(4)));
             var vbar = new Rectangle(vx, vy, vw, vh);
             _vbarRect = vbar;
             Panel(g, vbar, Px(12));
@@ -622,14 +629,14 @@ namespace ClclModerno
             int y = vbar.Y + pad;
             for (int i = 0; i < Tools.Length; i++)
             {
-                int col = i % 2, row = i / 2;
+                int col = i % columns, row = i / columns;
                 int extraSep = i >= 6 ? sepH - gap : 0;
                 if (i == 6)
                 {
-                    int groupDivY = y + 3 * (b + gap) + (sepH - gap) / 2;
+                    int groupDivY = y + (6 / columns) * (b + gap) + (sepH - gap) / 2;
                     g.DrawLine(Theme.PenOf(Theme.Border), vbar.X + Px(10), groupDivY, vbar.Right - Px(10), groupDivY);
                 }
-                var r = new Rectangle(vbar.X + pad + col * (b + gap), y + row * (b + gap) + extraSep, b, b);
+                var r = new Rectangle(vbar.X + pad + (controlsWidth - toolWidth) / 2 + col * (b + gap), y + row * (b + gap) + extraSep, b, b);
                 bool active = _tool == Tools[i];
                 Btn(g, r, "tool:" + Tools[i], active);
                 ToolIcons.Draw(g, Tools[i], r, active ? Theme.AccentText : Theme.Text);
@@ -641,7 +648,7 @@ namespace ClclModerno
 
             // estilo: cor + seletor de espessura (3 pontos)
             int yStyle = toolsBottom + sepH - gap + gap;
-            var cr = new Rectangle(vbar.X + pad, yStyle, 2 * b + gap, b);
+            var cr = new Rectangle(vbar.X + pad, yStyle, controlsWidth, b);
             Btn(g, cr, "color", _palette);
             int d = Math.Max(8, Math.Min(Px(18), b - Px(10)));
             int dotX = cr.X + (cr.Width - d) / 2, dotY = cr.Y + (b - d) / 2;
@@ -650,7 +657,7 @@ namespace ClclModerno
 
             int ySize = yStyle + b + gap;
             int slotGap = Px(2);
-            int totalW = 2 * b + gap;
+            int totalW = controlsWidth;
             int slotW = (totalW - slotGap * 2) / 3;
             for (int i = 0; i < StrokeSizes.Length; i++)
             {
@@ -671,18 +678,19 @@ namespace ClclModerno
             g.DrawLine(Theme.PenOf(Theme.Border), vbar.X + Px(10), histDivY, vbar.Right - Px(10), histDivY);
             int yUndo = ySize + sizeH + gap + sepH;
             bool canUndo = _undo.Count > 0, canRedo = _redo.Count > 0, canClear = _shapes.Count > 0;
-            var ur = new Rectangle(vbar.X + pad, yUndo, b, b);
+            int half = Math.Max(1, (controlsWidth - gap) / 2);
+            var ur = new Rectangle(vbar.X + pad, yUndo, half, b);
             Btn(g, ur, "undo", false, canUndo);
             Theme.Glyph(g, "\uE7A7", ur, canUndo ? Theme.Text : Theme.Disabled);
-            var rr = new Rectangle(vbar.X + pad + b + gap, yUndo, b, b);
+            var rr = new Rectangle(vbar.X + pad + half + gap, yUndo, half, b);
             Btn(g, rr, "redo", false, canRedo);
             Theme.Glyph(g, "\uE7A6", rr, canRedo ? Theme.Text : Theme.Disabled);
 
             int yUtil = yUndo + b + gap;
-            var er = new Rectangle(vbar.X + pad, yUtil, b, b);
+            var er = new Rectangle(vbar.X + pad, yUtil, half, b);
             Btn(g, er, "eyedrop", false, true);
             Theme.Glyph(g, "\uEF3C", er, Theme.Text);
-            var clr = new Rectangle(vbar.X + pad + b + gap, yUtil, b, b);
+            var clr = new Rectangle(vbar.X + pad + half + gap, yUtil, half, b);
             Btn(g, clr, "clear", false, canClear);
             Theme.Glyph(g, "\uE74D", clr, canClear ? (clr.Contains(_cur) ? Theme.Danger : Theme.Text) : Theme.Disabled);
 
@@ -711,9 +719,9 @@ namespace ClclModerno
                 TextRenderer.DrawText(g, I18n.T("Cor RGB…"), Theme.Small, rgbR, Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             }
 
-            // barra de ações em cápsula (embaixo à direita; senão em cima; senão por dentro)
+            // Barra de ações alinhada à direita, preferencialmente acima da seleção.
             int ab = Px(34), hpad = Px(6);
-            var acts = new[] { new[] { "copy", I18n.T("Copiar"), "Ctrl+C" }, new[] { "ocr", I18n.T("OCR"), "O" }, new[] { "save", I18n.T("Salvar"), "Ctrl+S" }, new[] { "pin", I18n.T("Fixar"), "P" }, new[] { "close", "", "Esc" } };
+            var acts = new[] { new[] { "copy", I18n.T("Copiar"), "Ctrl+C" }, new[] { "save", I18n.T("Salvar"), "Ctrl+S" }, new[] { "ocr", I18n.T("OCR"), "O" }, new[] { "pin", I18n.T("Fixar"), "P" }, new[] { "close", I18n.T("Cancelar"), "Esc" } };
             var widths = acts.Select(a => a[1].Length == 0 ? ab : TextRenderer.MeasureText(g, a[1], Theme.Ui).Width + Px(38)).ToList();
             int closeGap = Px(6);
             int hw = widths.Sum() + gap * (acts.Length - 1) + hpad * 2 + closeGap, hh = ab + hpad * 2;
@@ -726,9 +734,9 @@ namespace ClclModerno
                 hh = ab + hpad * 2;
             }
             int hx = Math.Max(mon.Left + Px(4), Math.Min(_sel.Right - hw, mon.Right - hw - Px(4)));
-            int hy = _sel.Bottom + Px(10);
-            if (hy + hh > mon.Bottom - Px(4)) hy = _sel.Top - Px(10) - hh;
-            if (hy < mon.Top + Px(4)) hy = _sel.Bottom - hh - Px(6);
+            int hy = _sel.Top - Px(10) - hh;
+            if (hy < mon.Top + Px(4)) hy = _sel.Bottom + Px(10);
+            if (hy + hh > mon.Bottom - Px(4)) hy = _sel.Bottom - hh - Px(6);
             hy = Math.Max(mon.Top + Px(4), Math.Min(hy, mon.Bottom - hh - Px(4)));
             if (new Rectangle(hx, hy, hw, hh).IntersectsWith(vbar))
             {
@@ -740,7 +748,7 @@ namespace ClclModerno
             }
             var hbar = new Rectangle(hx, hy, hw, hh);
             _hbarRect = hbar;
-            Panel(g, hbar, hh / 2f);
+            Panel(g, hbar, Px(12));
             int x = hbar.X + hpad;
             for (int i = 0; i < acts.Length; i++)
             {
@@ -754,7 +762,7 @@ namespace ClclModerno
                 bool primary = acts[i][0] == "copy";
                 _btns.Add(new KeyValuePair<Rectangle, string>(r, acts[i][0]));
                 bool hov = r.Contains(_cur);
-                float br = ab / 2f;
+                float br = Px(8);
                 if (primary)
                 {
                     Theme.FillRound(g, hov ? Theme.Accent : Theme.AccentDim, r, br);
@@ -766,20 +774,13 @@ namespace ClclModerno
                     Theme.FillRound(g, isClose ? Theme.Danger : Theme.Hover, r, br);
                     if (!isClose) Theme.DrawRound(g, Theme.Border, r, br);
                 }
-                if (acts[i][0] == "close")
-                    using (var p = new Pen(hov ? Color.White : Theme.SubText, 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                    {
-                        float s = Px(9), cx = r.X + (r.Width - s) / 2f, cy = r.Y + (r.Height - s) / 2f;
-                        g.DrawLine(p, cx, cy, cx + s, cy + s); g.DrawLine(p, cx + s, cy, cx, cy + s);
-                    }
-                else
-                {
-                    Color ink = primary ? Theme.OnAccent : Theme.Text;
-                    string glyph = acts[i][0] == "copy" ? "\uE8C8" : acts[i][0] == "ocr" ? "\uE8C1" : acts[i][0] == "pin" ? Theme.GPin : "\uE74E";
-                    Theme.Glyph(g, glyph, iconsOnly ? r : new Rectangle(r.X + Px(7), r.Y, Px(20), r.Height), ink);
-                    if (!iconsOnly) Theme.Text1(g, acts[i][1], primary ? Theme.UiBold : Theme.Ui, ink,
-                        new Rectangle(r.X + Px(28), r.Y, r.Width - Px(33), r.Height));
-                }
+                bool close = acts[i][0] == "close";
+                Color ink = primary ? Theme.OnAccent : close && hov ? Color.White : Theme.Text;
+                string glyph = close ? "\uE711" : acts[i][0] == "copy" ? "\uE8C8" :
+                    acts[i][0] == "ocr" ? "\uE8C1" : acts[i][0] == "pin" ? Theme.GPin : "\uE74E";
+                Theme.Glyph(g, glyph, iconsOnly ? r : new Rectangle(r.X + Px(7), r.Y, Px(20), r.Height), ink);
+                if (!iconsOnly) Theme.Text1(g, acts[i][1], primary ? Theme.UiBold : Theme.Ui, ink,
+                    new Rectangle(r.X + Px(28), r.Y, r.Width - Px(33), r.Height));
                 x += widths[i] + gap;
             }
         }
