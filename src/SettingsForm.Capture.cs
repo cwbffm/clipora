@@ -103,10 +103,7 @@ namespace ClclModerno
                 var selection = Rectangle.FromLTRB(bounds.X + bounds.Width / 8, bounds.Y + bounds.Height / 6,
                     bounds.Right - bounds.Width / 8, bounds.Y + bounds.Height * 2 / 3);
                 using (var outline = new Pen(Theme.Accent, Theme.Sf(2)))
-                {
-                    outline.DashStyle = System.Drawing.Drawing2D.DashStyle.Dash;
                     canvas.DrawRectangle(outline, selection);
-                }
                 int handle = Theme.S(10);
                 foreach (int x in new[] { selection.Left, selection.Left + selection.Width / 2, selection.Right })
                     foreach (int y in new[] { selection.Top, selection.Top + selection.Height / 2, selection.Bottom })
@@ -115,17 +112,41 @@ namespace ClclModerno
                         Theme.FillAndDrawRound(canvas, Theme.Accent, Theme.OnAccent,
                             new Rectangle(x - handle / 2, y - handle / 2, handle, handle), Theme.Sf(2), 2f);
                     }
+
+                // Pílula de tamanho: numerais tabulares + unidade discreta.
+                string num = "1280 × 720", unit = " px";
+                var numSz = TextRenderer.MeasureText(canvas, num, Theme.Mono);
+                var unitSz = TextRenderer.MeasureText(canvas, unit, Theme.Small);
+                int pillH = Math.Max(numSz.Height, unitSz.Height) + Theme.S(8);
+                int pillW = numSz.Width + unitSz.Width + Theme.S(20);
+                var pill = new Rectangle(selection.Left, selection.Top - pillH - Theme.S(8), pillW, pillH);
+                if (pill.Y < bounds.Top) pill.Y = selection.Bottom + Theme.S(8);
+                Theme.FillAndDrawRound(canvas, Theme.Surface, Theme.Border, pill, pillH / 2f);
+                TextRenderer.DrawText(canvas, num, Theme.Mono,
+                    new Rectangle(pill.X + Theme.S(8), pill.Y, numSz.Width + 1, pill.Height), Theme.Text,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(canvas, unit, Theme.Small,
+                    new Rectangle(pill.X + Theme.S(8) + numSz.Width + Theme.S(2), pill.Y, unitSz.Width + 1, pill.Height), Theme.SubText,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+
+                // Bandeja sólida com poço rebaixado para as ferramentas.
                 string[] tools = { "\uE762", "\uE70F", "\uE91A", "\uEA3A", "\uE89F", "\uE8D2", "\uE790", "\uE74E" };
+                int pad = Theme.S(6);
                 int step = Math.Min(Theme.S(36), Math.Max(1, (bounds.Width - Theme.S(28)) / tools.Length));
                 int w = step * tools.Length, x0 = bounds.X + (bounds.Width - w) / 2;
                 int y0 = bounds.Y + bounds.Height * 3 / 4, h = Theme.S(38);
-                Theme.FillAndDrawRound(canvas, Theme.Surface, Theme.Border,
-                    new Rectangle(x0, y0, w, h), Theme.Sf(9));
-                Theme.FillAndDrawRound(canvas, Theme.Selected, Theme.Accent,
-                    new Rectangle(x0 + 2, y0 + 3, Math.Max(1, step - 4), h - 6), Theme.Sf(6));
+                Theme.FillAndDrawRound(canvas, Theme.Surface, Theme.Border, new Rectangle(x0, y0, w, h), Theme.Sf(8));
+                var well = new Rectangle(x0 + pad, y0 + pad, w - pad * 2, h - pad * 2);
+                Theme.FillAndDrawRound(canvas, Theme.Surface2, Theme.Border, well, Theme.Sf(6));
+                int cell = Math.Max(1, well.Width / tools.Length);
                 for (int i = 0; i < tools.Length; i++)
-                    Theme.Glyph(canvas, tools[i], new Rectangle(x0 + i * step, y0, step, h),
-                        i == 0 || i == tools.Length - 1 ? Theme.AccentText : Theme.Text);
+                {
+                    var cellRect = new Rectangle(well.X + i * cell, well.Y, i == tools.Length - 1 ? well.Right - (well.X + i * cell) : cell, well.Height);
+                    var inner = Rectangle.Inflate(cellRect, -Theme.S(3), -Theme.S(3));
+                    if (i == 0)
+                        Theme.FillAndDrawRound(canvas, Theme.Blend(Theme.Surface2, Theme.Accent, 0.20f), Theme.Accent, inner, Theme.Sf(5), Theme.Sf(1.5f));
+                    Theme.Glyph(canvas, tools[i], cellRect, i == 0 ? Theme.AccentText : Theme.Text);
+                }
             });
         }
     }

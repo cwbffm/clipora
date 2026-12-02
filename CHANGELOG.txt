@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.133
+--------------
+• A barra de captura do Print Screen usa uma bandeja sólida com poço rebaixado, tamanho em tipografia monoespaçada e estados ativos com contraste reforçado.
+
 Versão 1.0.132
 --------------
 • A abertura pela bandeja evita esperar pela sincronização de modelos e reduz atualizações repetidas da janela.

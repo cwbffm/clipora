@@ -557,8 +557,10 @@ namespace ClclModerno
         void DrawSizeBadge(Graphics g, Rectangle monitor)
         {
             string text = _sel.Width + " × " + _sel.Height;
-            var sz = TextRenderer.MeasureText(g, text, Theme.SmallBold);
-            int bw = sz.Width + Px(16), bh = sz.Height + Px(8);
+            string unit = " px";
+            var sz = TextRenderer.MeasureText(g, text, Theme.Mono);
+            var usz = TextRenderer.MeasureText(g, unit, Theme.Small);
+            int bw = sz.Width + usz.Width + Px(20), bh = Math.Max(sz.Height, usz.Height) + Px(8);
             int pad = Px(8);
             var candidates = new[]
             {
@@ -586,12 +588,14 @@ namespace ClclModerno
                 r.Y = Math.Max(monArea.Top, Math.Min(r.Y, monArea.Bottom - r.Height));
             }
             float rad = bh / 2f;
-            Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 70 : 30, 0, 0, 0), new RectangleF(r.X, r.Y + 2, r.Width, r.Height), rad);
-            Theme.FillRound(g, Color.FromArgb(240, Theme.Surface), r, rad);
-            var inner = new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
-            Theme.DrawRound(g, Color.FromArgb(Theme.IsDark ? 24 : 130, 255, 255, 255), inner, Math.Max(2f, rad - 1f), 1f);
+            Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 110 : 42, 0, 0, 0), new RectangleF(r.X, r.Y + 2, r.Width, r.Height), rad);
+            Theme.FillRound(g, Theme.Surface, r, rad);
             Theme.DrawRound(g, Theme.Border, r, rad);
-            TextRenderer.DrawText(g, text, Theme.SmallBold, r, Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            int tx = r.X + Px(8);
+            var nr = new Rectangle(tx, r.Y, sz.Width + 1, r.Height);
+            TextRenderer.DrawText(g, text, Theme.Mono, nr, Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            var ur = new Rectangle(nr.Right + Px(2), r.Y, usz.Width + 1, r.Height);
+            TextRenderer.DrawText(g, unit, Theme.Small, ur, Theme.SubText, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
 
         void DrawToolbars(Graphics g)
@@ -607,7 +611,8 @@ namespace ClclModerno
             int toolRows = (Tools.Length + columns - 1) / columns;
             int maxToolSize = (availableHeight - 6 * gap - sepH * 3 - pad * 2) / (toolRows + 4);
             if (tall) maxToolSize = Math.Min(maxToolSize, (_sel.Height - Px(12) - 6 * gap - sepH * 3 - pad * 2) / (toolRows + 4));
-            b = Math.Max(12, Math.Min(tall ? Px(28) : b, maxToolSize));
+            int minTool = Math.Min(Px(24), Math.Max(12, maxToolSize));
+            b = Math.Max(minTool, Math.Min(tall ? Px(28) : b, maxToolSize));
             int sizeH = Math.Max(12, Math.Min(b, Px(26)));
             int toolWidth = columns * b + (columns - 1) * gap;
             int controlsWidth = Math.Max(toolWidth, Px(tall ? 52 : 48));
@@ -630,9 +635,15 @@ namespace ClclModerno
             }
             var vbar = new Rectangle(vx, vy, vw, vh);
             _vbarRect = vbar;
-            Panel(g, vbar, Px(12));
+            Panel(g, vbar, Px(8));
 
+            int toolsX = vbar.X + pad + (controlsWidth - toolWidth) / 2;
             int y = vbar.Y + pad;
+            int wellH = toolRows * (b + gap) - gap + (sepH - gap);
+            var well = new Rectangle(toolsX, y, toolWidth, wellH);
+            Well(g, well);
+            int sepInset = Math.Min(Px(8), Math.Max(1, well.Width / 4));
+
             for (int i = 0; i < Tools.Length; i++)
             {
                 int col = i % columns, row = i / columns;
@@ -640,12 +651,12 @@ namespace ClclModerno
                 if (i == 6)
                 {
                     int groupDivY = y + (6 / columns) * (b + gap) + (sepH - gap) / 2;
-                    g.DrawLine(Theme.PenOf(Theme.Border), vbar.X + Px(10), groupDivY, vbar.Right - Px(10), groupDivY);
+                    g.DrawLine(Theme.PenOf(Theme.Border), well.Left + sepInset, groupDivY, well.Right - sepInset, groupDivY);
                 }
-                var r = new Rectangle(vbar.X + pad + (controlsWidth - toolWidth) / 2 + col * (b + gap), y + row * (b + gap) + extraSep, b, b);
+                var r = new Rectangle(toolsX + col * (b + gap), y + row * (b + gap) + extraSep, b, b);
                 bool active = _tool == Tools[i];
-                Btn(g, r, "tool:" + Tools[i], active);
-                ToolIcons.Draw(g, Tools[i], r, active ? Theme.AccentText : Theme.Text);
+                Btn(g, r, "tool:" + Tools[i], active, true, true);
+                ToolIcons.Draw(g, Tools[i], r, active ? ActiveInk(ActiveFill(true)) : Theme.Text);
             }
 
             int toolsBottom = y + toolRows * (b + gap) + (sepH - gap);
@@ -710,7 +721,7 @@ namespace ClclModerno
                 px = Math.Max(mon.Left + Px(4), Math.Min(px, mon.Right - pw - Px(4)));
                 int py = Math.Max(mon.Top + Px(4), Math.Min(cr.Y + b / 2 - ph / 2, mon.Bottom - ph - Px(4)));
                 var pr = new Rectangle(px, py, pw, ph);
-                Panel(g, pr, Px(12));
+                Panel(g, pr, Px(8));
                 for (int i = 0; i < Palette.Length; i++)
                 {
                     var r = new Rectangle(pr.X + pad + (i % cols) * (pd + gap), pr.Y + pad + (i / cols) * (pd + gap), pd, pd);
@@ -734,7 +745,9 @@ namespace ClclModerno
             bool iconsOnly = hw > mon.Width - Px(8);
             if (iconsOnly)
             {
-                ab = Math.Max(12, Math.Min(ab, (mon.Width - Px(8) - gap * (acts.Length - 1) - hpad * 2 - closeGap) / acts.Length));
+                int fit = (mon.Width - Px(8) - gap * (acts.Length - 1) - hpad * 2 - closeGap) / acts.Length;
+                int minAb = Math.Min(Px(28), Math.Max(12, fit));
+                ab = Math.Max(minAb, Math.Min(ab, fit));
                 for (int i = 0; i < widths.Count; i++) widths[i] = ab;
                 hw = widths.Sum() + gap * (acts.Length - 1) + hpad * 2 + closeGap;
                 hh = ab + hpad * 2;
@@ -754,7 +767,7 @@ namespace ClclModerno
             }
             var hbar = new Rectangle(hx, hy, hw, hh);
             _hbarRect = hbar;
-            Panel(g, hbar, Px(12));
+            Panel(g, hbar, Px(8));
             int x = hbar.X + hpad;
             for (int i = 0; i < acts.Length; i++)
             {
@@ -768,7 +781,7 @@ namespace ClclModerno
                 bool primary = acts[i][0] == "copy";
                 _btns.Add(new KeyValuePair<Rectangle, string>(r, acts[i][0]));
                 bool hov = r.Contains(_cur);
-                float br = Px(8);
+                float br = Px(7);
                 if (primary)
                 {
                     Theme.FillRound(g, hov ? Theme.Accent : Theme.AccentDim, r, br);
@@ -835,7 +848,7 @@ namespace ClclModerno
             }
 
             var lsz = TextRenderer.MeasureText(g, label, Theme.Small);
-            Size ssz = shortcut != null ? TextRenderer.MeasureText(g, shortcut, Theme.BadgeFont) : Size.Empty;
+            Size ssz = shortcut != null ? TextRenderer.MeasureText(g, shortcut, Theme.Mono) : Size.Empty;
             int keyPad = Px(10), innerGap = Px(6);
             int w = lsz.Width + Px(16) + (shortcut != null ? ssz.Width + keyPad + innerGap : 0);
             int h = Math.Max(lsz.Height, ssz.Height) + Px(10);
@@ -853,9 +866,10 @@ namespace ClclModerno
 
             var r = new Rectangle(tx, ty, w, h);
             float rad = h / 2f;
-            Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 75 : 32, 0, 0, 0), new RectangleF(r.X, r.Y + 2, r.Width, r.Height), rad);
-            Theme.FillRound(g, Color.FromArgb(244, Theme.Surface), r, rad);
-            Theme.DrawRound(g, Color.FromArgb(Theme.IsDark ? 24 : 130, 255, 255, 255), new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2), Math.Max(2f, rad - 1f), 1f);
+            Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 110 : 42, 0, 0, 0), new RectangleF(r.X, r.Y + 2, r.Width, r.Height), rad);
+            Theme.FillRound(g, Theme.Surface, r, rad);
+            if (Theme.IsDark)
+                Theme.DrawRound(g, Color.FromArgb(30, 255, 255, 255), new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2), Math.Max(2f, rad - 1f), 1f);
             Theme.DrawRound(g, Theme.Border, r, rad);
 
             if (shortcut == null)
@@ -871,33 +885,54 @@ namespace ClclModerno
             int kw = ssz.Width + keyPad, kh = ssz.Height + Px(4);
             var kr = new Rectangle(r.Right - Px(6) - kw, r.Y + (r.Height - kh) / 2, kw, kh);
             Theme.FillAndDrawRound(g, Theme.Surface2, Theme.Border, kr, Math.Max(3f, Px(5)), 1f);
-            TextRenderer.DrawText(g, shortcut, Theme.BadgeFont, kr, Theme.AccentText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            var keyInk = Theme.Contrast(Theme.AccentText, Theme.Surface2) >= 4.5 ? Theme.AccentText : Theme.Text;
+            TextRenderer.DrawText(g, shortcut, Theme.Mono, kr, keyInk, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
 
         void Panel(Graphics g, Rectangle r, float radius = -1)
         {
-            float rad = radius > 0 ? radius : Px(10);
-            Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 65 : 26, 0, 0, 0), new RectangleF(r.X - 1, r.Y + 3, r.Width + 2, r.Height + 2), rad + 1);
-            Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 90 : 38, 0, 0, 0), new RectangleF(r.X, r.Y + 2, r.Width, r.Height), rad);
-            Theme.FillRound(g, Color.FromArgb(246, Theme.Surface), r, rad);
-            var inner = new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
-            Theme.DrawRound(g, Color.FromArgb(Theme.IsDark ? 22 : 140, 255, 255, 255), inner, Math.Max(2f, rad - 1f), 1f);
-            var outerBorder = Theme.IsDark ? Theme.Blend(Theme.Border, Color.White, 0.14f) : Theme.Blend(Theme.Border, Color.Black, 0.08f);
-            Theme.DrawRound(g, outerBorder, r, rad);
+            float rad = radius > 0 ? radius : Px(8);
+            // Sombra dura (sem desfoque) para separar a bandeja da captura.
+            Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 115 : 45, 0, 0, 0), new RectangleF(r.X, r.Y + 2, r.Width, r.Height), rad);
+            Theme.FillRound(g, Theme.Surface, r, rad);
+            if (Theme.IsDark)
+                Theme.DrawRound(g, Color.FromArgb(30, 255, 255, 255), new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2), Math.Max(2f, rad - 1f), 1f);
+            Theme.DrawRound(g, Theme.Border, r, rad);
         }
 
-        void Btn(Graphics g, Rectangle r, string id, bool active, bool enabled = true)
+        /// <summary>Poço rebaixado que agrupa as ferramentas dentro da bandeja.</summary>
+        void Well(Graphics g, Rectangle r)
+        {
+            float rad = Px(6);
+            Theme.FillRound(g, Theme.Surface2, r, rad);
+            if (Theme.IsDark)
+                Theme.DrawRound(g, Color.FromArgb(22, 255, 255, 255), new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2), Math.Max(2f, rad - 1f), 1f);
+            Theme.DrawRound(g, Theme.Border, r, rad);
+        }
+
+        Color ActiveFill(bool onWell)
+        {
+            return Theme.Blend(onWell ? Theme.Surface2 : Theme.Surface, Theme.Accent, Theme.IsDark ? 0.22f : 0.16f);
+        }
+
+        Color ActiveInk(Color fill)
+        {
+            var ink = Theme.AccentText;
+            return Theme.Contrast(ink, fill) >= 4.5 ? ink : Theme.Text;
+        }
+
+        void Btn(Graphics g, Rectangle r, string id, bool active, bool enabled = true, bool onWell = false)
         {
             _btns.Add(new KeyValuePair<Rectangle, string>(r, id));
             if (active)
             {
-                var tint = Color.FromArgb(Theme.IsDark ? 48 : 34, Theme.Accent);
-                Theme.FillRound(g, tint, r, Px(8));
-                Theme.DrawRound(g, Theme.Accent, r, Px(8), 1.5f);
+                Theme.FillRound(g, ActiveFill(onWell), r, Px(7));
+                Theme.DrawRound(g, Theme.Accent, r, Px(7), 1.5f);
             }
             else if (enabled && r.Contains(_cur))
             {
-                Theme.FillRound(g, Theme.Hover, r, Px(8));
+                var hover = onWell ? (Theme.IsDark ? Theme.Hover : Theme.Blend(Theme.Surface2, Theme.Text, 0.07f)) : Theme.Hover;
+                Theme.FillRound(g, hover, r, Px(7));
             }
         }
 
@@ -912,8 +947,8 @@ namespace ClclModerno
                 r.X = Math.Max(area.Left, Math.Min(r.X, area.Right - r.Width));
                 r.Y = Math.Max(area.Top, Math.Min(r.Y, area.Bottom - r.Height));
             }
-            Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 65 : 28, 0, 0, 0), new RectangleF(r.X, r.Y + 2, r.Width, r.Height), Px(6));
-            Theme.FillRound(g, Color.FromArgb(240, Theme.Surface), r, Px(6));
+            Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 110 : 42, 0, 0, 0), new RectangleF(r.X, r.Y + 2, r.Width, r.Height), Px(6));
+            Theme.FillRound(g, Theme.Surface, r, Px(6));
             Theme.DrawRound(g, Theme.Border, r, Px(6));
             TextRenderer.DrawText(g, text, Theme.Small, r, Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
