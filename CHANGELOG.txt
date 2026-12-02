@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.136
+--------------
+• A barra do Print Screen cresce em seleções altas, sem a moldura interna em volta das ferramentas. A prévia das opções de captura acompanha o novo visual.
+
 Versão 1.0.135
 --------------
 • O Histórico gera miniaturas em segundo plano e reutiliza o cache protegido. A janela principal também desenha primeiro ao abrir pelo atalho.

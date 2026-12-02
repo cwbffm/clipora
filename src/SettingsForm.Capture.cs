@@ -129,22 +129,21 @@ namespace ClclModerno
                     new Rectangle(pill.X + Theme.S(8) + numSz.Width + Theme.S(2), pill.Y, unitSz.Width + 1, pill.Height), Theme.SubText,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
-                // Bandeja sólida com poço rebaixado para as ferramentas.
+                // Barra única com destaque para a ferramenta ativa.
                 string[] tools = { "\uE762", "\uE70F", "\uE91A", "\uEA3A", "\uE89F", "\uE8D2", "\uE790", "\uE74E" };
                 int pad = Theme.S(6);
                 int step = Math.Min(Theme.S(36), Math.Max(1, (bounds.Width - Theme.S(28)) / tools.Length));
                 int w = step * tools.Length, x0 = bounds.X + (bounds.Width - w) / 2;
                 int y0 = bounds.Y + bounds.Height * 3 / 4, h = Theme.S(38);
                 Theme.FillAndDrawRound(canvas, Theme.Surface, Theme.Border, new Rectangle(x0, y0, w, h), Theme.Sf(8));
-                var well = new Rectangle(x0 + pad, y0 + pad, w - pad * 2, h - pad * 2);
-                Theme.FillAndDrawRound(canvas, Theme.Surface2, Theme.Border, well, Theme.Sf(6));
-                int cell = Math.Max(1, well.Width / tools.Length);
+                var content = Rectangle.Inflate(new Rectangle(x0, y0, w, h), -pad, -pad);
+                int cell = Math.Max(1, content.Width / tools.Length);
                 for (int i = 0; i < tools.Length; i++)
                 {
-                    var cellRect = new Rectangle(well.X + i * cell, well.Y, i == tools.Length - 1 ? well.Right - (well.X + i * cell) : cell, well.Height);
+                    var cellRect = new Rectangle(content.X + i * cell, content.Y, i == tools.Length - 1 ? content.Right - (content.X + i * cell) : cell, content.Height);
                     var inner = Rectangle.Inflate(cellRect, -Theme.S(3), -Theme.S(3));
                     if (i == 0)
-                        Theme.FillAndDrawRound(canvas, Theme.Blend(Theme.Surface2, Theme.Accent, 0.20f), Theme.Accent, inner, Theme.Sf(5), Theme.Sf(1.5f));
+                        Theme.FillAndDrawRound(canvas, Theme.Blend(Theme.Surface, Theme.Accent, 0.20f), Theme.Accent, inner, Theme.Sf(5), Theme.Sf(1.5f));
                     Theme.Glyph(canvas, tools[i], cellRect, i == 0 ? Theme.AccentText : Theme.Text);
                 }
             });

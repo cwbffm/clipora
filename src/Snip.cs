@@ -601,7 +601,7 @@ namespace ClclModerno
         void DrawToolbars(Graphics g)
         {
             var mon = Monitor(new Point(_sel.X + _sel.Width / 2, _sel.Y + _sel.Height / 2));
-            int b = Px(34), gap = Px(4), pad = Px(7);
+            int gap = Px(4), pad = Px(7);
 
             // A seleção alta usa uma coluna; áreas baixas mantêm todas as ferramentas em duas colunas.
             int sepH = Px(9);
@@ -612,10 +612,10 @@ namespace ClclModerno
             int maxToolSize = (availableHeight - 6 * gap - sepH * 3 - pad * 2) / (toolRows + 4);
             if (tall) maxToolSize = Math.Min(maxToolSize, (_sel.Height - Px(12) - 6 * gap - sepH * 3 - pad * 2) / (toolRows + 4));
             int minTool = Math.Min(Px(24), Math.Max(12, maxToolSize));
-            b = Math.Max(minTool, Math.Min(tall ? Px(28) : b, maxToolSize));
+            int b = Math.Max(minTool, Math.Min(Px(tall ? 40 : 34), maxToolSize));
             int sizeH = Math.Max(12, Math.Min(b, Px(26)));
             int toolWidth = columns * b + (columns - 1) * gap;
-            int controlsWidth = Math.Max(toolWidth, Px(tall ? 52 : 48));
+            int controlsWidth = Math.Max(toolWidth, Px(tall ? 56 : 48));
             int vw = controlsWidth + pad * 2;
             int vh = toolRows * (b + gap) + b * 3 + sizeH + 6 * gap + sepH * 3 + pad * 2;
             int edge = Px(4), separation = Px(10);
@@ -639,10 +639,6 @@ namespace ClclModerno
 
             int toolsX = vbar.X + pad + (controlsWidth - toolWidth) / 2;
             int y = vbar.Y + pad;
-            int wellH = toolRows * (b + gap) - gap + (sepH - gap);
-            var well = new Rectangle(toolsX, y, toolWidth, wellH);
-            Well(g, well);
-            int sepInset = Math.Min(Px(8), Math.Max(1, well.Width / 4));
 
             for (int i = 0; i < Tools.Length; i++)
             {
@@ -651,12 +647,12 @@ namespace ClclModerno
                 if (i == 6)
                 {
                     int groupDivY = y + (6 / columns) * (b + gap) + (sepH - gap) / 2;
-                    g.DrawLine(Theme.PenOf(Theme.Border), well.Left + sepInset, groupDivY, well.Right - sepInset, groupDivY);
+                    g.DrawLine(Theme.PenOf(Theme.Border), vbar.Left + Px(10), groupDivY, vbar.Right - Px(10), groupDivY);
                 }
                 var r = new Rectangle(toolsX + col * (b + gap), y + row * (b + gap) + extraSep, b, b);
                 bool active = _tool == Tools[i];
-                Btn(g, r, "tool:" + Tools[i], active, true, true);
-                ToolIcons.Draw(g, Tools[i], r, active ? ActiveInk(ActiveFill(true)) : Theme.Text);
+                Btn(g, r, "tool:" + Tools[i], active);
+                ToolIcons.Draw(g, Tools[i], r, active ? ActiveInk(ActiveFill()) : Theme.Text);
             }
 
             int toolsBottom = y + toolRows * (b + gap) + (sepH - gap);
@@ -900,19 +896,9 @@ namespace ClclModerno
             Theme.DrawRound(g, Theme.Border, r, rad);
         }
 
-        /// <summary>Poço rebaixado que agrupa as ferramentas dentro da bandeja.</summary>
-        void Well(Graphics g, Rectangle r)
+        Color ActiveFill()
         {
-            float rad = Px(6);
-            Theme.FillRound(g, Theme.Surface2, r, rad);
-            if (Theme.IsDark)
-                Theme.DrawRound(g, Color.FromArgb(22, 255, 255, 255), new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2), Math.Max(2f, rad - 1f), 1f);
-            Theme.DrawRound(g, Theme.Border, r, rad);
-        }
-
-        Color ActiveFill(bool onWell)
-        {
-            return Theme.Blend(onWell ? Theme.Surface2 : Theme.Surface, Theme.Accent, Theme.IsDark ? 0.22f : 0.16f);
+            return Theme.Blend(Theme.Surface, Theme.Accent, Theme.IsDark ? 0.22f : 0.16f);
         }
 
         Color ActiveInk(Color fill)
@@ -921,18 +907,17 @@ namespace ClclModerno
             return Theme.Contrast(ink, fill) >= 4.5 ? ink : Theme.Text;
         }
 
-        void Btn(Graphics g, Rectangle r, string id, bool active, bool enabled = true, bool onWell = false)
+        void Btn(Graphics g, Rectangle r, string id, bool active, bool enabled = true)
         {
             _btns.Add(new KeyValuePair<Rectangle, string>(r, id));
             if (active)
             {
-                Theme.FillRound(g, ActiveFill(onWell), r, Px(7));
+                Theme.FillRound(g, ActiveFill(), r, Px(7));
                 Theme.DrawRound(g, Theme.Accent, r, Px(7), 1.5f);
             }
             else if (enabled && r.Contains(_cur))
             {
-                var hover = onWell ? (Theme.IsDark ? Theme.Hover : Theme.Blend(Theme.Surface2, Theme.Text, 0.07f)) : Theme.Hover;
-                Theme.FillRound(g, hover, r, Px(7));
+                Theme.FillRound(g, Theme.Hover, r, Px(7));
             }
         }
 
