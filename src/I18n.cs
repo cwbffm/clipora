@@ -549,7 +549,6 @@ namespace ClclModerno
             A("Será limpo ✓", null, "Will be cleared ✓", "Se limpiará ✓", "Sera vidé ✓", "Wird geleert ✓", "Verrà svuotata ✓", "将清空 ✓", "クリア予定 ✓", "Будет очищено ✓");
             A("Origem", null, "Source", "Origen", "Source", "Quelle", "Origine", "来源", "コピー元", "Источник");
             A("Todos", null, "All", "Todos", "Tous", "Alle", "Tutti", "全部", "すべて", "Все");
-            A("Todos os tipos", null, "All types", "Todos los tipos", "Tous les types", "Alle Typen", "Tutti i tipi", "所有类型", "すべての種類", "Все типы");
             A("Novo modelo", null, "New template", "Nueva plantilla", "Nouveau modèle", "Neue Vorlage", "Nuovo modello", "新建模板", "新規テンプレート", "Новый шаблон");
             A("Editar modelo", null, "Edit template", "Editar plantilla", "Modifier le modèle", "Vorlage bearbeiten", "Modifica modello", "编辑模板", "テンプレートを編集", "Редактировать шаблон");
             A("Novo modelo aqui…", null, "New template here…", "Nueva plantilla aquí…", "Nouveau modèle ici…", "Neue Vorlage hier…", "Nuovo modello qui…", "在此新建模板…", "ここに新規テンプレート…", "Новый шаблон здесь…");

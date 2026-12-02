@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.128
+--------------
+• A busca do Histórico ocupa toda a largura disponível. Os filtros por tipo ficam na barra lateral.
+
 Versão 1.0.127
 --------------
 • Histórico, Modelos, Emojis e Símbolos receberam novos cartões, controles e prévias na janela principal.

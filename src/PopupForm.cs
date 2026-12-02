@@ -26,11 +26,8 @@ namespace ClclModerno
         readonly Store _store;
         readonly Label _searchCue = new Label { Tag = "searchCueInset" };
         readonly SearchBox _search = new SearchBox(true);
-        readonly ThemeChoice _typeFilter = new ThemeChoice();
-        readonly List<string> _toolbarFilterKeys = new List<string>();
         readonly DarkButton _newFolder = new DarkButton { Glyph = Theme.GFolder };
         readonly DarkButton _newTemplate = new DarkButton { Glyph = Theme.GDoc, Primary = true };
-        bool _updatingTypeFilter;
         readonly PopupHeader _header = new PopupHeader { Tag = "glass" };
         readonly TabStrip _tabs = new TabStrip();
         bool _settingsExpanded;
@@ -143,18 +140,6 @@ namespace ClclModerno
             _history.MultiChanged += () => { if (_history.Multi.Count > 1 && !PreviewOn) TogglePreview(); SyncPreview(); };
             _history.RightClicked += (i, p) => ShowHistoryMenu(_history.PointToScreen(p));
             _history.SelectionChanged += SyncPreview;
-            _typeFilter.Tag = "surface";
-            _typeFilter.Visible = false;
-            _typeFilter.SelectedIndexChanged += (sender, e) =>
-            {
-                int index = _typeFilter.SelectedIndex;
-                if (!_updatingTypeFilter && index >= 0 && index < _toolbarFilterKeys.Count)
-                {
-                    _filterKey = _toolbarFilterKeys[index];
-                    Refilter();
-                }
-            };
-            Controls.Add(_typeFilter);
             _newFolder.Click += (sender, e) => OnFooterButton("newfolder");
             _newTemplate.Click += (sender, e) => OnFooterButton("newtpl");
             _heading.Controls.AddRange(new Control[] { _newFolder, _newTemplate });
@@ -833,7 +818,6 @@ namespace ClclModerno
             _cats.AccessibleName = _grid.AccessibleName;
             _newFolder.Text = I18n.T("Nova pasta");
             _newTemplate.Text = I18n.T("Novo modelo");
-            _typeFilter.AccessibleName = I18n.T("Todos os tipos");
             _search.Placeholder = I18n.T(t == TabHistory ? "Buscar no histórico…" : t == TabTemplates ? "Buscar em todos os modelos…" : t == TabEmoji ? "Buscar emoji (ex.: coração, risada, festa)…" : "Buscar símbolo (ex.: seta, grau, euro)…");
             _search.Box.AccessibleName = _search.Placeholder;
             _searchCue.Text = _search.Placeholder; if (_search.Box.IsHandleCreated) Native.SetCueBanner(_search.Box.Handle, _search.Placeholder);
@@ -1059,11 +1043,10 @@ namespace ClclModerno
                 _cardEmbed = new Rectangle(mainX, top, mainW, cardH);
                 _embedded.Bounds = Rectangle.Inflate(_cardEmbed, -Theme.S(6), -Theme.S(6));
                 _split.Visible = false;
-                _search.Visible = _typeFilter.Visible = false;
+                _search.Visible = false;
                 Invalidate(false);
                 return;
             }
-            _typeFilter.Visible = false;
             _search.Visible = true;
             _search.BringToFront();
 
@@ -1084,21 +1067,9 @@ namespace ClclModerno
             _heading.Invalidate();
             int fh = _tabs.Selected == TabHistory || topActions ? 0 : Theme.S(42);
             _footer.SetBounds(inner.X, inner.Bottom - fh, inner.Width, fh);
-            int ct = _heading.Bottom;
-            {
-                bool showTypes = _tabs.Selected == TabHistory && !IsBrowsingHistoryFolder && inner.Width >= Theme.S(345);
-                int fieldGap = Theme.S(10);
-                int filterWidth = showTypes ? Math.Min(Theme.S(200), inner.Width / 3) : 0;
-                int searchWidth = Math.Max(1, inner.Width - Theme.S(24) - (showTypes ? filterWidth + fieldGap : 0));
-                _search.SetBounds(inner.X + Theme.S(12), ct, searchWidth, Theme.S(38));
-                if (showTypes)
-                {
-                    _typeFilter.SetBounds(_search.Right + fieldGap, ct, filterWidth, Theme.S(38));
-                    _typeFilter.Visible = true;
-                    _typeFilter.BringToFront();
-                }
-                ct += Theme.S(48);
-            }
+            int searchInset = Theme.S(12);
+            _search.SetBounds(inner.X + searchInset, _heading.Bottom, Math.Max(1, inner.Width - searchInset * 2), Theme.S(38));
+            int ct = _search.Bottom + Theme.S(10);
             var content = new Rectangle(inner.X, ct, inner.Width, Math.Max(0, _footer.Top - ct));
             _histPanel.Bounds = content; _tplPanel.Bounds = content; _emojiPanel.Bounds = content;
 
@@ -1268,7 +1239,6 @@ namespace ClclModerno
             _emojiPanel.Visible = t >= TabEmoji;
             _newFolder.Text = I18n.T("Nova pasta");
             _newTemplate.Text = I18n.T("Novo modelo");
-            _typeFilter.AccessibleName = I18n.T("Todos os tipos");
             _search.Placeholder = I18n.T(t == TabHistory ? "Buscar no histórico…" : t == TabTemplates ? "Buscar em todos os modelos…" : t == TabEmoji ? "Buscar emoji (ex.: coração, risada, festa)…" : "Buscar símbolo (ex.: seta, grau, euro)…");
             _search.Box.AccessibleName = _search.Placeholder;
             _grid.AccessibleName = I18n.T(t == TabSymbols ? "Símbolos" : "Emojis");
@@ -1329,19 +1299,6 @@ namespace ClclModerno
                     if (fk != "" && fk != WorkspaceSidebar.PinnedKey && order.Any(o => o.Key == fk && o.Value)) fk = _filterKey = ""; // tipo oculto: volta a mostrar tudo
                     _side.Types = order.Where(o => !o.Value)
                         .Select(o => new SideType { Key = o.Key, Name = SideTypeName(o.Key), Color = ClipTypes.FilterColor(o.Key), Count = counts.ContainsKey(o.Key) ? counts[o.Key] : 0 }).ToList();
-                    _updatingTypeFilter = true;
-                    try
-                    {
-                        _toolbarFilterKeys.Clear();
-                        _toolbarFilterKeys.Add("");
-                        _toolbarFilterKeys.AddRange(order.Where(o => !o.Value && (o.Key == fk || counts.ContainsKey(o.Key))).Select(o => o.Key));
-                        _toolbarFilterKeys.Add(WorkspaceSidebar.PinnedKey);
-                        _typeFilter.Options = _toolbarFilterKeys.Select(k => k == "" ? I18n.T("Todos os tipos")
-                            : k == WorkspaceSidebar.PinnedKey ? I18n.T("Itens fixados") : SideTypeName(k)).ToArray();
-                        _typeFilter.SelectedIndex = Math.Max(0, _toolbarFilterKeys.IndexOf(fk));
-                        _typeFilter.Invalidate();
-                    }
-                    finally { _updatingTypeFilter = false; }
                     var hist = all.Where(h => fk == "" || (fk == WorkspaceSidebar.PinnedKey ? h.Pinned : h.Type.Filter == fk)).Cast<object>().ToList();
                     int historyCount = hist.Count;
                     // busca também emojis e símbolos: entram depois dos primeiros itens, visíveis sem rolar até o fim
