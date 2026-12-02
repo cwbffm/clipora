@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.127
+--------------
+• Histórico, Modelos, Emojis e Símbolos receberam novos cartões, controles e prévias na janela principal.
+
 Versão 1.0.126
 --------------
 • A barra lateral usa o mesmo espaçamento no Histórico, em Modelos, Emojis, Símbolos e Configurações, inclusive ao redimensionar a janela.

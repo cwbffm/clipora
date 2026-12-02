@@ -135,9 +135,9 @@ namespace ClclModerno
             }
         }
 
-        bool SingleActionRow { get { return false; } } // estilo do design: ação principal em cima, duas ações embaixo
+        bool SingleActionRow { get { return (_item is ClipItem && !((ClipItem)_item).Sensitive) || _item is Template || (_item is EmojiEntry && ((EmojiEntry)_item).IsText); } }
 
-        int ActionsHeight { get { return _buttons.Count == 0 ? 0 : (_buttons.Count > 1 ? Theme.S(42) + Theme.S(8) + Theme.S(34) : Theme.S(42)) + Theme.S(8); } }
+        int ActionsHeight { get { return _buttons.Count == 0 ? 0 : (SingleActionRow ? Theme.S(42) : _buttons.Count > 1 ? Theme.S(42) + Theme.S(8) + Theme.S(34) : Theme.S(42)) + Theme.S(8); } }
 
         public void Rescale()
         {
@@ -158,12 +158,10 @@ namespace ClclModerno
                 spec.Add(new[] { "clearsel", "Limpar seleção" });
                 spec.Add(new[] { "delete", "Excluir", "d" });
             }
-            else if (SingleActionRow)
+            else if (SingleActionRow && _item is ClipItem)
             {
-                var it0 = (ClipItem)_item;
-                spec.Add(new[] { "paste", "Colar", "p" });
-                spec.Add(new[] { "copy", "Copiar" });
-                if (ImagePreview.CanShow(it0)) spec.Add(new[] { "view", "Ampliar" });
+                spec.Add(new[] { "copy", "Copiar", "p" });
+                spec.Add(new[] { "paste", "Colar" });
                 spec.Add(new[] { "more", "⋯" });
             }
             else if (_item is ClipItem)
@@ -178,11 +176,9 @@ namespace ClclModerno
             }
             else if (_item is Template)
             {
-                spec.Add(new[] { "paste", "Colar", "p" });
-                spec.Add(new[] { "copy", "Copiar" });
                 spec.Add(new[] { "edit", "Editar" });
-                spec.Add(new[] { "move", "Mover…" });
-                spec.Add(new[] { "delete", "Excluir", "d" });
+                spec.Add(new[] { "paste", "Inserir", "p" });
+                spec.Add(new[] { "more", "⋯" });
             }
             else if (_item is FolderRef)
             {
@@ -193,15 +189,8 @@ namespace ClclModerno
             }
             else if (_item is EmojiEntry)
             {
-                var em = (EmojiEntry)_item;
                 spec.Add(new[] { "paste", "Inserir", "p" });
                 spec.Add(new[] { "copy", "Copiar" });
-                if (!em.IsText)
-                {
-                    var key = (em.Parent ?? em).Char;
-                    bool isFav = (_store.Settings.FavEmojis ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).Contains(key);
-                    spec.Add(new[] { "fav", isFav ? "Remover favorito" : "Fixar favorito" });
-                }
             }
 
             string sig = (SingleActionRow ? "1|" : "0|") + string.Join(";", spec.Select(s => s[0] + ":" + s[1]));
@@ -217,9 +206,11 @@ namespace ClclModerno
             foreach (var sp in spec)
             {
                 bool primary = sp.Length > 2 && sp[2] == "p";
-                string label = I18n.T(sp[1]) + (primary && sp[0] == "paste" ? "  ·  Enter" : "");
+                string label = I18n.T(sp[1]) + (primary && sp[0] == "paste" && !(_item is EmojiEntry) && !(_item is Template) ? "  ·  Enter" : "");
                 var b = new DarkButton { Text = label, Primary = primary, Danger = sp.Length > 2 && sp[2] == "d", Font = Theme.Small, Tag = "surface", DesignStyle = true, Glyph = sp[0] == "paste" ? "\uE77F" : sp[0] == "plain" ? Theme.GDoc : sp[0] == "pasteas" ? "\uE81E" : "" };
                 string id = sp[0];
+                if (id == "copy") b.Glyph = "\uE8C8";
+                if (id == "edit") b.Glyph = "\uE70F";
                 if (id == "more") b.AccessibleName = I18n.T("Mais opções do item");
                 b.Click += (s, e) => { if (ActionClicked != null) ActionClicked(id); };
                 _buttons.Add(b);
@@ -242,13 +233,19 @@ namespace ClclModerno
             int pad = Theme.S(16), mLeft = card.Left + pad, w = Math.Max(1, card.Width - pad * 2), h = Theme.S(34), gap = Theme.S(6);
             if (_buttons.Count == 0) { _tones.Location = new Point(mLeft, card.Bottom - pad - Theme.S(28)); return; }
             int y2 = card.Bottom - pad - h;
-            if (SingleActionRow && (_buttons.Count == 3 || _buttons.Count == 4))
+            var clip = _item as ClipItem;
+            if (SingleActionRow && ImagePreview.CanShow(clip))
+                y2 = Math.Min(y2, card.Top + Theme.S(88) + ImageBoxHeight(w));
+            var character = _item as EmojiEntry;
+            if (character != null)
+                y2 = Math.Min(y2, card.Top + Theme.S(character.IsText ? 284 : 365));
+            if (SingleActionRow)
             {
-                int more = Theme.S(34), count = _buttons.Count - 1;
-                int action = Math.Max(1, (w - more - gap * count) / count);
-                for (int i = 0; i < count; i++)
-                    _buttons[i].SetBounds(mLeft + i * (action + gap), y2, action, h);
-                _buttons[count].SetBounds(card.Right - pad - more, y2, more, h);
+                int more = _buttons.Count == 3 ? Theme.S(32) : 0;
+                int action = Math.Max(1, (w - more - gap * (_buttons.Count - 1)) / 2);
+                _buttons[0].SetBounds(mLeft, y2, action, h);
+                _buttons[1].SetBounds(mLeft + action + gap, y2, action, h);
+                if (more > 0) _buttons[2].SetBounds(card.Right - pad - more, y2, more, h);
             }
             else if (_buttons.Count == 1) { _buttons[0].SetBounds(mLeft, card.Bottom - pad - Theme.S(42), w, Theme.S(42)); }
             else
@@ -260,7 +257,10 @@ namespace ClclModerno
                 int bw = (w - gap * (rest.Count - 1)) / rest.Count;
                 for (int i = 0; i < rest.Count; i++) rest[i].SetBounds(mLeft + i * (bw + gap), y2, i == rest.Count - 1 ? w - i * (bw + gap) : bw, h);
             }
-            _tones.Location = new Point(mLeft, card.Bottom - pad - ActionsHeight - Theme.S(28) - Theme.S(4));
+            _tones.Width = Math.Min(w, Theme.S(198));
+            int tonesY = character == null ? card.Bottom - pad - ActionsHeight - Theme.S(32)
+                : y2 - Theme.S(42 + 8 + 34);
+            _tones.Location = new Point(mLeft + (w - _tones.Width) / 2, Math.Max(card.Top + Theme.S(18), tonesY));
             _sep.SetBounds(mLeft, card.Bottom - pad - ActionsHeight - Theme.S(34) - Theme.S(6), w, Theme.S(32));
         }
 
@@ -437,6 +437,8 @@ namespace ClclModerno
             return y;
         }
 
+        static int ImageBoxHeight(int width) { return Math.Max(Theme.S(72), (int)(width * .62)); }
+
         void DrawClip(Graphics g, ClipItem it, Rectangle a)
         {
             _imageRect = Rectangle.Empty;
@@ -450,12 +452,14 @@ namespace ClclModerno
                 {
                     string dimText = bitmap ? it.ImageW + " × " + it.ImageH + " px"
                         : (_full != null ? it.Type.Label + " · " + _full.Width + " × " + _full.Height + " px" : it.Type.Label);
-                    int y = bitmap ? Chips(g, it, I18n.T("Imagem"), null, a) :
-                        Chips(g, it, it.Type.Label, Path.GetFileName(it.Text), a);
-                    meta = dimText;
+                    int y = a.Y + Theme.S(60);
+                    string name = bitmap ? I18n.T("Imagem") : Path.GetFileName(it.Text);
+                    Theme.Glyph(g, Theme.GImage, new Rectangle(a.X, a.Y, Theme.S(30), Theme.S(42)), Theme.AccentText);
+                    Theme.Text1(g, name, WStyle.Font(18f, true), Theme.Text, new Rectangle(a.X + Theme.S(39), a.Y, Math.Max(1, a.Width - Theme.S(39)), Theme.S(27)));
+                    Theme.Text1(g, dimText, Theme.Small, Theme.SubText, new Rectangle(a.X + Theme.S(39), a.Y + Theme.S(28), Math.Max(1, a.Width - Theme.S(39)), Theme.S(16)));
                     if (_full != null)
                     {
-                        int boxH = a.Bottom - Theme.S(30) - y;
+                        int boxH = Math.Min(ImageBoxHeight(a.Width), a.Bottom - y);
                         if (boxH >= Theme.S(36))
                         {
                             var box = new Rectangle(a.X, y, a.Width, boxH);
@@ -477,7 +481,6 @@ namespace ClclModerno
                             Theme.Glyph(g, "\uE740", _zoomPillRect, _zoomHover ? Theme.AccentText : Theme.Text, Theme.IconSmall);
                         }
                     }
-                    Meta(g, meta, a);
                     return;
                 }
             }
@@ -562,7 +565,14 @@ namespace ClclModerno
         void DrawTemplate(Graphics g, Template t, Rectangle a)
         {
             int y = Heading(g, I18n.T("Modelo") + (string.IsNullOrEmpty(t.Folder) ? "" : " · " + t.Folder.Replace("/", " › ")), t.Name, a);
-            Body(g, t.Text ?? "", new Rectangle(a.X, y, a.Width, a.Bottom - Theme.S(48) - y), LooksLikeCode(t.Text));
+            int footer = string.IsNullOrEmpty(t.Abbrev) ? Theme.S(48) : Theme.S(82);
+            Body(g, t.Text ?? "", new Rectangle(a.X, y, a.Width, a.Bottom - footer - y), LooksLikeCode(t.Text));
+            if (!string.IsNullOrEmpty(t.Abbrev))
+            {
+                var abr = new Rectangle(a.X, a.Bottom - Theme.S(72), a.Width, Theme.S(35));
+                Theme.FillAndDrawRound(g, Theme.Surface2, Theme.Border, abr, Theme.Sf(8));
+                Theme.Text1(g, I18n.T("Abreviação") + "  ·  " + t.Abbrev, Theme.Ui, Theme.Text, Rectangle.Inflate(abr, -Theme.S(10), 0));
+            }
             bool vars = (t.Text ?? "").Contains("{");
             Meta(g, I18n.T(vars ? "Variáveis como {data}, {hora} e {area} são trocadas na hora de colar." : "Arraste o modelo até uma pasta, ou use Mover…"), a);
         }
@@ -626,10 +636,13 @@ namespace ClclModerno
 
         void DrawEmoji(Graphics g, EmojiEntry e, Rectangle a)
         {
-            int size = Math.Min(Math.Min(Theme.S(112), EmojiData.Tile * 2), a.Width); // não amplia demais (fica borrado)
+            int actionTop = _buttons.Count > 0 ? _buttons.Min(button => button.Top) : a.Bottom;
+            int glyphSpace = Math.Min(a.Height, actionTop - a.Top - (_tones.Visible ? Theme.S(64) : 0));
+            int size = Math.Max(1, Math.Min(Math.Min(Theme.S(150), a.Width), Math.Max(Theme.S(36), glyphSpace - Theme.S(72))));
             var r = new RectangleF(a.X + (a.Width - size) / 2f, a.Y + Theme.S(16), size, size);
             if (e.IsText)
             {
+                Theme.FillAndDrawRound(g, Theme.Surface2, Theme.Border, new Rectangle(a.X, a.Y, a.Width, size + Theme.S(22)), Theme.Sf(10));
                 bool wide = e.Char.Length > 2;
                 if (_symBig == null) { _symBig = new Font("Segoe UI Symbol", Theme.Sf(72), GraphicsUnit.Pixel); _symWide = new Font("Segoe UI Symbol", Theme.Sf(26), GraphicsUnit.Pixel); }
                 var f = wide ? _symWide : _symBig;
@@ -637,16 +650,16 @@ namespace ClclModerno
             }
             else EmojiData.Draw(g, e, r);
             int y = (int)r.Bottom + Theme.S(16);
-            TextRenderer.DrawText(g, Capital(EmojiData.DisplayName(e)), Theme.UiBold, new Rectangle(a.X, y, a.Width, Theme.S(44)), Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, Capital(EmojiData.DisplayName(e)), WStyle.Font(19f, true), new Rectangle(a.X, y, a.Width, Theme.S(44)), Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
             y += Theme.S(46);
-            TextRenderer.DrawText(g, e.CodePoints, Theme.Small, new Rectangle(a.X, y, a.Width, Theme.S(18)), Theme.Faint, TextFormatFlags.HorizontalCenter);
-            y += Theme.S(24);
-            var baseE = e.Parent ?? e;
-            string tags = EmojiData.DisplayTags(e);
-            if (!e.IsText && !string.IsNullOrEmpty(tags))
-                TextRenderer.DrawText(g, tags, Theme.Small, new Rectangle(a.X, y, a.Width, Theme.S(54)), Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
-            if (!e.IsText && baseE.Skins != null)
-                TextRenderer.DrawText(g, I18n.F("Clique com o botão direito para ver as {0} variações", baseE.Skins.Count + 1), Theme.Small, new Rectangle(a.X, y + Theme.S(58), a.Width, Theme.S(36)), Theme.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
+            if (e.IsText)
+            {
+                int codeWidth = Math.Min(a.Width, TextRenderer.MeasureText(e.CodePoints, Theme.Small).Width + Theme.S(20));
+                var code = new Rectangle(a.X + (a.Width - codeWidth) / 2, y, codeWidth, Theme.S(24));
+                Theme.FillRound(g, Theme.Surface2, code, Theme.Sf(7));
+                Theme.Text1(g, e.CodePoints, Theme.Small, Theme.SubText, code, TextFormatFlags.HorizontalCenter);
+            }
+
         }
 
         static Font _bigIcon, _symBig, _symWide;

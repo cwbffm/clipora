@@ -977,14 +977,15 @@ namespace ClclModerno
     internal class CardHeading : PaintedControl
     {
         public string Title = "", Subtitle = "";
+        public int TrailingInset;
         public CardHeading() { Height = Theme.S(58); Tag = "glass"; }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             Fill.Bg(this, g, Theme.Bg);
             int x = Theme.S(18);
-            Theme.Text1(g, Title, WStyle.Font(20f, true), Theme.Text, new Rectangle(x, Theme.S(10), Math.Max(1, Width - x - Theme.S(10)), Theme.S(28)));
-            Theme.Text1(g, Subtitle, WStyle.Font(12.5f, false), Theme.SubText, new Rectangle(x, Theme.S(36), Math.Max(1, Width - x - Theme.S(10)), Theme.S(18)));
+            Theme.Text1(g, Title, WStyle.Font(20f, true), Theme.Text, new Rectangle(x, Theme.S(10), Math.Max(1, Width - x - Theme.S(10) - TrailingInset), Theme.S(28)));
+            Theme.Text1(g, Subtitle, WStyle.Font(12.5f, false), Theme.SubText, new Rectangle(x, Theme.S(36), Math.Max(1, Width - x - Theme.S(10) - TrailingInset), Theme.S(18)));
         }
     }
 

@@ -613,11 +613,12 @@ namespace ClclModerno
         public string EmptyText = I18n.T("Nenhum emoji encontrado");
         public bool ShowHeaders = true;
         public bool PickerStyle;
+        public bool WorkspaceStyle;
         public int CellLogical = 40;
 
         int Cell { get { return Theme.S(CellLogical); } }
         readonly List<int> _sectionCount = new List<int>();
-        int HeaderH { get { return Theme.S(30); } }
+        int HeaderH { get { return Theme.S(WorkspaceStyle ? 36 : 30); } }
         int Pad { get { return Theme.S(8); } }
 
         public EmojiGrid()
@@ -651,7 +652,7 @@ namespace ClclModerno
             {
                 _sectionTop.Add(y);
                 if (ShowHeaders && !string.IsNullOrEmpty(s.Title)) { _headers.Add(new KeyValuePair<string, int>(s.Title, y)); y += HeaderH; }
-                int gap = s.SingleRow ? Theme.S(4) : 0;
+                int gap = Theme.S(WorkspaceStyle ? 5 : s.SingleRow ? 4 : 0);
                 int cw = s.Wide ? avail / Math.Max(1, avail / Theme.S(118)) : PickerStyle ? Math.Max(1, (avail - gap * 5) / 6) : Cell;
                 int cols = Math.Max(1, (avail + gap) / (cw + gap));
                 int visibleCount = s.SingleRow ? Math.Min(cols, s.Items.Count) : s.Items.Count;
@@ -666,7 +667,7 @@ namespace ClclModerno
                     _rowOf.Add(row);
                 }
                 if (s.Items.Count > 0) { y += Cell; row++; }
-                y += Theme.S(s.SingleRow ? 10 : 6);
+                y += Theme.S(WorkspaceStyle ? 14 : s.SingleRow ? 10 : 6);
             }
             _contentH = y + Theme.S(4);
             ClampScroll();
@@ -904,12 +905,25 @@ namespace ClclModerno
                 return;
             }
             var clip = e.ClipRectangle;
+            if (WorkspaceStyle && Width >= Theme.S(180))
+            {
+                for (int i = 0; i < _sectionTop.Count; i++)
+                {
+                    if (_sectionCount[i] == 0) continue;
+                    int top = _sectionTop[i] - _scroll;
+                    int bottom = (i + 1 < _sectionTop.Count ? _sectionTop[i + 1] : _contentH) - _scroll - Theme.S(8);
+                    if (top >= clip.Bottom) break;
+                    if (bottom <= clip.Top || bottom <= top) continue;
+                    Theme.FillAndDrawRound(g, Theme.Blend(Theme.Bg, Theme.Surface, .45f), Theme.Border,
+                        new Rectangle(Theme.S(4), top, Width - Theme.S(16), bottom - top), Theme.Sf(10));
+                }
+            }
             foreach (var h in _headers)
             {
                 int y = h.Value - _scroll;
                 if (y > clip.Bottom) break;
                 if (y + HeaderH < clip.Top) continue;
-                Theme.Text1(g, PickerStyle ? h.Key : h.Key.ToUpperInvariant(), PickerStyle ? Theme.UiBold : Theme.Small, PickerStyle ? EmojiPanel.Ink : Theme.SubText, new Rectangle(Pad + Theme.S(4), y, Width, HeaderH));
+                Theme.Text1(g, PickerStyle || WorkspaceStyle ? h.Key : h.Key.ToUpperInvariant(), PickerStyle || WorkspaceStyle ? Theme.UiBold : Theme.Small, PickerStyle ? EmojiPanel.Ink : Theme.SubText, new Rectangle(Pad + Theme.S(4), y, Width, HeaderH));
             }
             int inset = Theme.S(7);
             int startIdx = FirstAtY(_scroll + clip.Top);
@@ -927,6 +941,8 @@ namespace ClclModerno
                     bg = new RectangleF(r.X + (r.Width - sq) / 2f, r.Y + (r.Height - sq) / 2f, sq, sq);
                 }
                 if (i == _sel || i == _hover) Theme.DrawNavigationSelection(g, bg, i == _sel, i == _hover);
+                else if (WorkspaceStyle && _items[i].IsText)
+                    Theme.FillAndDrawRound(g, Theme.Surface, Theme.Border, bg, Theme.Sf(8));
                 else if (_wide[i]) Theme.FillRound(g, Theme.Surface, bg, Theme.Sf(8));
                 var item = _items[i];
                 if (_wide[i]) EmojiData.Draw(g, item, bg, true);
@@ -963,6 +979,7 @@ namespace ClclModerno
         /// <summary>Altura de cada linha em grade (0 = padrão).</summary>
         public int GridRowHeight = 28;
         public bool WrapHorizontal, HighlightRecent;
+        public bool WorkspaceStyle, AllCategoriesFirst;
         int HorizontalRows { get { return WrapHorizontal && Icons.Count > 1 && Width < Theme.S(16) + Icons.Count * Theme.S(29) ? 2 : 1; } }
 
         internal void RefreshHorizontalLayout()
@@ -1199,7 +1216,7 @@ namespace ClclModerno
                 var iconBox = ShowNames ? new RectangleF(box.X + Theme.S(3), box.Y, bw, box.Height) : box;
                 bool selected = i == _current, hovered = i == _hover;
                 bool recent = HighlightRecent && i == 0;
-                if (recent && !selected && !hovered)
+                if ((recent || (WorkspaceStyle && !Vertical)) && !selected && !hovered)
                     Theme.FillAndDrawRound(g, Theme.Surface2, Theme.Border, box, Theme.Sf(9));
                 else Theme.DrawNavigationSelection(g, box, selected, hovered);
                 if (ShowNames && i < Names.Count)
@@ -1213,7 +1230,7 @@ namespace ClclModerno
                     EmojiData.Draw(g, Icons[i], new RectangleF(iconBox.X + (iconBox.Width - isz) / 2f, iconBox.Y + (iconBox.Height - isz) / 2f, isz, isz));
                 }
                 else
-                    Theme.Glyph(g, Theme.GClock, Rectangle.Round(iconBox), i == _current || recent ? Theme.AccentText : Theme.SubText, Theme.IconSmall);
+                    Theme.Glyph(g, WorkspaceStyle && AllCategoriesFirst && i == 0 ? "\uE80A" : Theme.GClock, Rectangle.Round(iconBox), i == _current || recent ? Theme.AccentText : Theme.SubText, Theme.IconSmall);
             }
             if (ScrollLimit > 0) Theme.Scrollbar(g, new Size(Width - GripWidth, Height), Height + ScrollLimit, Math.Min(_scroll, ScrollLimit), false, false);
             if (GripWidth > 0)

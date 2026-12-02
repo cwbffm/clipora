@@ -26,6 +26,11 @@ namespace ClclModerno
         readonly Store _store;
         readonly Label _searchCue = new Label { Tag = "searchCueInset" };
         readonly SearchBox _search = new SearchBox(true);
+        readonly ThemeChoice _typeFilter = new ThemeChoice();
+        readonly List<string> _toolbarFilterKeys = new List<string>();
+        readonly DarkButton _newFolder = new DarkButton { Glyph = Theme.GFolder };
+        readonly DarkButton _newTemplate = new DarkButton { Glyph = Theme.GDoc, Primary = true };
+        bool _updatingTypeFilter;
         readonly PopupHeader _header = new PopupHeader { Tag = "glass" };
         readonly TabStrip _tabs = new TabStrip();
         bool _settingsExpanded;
@@ -138,6 +143,23 @@ namespace ClclModerno
             _history.MultiChanged += () => { if (_history.Multi.Count > 1 && !PreviewOn) TogglePreview(); SyncPreview(); };
             _history.RightClicked += (i, p) => ShowHistoryMenu(_history.PointToScreen(p));
             _history.SelectionChanged += SyncPreview;
+            _typeFilter.Tag = "surface";
+            _typeFilter.Visible = false;
+            _typeFilter.SelectedIndexChanged += (sender, e) =>
+            {
+                int index = _typeFilter.SelectedIndex;
+                if (!_updatingTypeFilter && index >= 0 && index < _toolbarFilterKeys.Count)
+                {
+                    _filterKey = _toolbarFilterKeys[index];
+                    Refilter();
+                }
+            };
+            Controls.Add(_typeFilter);
+            _newFolder.Click += (sender, e) => OnFooterButton("newfolder");
+            _newTemplate.Click += (sender, e) => OnFooterButton("newtpl");
+            _heading.Controls.AddRange(new Control[] { _newFolder, _newTemplate });
+            _grid.WorkspaceStyle = true;
+            _grid.CellLogical = 52;
             _chips.Labels = new[] { "Tudo" };
             _chips.Colors = new[] { Color.Empty };
             _chips.Dock = DockStyle.Top;
@@ -809,6 +831,9 @@ namespace ClclModerno
             int t = _tabs.Selected;
             _grid.AccessibleName = I18n.T(t == TabSymbols ? "Símbolos" : "Emojis");
             _cats.AccessibleName = _grid.AccessibleName;
+            _newFolder.Text = I18n.T("Nova pasta");
+            _newTemplate.Text = I18n.T("Novo modelo");
+            _typeFilter.AccessibleName = I18n.T("Todos os tipos");
             _search.Placeholder = I18n.T(t == TabHistory ? "Buscar no histórico…" : t == TabTemplates ? "Buscar em todos os modelos…" : t == TabEmoji ? "Buscar emoji (ex.: coração, risada, festa)…" : "Buscar símbolo (ex.: seta, grau, euro)…");
             _search.Box.AccessibleName = _search.Placeholder;
             _searchCue.Text = _search.Placeholder; if (_search.Box.IsHandleCreated) Native.SetCueBanner(_search.Box.Handle, _search.Placeholder);
@@ -1027,7 +1052,6 @@ namespace ClclModerno
             _sidebar.Bounds = _cardSide;
             _side.SetBounds(0, 0, _sidebar.Width, _sidebar.Height);
             _navSplit.Visible = false;
-            var slot = _header.SearchSlot;
             if (_embedded != null)
             {
                 _cardSettingsSide = _cardSide;
@@ -1035,12 +1059,12 @@ namespace ClclModerno
                 _cardEmbed = new Rectangle(mainX, top, mainW, cardH);
                 _embedded.Bounds = Rectangle.Inflate(_cardEmbed, -Theme.S(6), -Theme.S(6));
                 _split.Visible = false;
-                _search.Visible = false;
+                _search.Visible = _typeFilter.Visible = false;
                 Invalidate(false);
                 return;
             }
-            _search.Visible = !slot.IsEmpty;
-            if (!slot.IsEmpty) _search.SetBounds(_cardTool.X + slot.X, _cardTool.Y + slot.Y, slot.Width, slot.Height);
+            _typeFilter.Visible = false;
+            _search.Visible = true;
             _search.BringToFront();
 
             int listRight = PreviewOn ? lw - gap / 2 : w - pad;
@@ -1050,9 +1074,31 @@ namespace ClclModerno
             // lista: título e contagem no topo do cartão, depois os itens
             var inner = Rectangle.Inflate(_cardList, -Theme.S(6), -Theme.S(6));
             _heading.SetBounds(_cardList.X + 1, _cardList.Y + Theme.S(4), Math.Max(1, _cardList.Width - 2), Theme.S(58));
-            int fh = _tabs.Selected == TabHistory ? 0 : Theme.S(42);
+            bool templates = _tabs.Selected == TabTemplates;
+            bool topActions = templates && _heading.Width >= Theme.S(380);
+            _newFolder.Visible = _newTemplate.Visible = topActions;
+            int actionWidth = Math.Min(Theme.S(155), Math.Max(Theme.S(108), (_heading.Width - Theme.S(117)) / 2));
+            _newTemplate.SetBounds(_heading.Width - actionWidth - Theme.S(12), Theme.S(11), actionWidth, Theme.S(34));
+            _newFolder.SetBounds(_newTemplate.Left - actionWidth - Theme.S(8), Theme.S(11), actionWidth, Theme.S(34));
+            _heading.TrailingInset = topActions ? actionWidth * 2 + Theme.S(24) : 0;
+            _heading.Invalidate();
+            int fh = _tabs.Selected == TabHistory || topActions ? 0 : Theme.S(42);
             _footer.SetBounds(inner.X, inner.Bottom - fh, inner.Width, fh);
             int ct = _heading.Bottom;
+            {
+                bool showTypes = _tabs.Selected == TabHistory && !IsBrowsingHistoryFolder && inner.Width >= Theme.S(345);
+                int fieldGap = Theme.S(10);
+                int filterWidth = showTypes ? Math.Min(Theme.S(200), inner.Width / 3) : 0;
+                int searchWidth = Math.Max(1, inner.Width - Theme.S(24) - (showTypes ? filterWidth + fieldGap : 0));
+                _search.SetBounds(inner.X + Theme.S(12), ct, searchWidth, Theme.S(38));
+                if (showTypes)
+                {
+                    _typeFilter.SetBounds(_search.Right + fieldGap, ct, filterWidth, Theme.S(38));
+                    _typeFilter.Visible = true;
+                    _typeFilter.BringToFront();
+                }
+                ct += Theme.S(48);
+            }
             var content = new Rectangle(inner.X, ct, inner.Width, Math.Max(0, _footer.Top - ct));
             _histPanel.Bounds = content; _tplPanel.Bounds = content; _emojiPanel.Bounds = content;
 
@@ -1220,6 +1266,9 @@ namespace ClclModerno
             _histPanel.Visible = t == TabHistory;
             _tplPanel.Visible = t == TabTemplates;
             _emojiPanel.Visible = t >= TabEmoji;
+            _newFolder.Text = I18n.T("Nova pasta");
+            _newTemplate.Text = I18n.T("Novo modelo");
+            _typeFilter.AccessibleName = I18n.T("Todos os tipos");
             _search.Placeholder = I18n.T(t == TabHistory ? "Buscar no histórico…" : t == TabTemplates ? "Buscar em todos os modelos…" : t == TabEmoji ? "Buscar emoji (ex.: coração, risada, festa)…" : "Buscar símbolo (ex.: seta, grau, euro)…");
             _search.Box.AccessibleName = _search.Placeholder;
             _grid.AccessibleName = I18n.T(t == TabSymbols ? "Símbolos" : "Emojis");
@@ -1280,6 +1329,19 @@ namespace ClclModerno
                     if (fk != "" && fk != WorkspaceSidebar.PinnedKey && order.Any(o => o.Key == fk && o.Value)) fk = _filterKey = ""; // tipo oculto: volta a mostrar tudo
                     _side.Types = order.Where(o => !o.Value)
                         .Select(o => new SideType { Key = o.Key, Name = SideTypeName(o.Key), Color = ClipTypes.FilterColor(o.Key), Count = counts.ContainsKey(o.Key) ? counts[o.Key] : 0 }).ToList();
+                    _updatingTypeFilter = true;
+                    try
+                    {
+                        _toolbarFilterKeys.Clear();
+                        _toolbarFilterKeys.Add("");
+                        _toolbarFilterKeys.AddRange(order.Where(o => !o.Value && (o.Key == fk || counts.ContainsKey(o.Key))).Select(o => o.Key));
+                        _toolbarFilterKeys.Add(WorkspaceSidebar.PinnedKey);
+                        _typeFilter.Options = _toolbarFilterKeys.Select(k => k == "" ? I18n.T("Todos os tipos")
+                            : k == WorkspaceSidebar.PinnedKey ? I18n.T("Itens fixados") : SideTypeName(k)).ToArray();
+                        _typeFilter.SelectedIndex = Math.Max(0, _toolbarFilterKeys.IndexOf(fk));
+                        _typeFilter.Invalidate();
+                    }
+                    finally { _updatingTypeFilter = false; }
                     var hist = all.Where(h => fk == "" || (fk == WorkspaceSidebar.PinnedKey ? h.Pinned : h.Type.Filter == fk)).Cast<object>().ToList();
                     int historyCount = hist.Count;
                     // busca também emojis e símbolos: entram depois dos primeiros itens, visíveis sem rolar até o fim
@@ -1368,6 +1430,11 @@ namespace ClclModerno
             var current = _catalogSections[index];
             var result = new List<EmojiSection>();
             var recent = _catalogSections[0];
+            if (_tabs.Selected == TabSymbols && index == 0)
+            {
+                _grid.SetSections(_catalogSections.Where(section => section.Items.Count > 0).ToList(), keep);
+                return;
+            }
             if (index > 0 && recent.Items.Count > 0 && !recent.Wide) result.Add(recent);
             result.Add(current.SingleRow ? new EmojiSection { Title = current.Title, Items = current.Items, Wide = current.Wide } : current);
             _grid.SetSections(result, keep);
@@ -1384,10 +1451,13 @@ namespace ClclModerno
             }
             _catalogSections = sections;
             int index = symbols ? _symbolCategory : _emojiCategory;
-            if (index < 0 || index >= sections.Count) index = Math.Min(1, sections.Count - 1);
+            if (index < 0 || index >= sections.Count) index = symbols ? 0 : Math.Min(1, sections.Count - 1);
             _cats.Names = sections.Select(section => section.Title).ToList();
             _cats.Icons = sections.Select((section, i) => i == 0 ? null :
                 symbols ? SymbolData.CategoryIcon(section) : section.Items.FirstOrDefault()).ToList();
+            _cats.AllCategoriesFirst = symbols;
+            if (symbols) _cats.Names[0] = I18n.T("Todos");
+            _cats.WorkspaceStyle = true;
             _cats.WrapHorizontal = symbols;
             _cats.RefreshHorizontalLayout();
             _cats.Current = index;

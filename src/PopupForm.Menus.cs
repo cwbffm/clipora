@@ -51,7 +51,10 @@ namespace ClclModerno
             if (it.Kind == ClipKind.Files)
                 Add(_menu.Items, I18n.T("Mostrar na pasta"), () => { var f = it.Text.Split('\n')[0].Trim().Replace("\"", ""); if (f.Length > 0 && !f.StartsWith(@"\\", StringComparison.Ordinal)) Open("explorer.exe", "/select,\"" + f + "\""); });
             if (ImagePreview.CanShow(it))
+            {
+                Add(_menu.Items, I18n.T("Ampliar"), () => RunModal(() => { using (var viewer = new ImageViewer(it)) viewer.ShowDialog(this); return 0; }));
                 Add(_menu.Items, I18n.T("Extrair texto (OCR)"), () => RunOcrOnClip(it));
+            }
             if (it.Kind == ClipKind.Image)
                 Add(_menu.Items, I18n.T("Salvar imagem como…"), () => SaveImage(it));
             if (!IsBrowsingHistoryFolder)
@@ -243,8 +246,23 @@ namespace ClclModerno
             x += Theme.S(30);
             int tile = Theme.S(34);
             var tileBox = new Rectangle(x, r.Top + (r.Height - tile) / 2, tile, tile);
-            DrawTypeTile(g, it, type, tileBox);
+            if (it.Kind == ClipKind.Image && r.Width >= Theme.S(540))
+            {
+                Theme.FillRound(g, Theme.Surface2, tileBox, Theme.Sf(7));
+                Theme.Glyph(g, Theme.GImage, tileBox, Theme.AccentText);
+            }
+            else DrawTypeTile(g, it, type, tileBox);
             x = tileBox.Right + Theme.S(12);
+            if (it.Kind == ClipKind.Image && !it.Sensitive && r.Width >= Theme.S(540))
+            {
+                var thumb = it.Thumb(Theme.S(56));
+                if (thumb != null)
+                {
+                    var thumbBox = new Rectangle(x, r.Y + Theme.S(5), Theme.S(68), r.Height - Theme.S(10));
+                    DrawHistoryThumb(g, thumb, thumbBox);
+                    x = thumbBox.Right + Theme.S(10);
+                }
+            }
 
             string when = WStyle.ShortAgo(it.Time);
             var tf = WStyle.Font(12f, false);
@@ -326,11 +344,29 @@ namespace ClclModerno
             bool pinned = it != null && it.Pinned;
             bool isDir = it != null && it.Kind == ClipKind.Files && it.HasLocalDir;
             int end = time - Theme.S((pinned ? 22 : 8) + (isDir ? 18 : 0));
+            bool showSource = r.Width >= Theme.S(540);
+            int sourceX = end - Theme.S(142);
+            if (showSource)
+            {
+                Theme.Text1(g, it == null ? I18n.T("Origem") : it.Source ?? "", Theme.Small, Theme.SubText,
+                    new Rectangle(sourceX, r.Y, Theme.S(130), r.Height));
+                end = sourceX - Theme.S(10);
+            }
             if (it == null)
             {
                 Theme.Text1(g, I18n.T("NOME"), Theme.BadgeFont, Theme.Faint, new Rectangle(name, r.Y, Math.Max(1, end - name), r.Height));
                 Theme.Text1(g, I18n.T("HORA"), Theme.BadgeFont, Theme.Faint, new Rectangle(time, r.Y, Theme.S(52), r.Height), TextFormatFlags.Right);
                 return;
+            }
+            if (showSource && it.Kind == ClipKind.Image && !it.Sensitive)
+            {
+                var thumb = it.Thumb(Theme.S(40));
+                if (thumb != null)
+                {
+                    var box = new Rectangle(name, r.Y + Theme.S(5), Theme.S(51), r.Height - Theme.S(10));
+                    DrawHistoryThumb(g, thumb, box);
+                    name = box.Right + Theme.S(10);
+                }
             }
             Theme.Text1(g, it.Preview, Theme.Ui, Theme.Text, new Rectangle(name, r.Y, Math.Max(1, end - name), r.Height));
             Theme.Text1(g, it.Time.ToString("HH:mm"), Theme.Small, Theme.SubText, new Rectangle(time, r.Y, Theme.S(52), r.Height), TextFormatFlags.Right);
@@ -338,35 +374,39 @@ namespace ClclModerno
             if (pinned) Theme.Glyph(g, Theme.GPin, new Rectangle(time - Theme.S(isDir ? 34 : 18), r.Y, Theme.S(14), r.Height), Theme.Pin);
         }
 
+        static void DrawHistoryThumb(Graphics g, Image thumb, Rectangle box)
+        {
+            var state = g.Save();
+            try
+            {
+                using (var shape = Theme.Round(box, Theme.Sf(5)))
+                {
+                    g.SetClip(shape, CombineMode.Intersect);
+                    g.DrawImage(thumb, box);
+                }
+            }
+            finally { g.Restore(state); }
+        }
+
         /// <summary>Fundo da linha: seleção com tinta do destaque e contorno fino, com divisórias discretas nas linhas inativas.</summary>
         static void DrawListRow(Graphics g, Rectangle r, bool sel, bool hover)
         {
-            var row = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1f, r.Height - 1f);
-            if (!sel && !hover)
-            {
-                if (r.Width > Theme.S(78))
-                    g.DrawLine(Theme.PenOf(WStyle.Hairline), r.Left + Theme.S(36), r.Bottom - 1, r.Right - Theme.S(12), r.Bottom - 1);
-                return;
-            }
-            using (var path = WStyle.Round(row, Theme.Sf(11)))
-            {
-                using (var b = new SolidBrush(sel ? Color.FromArgb(Theme.IsDark ? 43 : 35, Theme.Accent) : WStyle.HoverFill)) g.FillPath(b, path);
-                if (sel) using (var pen = new Pen(Color.FromArgb(200, Theme.Accent), Theme.Sf(1.5f))) g.DrawPath(pen, path);
-            }
-            // barra de destaque: o estado não depende só da cor de fundo
-            if (sel) Theme.FillRound(g, Theme.Accent,
-                new RectangleF(r.Left + Theme.Sf(2.5f), r.Top + Theme.S(10), Theme.S(3), r.Height - Theme.S(20)), Theme.Sf(1.5f));
+            var row = new RectangleF(r.X + 1.5f, r.Y + 2.5f, r.Width - 3f, r.Height - 5f);
+            if (row.Width <= 3 || row.Height <= 3) return;
+            Color fill = sel ? Theme.Selected : hover ? Theme.Hover : Theme.Surface;
+            Theme.FillAndDrawRound(g, fill, sel ? Theme.Accent : Theme.Border, row, Theme.Sf(9), sel ? Theme.Sf(1.4f) : 1f);
         }
 
         /// <summary>Cartão de cada linha de modelos: fundo suave sempre visível, destaque ao passar e ao selecionar.</summary>
         static void DrawTemplateCard(Graphics g, Rectangle r, bool sel, bool hover)
         {
-            var card = new RectangleF(r.X + Theme.S(2) + 0.5f, r.Y + Theme.S(2) + 0.5f, r.Width - Theme.S(4) - 1f, r.Height - Theme.S(4) - 1f);
-            Color fill = sel ? Theme.Selected : hover ? Theme.Hover : Color.FromArgb(Theme.IsDark ? 14 : 150, Theme.IsDark ? Color.White : Theme.DesktopCard);
-            Color border = sel ? Theme.Blend(Theme.DesktopBorder, Theme.Accent, 0.75f) : hover ? Theme.DesktopBorder : Color.FromArgb(Theme.IsDark ? 22 : 60, Theme.DesktopBorder);
-            Theme.FillAndDrawRound(g, fill, border, card, Theme.Sf(9));
-            if (sel) Theme.FillRound(g, Theme.Accent,
-                new RectangleF(card.Left + Theme.S(3), card.Top + Theme.S(10), Theme.S(3), card.Height - Theme.S(20)), Theme.Sf(1.5f));
+            if (sel || hover)
+            {
+                var row = new RectangleF(r.X + 1.5f, r.Y + 1.5f, r.Width - 3f, r.Height - 3f);
+                Theme.FillAndDrawRound(g, sel ? Theme.Selected : Theme.Hover, sel ? Theme.Accent : Theme.Border, row, Theme.Sf(7));
+            }
+            else if (r.Width > Theme.S(32))
+                g.DrawLine(Theme.PenOf(Theme.Border), r.Left + Theme.S(8), r.Bottom - 1, r.Right - Theme.S(8), r.Bottom - 1);
         }
 
         /// <summary>"3 modelos · 1 pasta" para uma pasta (conta tudo que está dentro dela).</summary>
@@ -403,6 +443,13 @@ namespace ClclModerno
             var titleRect = twoLines ? new Rectangle(x, r.Y + r.Height / 2 - lineH, 0, lineH) : new Rectangle(x, r.Y, 0, r.Height);
             var subRect = new Rectangle(x, r.Y + r.Height / 2, 0, lineH);
             var folder = o as FolderRef;
+            if (r.Width >= Theme.S(495))
+            {
+                int typeWidth = Theme.S(114);
+                Theme.Text1(g, I18n.T(folder == null ? "Modelo" : "Pasta"), Theme.Small, Theme.SubText,
+                    new Rectangle(right - typeWidth, r.Top, typeWidth - Theme.S(17), r.Height));
+                right -= typeWidth;
+            }
             if (folder != null)
             {
                 Theme.FillRound(g, Color.FromArgb(Theme.IsDark ? 48 : 30, Theme.Pin), box, Theme.Sf(8));
