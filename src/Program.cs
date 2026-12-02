@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.119.0")]
-[assembly: AssemblyFileVersion("1.0.119.0")]
+[assembly: AssemblyVersion("1.0.120.0")]
+[assembly: AssemblyFileVersion("1.0.120.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -292,7 +292,7 @@ namespace ClclModerno
             int previousPreset = Theme.Preset, previousAccent = Theme.AccentChoice;
             var previousMode = Theme.Mode;
             var previousCustom = Theme.CustomAccent;
-            bool fixedColors = true, editableColors = true;
+            bool editableColors = true;
             foreach (int preset in Theme.PresetNames.Keys)
             {
                 Theme.Preset = preset;
@@ -300,20 +300,21 @@ namespace ClclModerno
                 Theme.AccentChoice = 0;
                 Theme.Apply();
                 var original = Theme.Accent;
-                var background = Theme.Bg;
                 Theme.Mode = ThemeMode.Light;
                 Theme.AccentChoice = 7;
                 Theme.CustomAccent = Color.Magenta;
                 Theme.Apply();
-                if (Theme.PresetIsFixed(preset)) fixedColors &= Theme.Accent == original && Theme.Bg == background;
-                else editableColors &= Theme.Accent != original;
+                editableColors &= Theme.Accent != original;
+                Theme.AccentChoice = 1;
+                Theme.Apply();
+                editableColors &= (Theme.IsDark ? Theme.AccentDim : Theme.Accent).ToArgb() == Theme.WindowsAccent().ToArgb();
             }
             Theme.Preset = previousPreset;
             Theme.AccentChoice = previousAccent;
             Theme.Mode = previousMode;
             Theme.CustomAccent = previousCustom;
             Theme.Apply();
-            check("Temas fixos preservam a paleta e os demais aceitam RGB", fixedColors && editableColors);
+            check("Três modos aceitam destaque do Windows e RGB", editableColors);
             check("Texto secundário atende 4,5:1 em todos os temas", Theme.WorstFaintContrast() >= 4.5);
             using (var accessibleList = new ItemList())
             {
@@ -338,23 +339,16 @@ namespace ClclModerno
 
             EmojiData.Load();
             check("EmojiData carregado", EmojiData.All.Count > 1000 && EmojiData.Search("coração", 0).Count > 0);
-            check("Quatro temas e fallback de temas removidos",
-                Theme.PresetNames.Count == 4 &&
-                new[] { 0, 4, 2, 3 }.All(preset => Theme.NormalizePreset(preset) == preset) &&
-                new[] { 1, 5, 6, -1, 999 }.All(preset => Theme.NormalizePreset(preset) == Theme.DefaultPreset));
-            Theme.Preset = 0; Theme.AccentChoice = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply();
-            var darkMint = Theme.Bg;
-            Theme.Mode = ThemeMode.Light; Theme.Apply();
-            var lightMint = Theme.Bg;
-            check("Verde Menta mantém sua paleta", darkMint == lightMint && Theme.IsDark);
-            Theme.Preset = 2; Theme.Mode = ThemeMode.Light; Theme.Apply();
-            check("Preto sempre escuro", Theme.IsDark && Theme.Bg == Color.FromArgb(0x08, 0x08, 0x0A));
-            Theme.Preset = 3; Theme.Mode = ThemeMode.Dark; Theme.Apply();
-            check("Branco sempre claro", !Theme.IsDark && Theme.Surface.ToArgb() == Color.White.ToArgb());
-            Theme.Preset = 4; Theme.Mode = ThemeMode.Dark; Theme.Apply();
-            check("Grafite Âmbar tem destaque âmbar no modo escuro", Theme.IsDark && Theme.Accent == Color.FromArgb(0xF5, 0xBA, 0x55));
-            Theme.Mode = ThemeMode.Light; Theme.Apply();
-            check("Grafite Âmbar mantém a paleta", Theme.IsDark && Theme.Accent == Color.FromArgb(0xF5, 0xBA, 0x55));
+            check("Três modos e migração de temas removidos",
+                Theme.PresetNames.Count == 3 &&
+                new[] { 0, 2, 3 }.All(preset => Theme.NormalizePreset(preset) == preset) &&
+                new[] { 1, 4, 5, 6, -1, 999 }.All(preset => Theme.NormalizePreset(preset) == Theme.DefaultPreset));
+            Theme.Preset = 0; Theme.AccentChoice = 0; Theme.Apply();
+            check("Modo automático segue o Windows", Theme.IsDark != Theme.WindowsUsesLight());
+            Theme.Preset = 2; Theme.Apply();
+            check("Modo escuro", Theme.IsDark);
+            Theme.Preset = 3; Theme.Apply();
+            check("Modo claro", !Theme.IsDark);
             Theme.Preset = 3; Theme.CustomAccent = Color.FromArgb(0x12, 0xAB, 0x34); Theme.AccentChoice = 7; Theme.Apply();
             check("Cor RGB personalizada aplicada", Theme.Accent == Color.FromArgb(0x12, 0xAB, 0x34));
             Theme.AccentChoice = 0; Theme.Preset = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply();
@@ -549,7 +543,7 @@ namespace ClclModerno
                     var st2 = new Store(bkDir2);
                     int impN = st2.ImportBackup(bkFile);
                     check("Backup completo export/import roundtrip",
-                        impN == 1 && st2.Settings.ThemePreset == 4 && st2.Settings.Language == "en"
+                        impN == 1 && st2.Settings.ThemePreset == Theme.DefaultPreset && st2.Settings.Language == "en"
                         && st2.Settings.FavEmojis == "🔥|❤️" && st2.Folders.Contains("Trabalho/VIP")
                         && st2.Templates.Count == 1 && st2.Templates[0].Abbrev == ";ass");
 
@@ -577,7 +571,7 @@ namespace ClclModerno
                         bool badThrew = false;
                         try { st2.ImportBackup(badBk); } catch { badThrew = true; }
                         check("Backup corrompido faz rollback sem perder modelos",
-                            badThrew && st2.Templates.Count == 1 && st2.Folders.Contains("Trabalho/VIP") && st2.Settings.ThemePreset == 4);
+                            badThrew && st2.Templates.Count == 1 && st2.Folders.Contains("Trabalho/VIP") && st2.Settings.ThemePreset == Theme.DefaultPreset);
                     }
                     finally { try { if (File.Exists(badBk)) File.Delete(badBk); } catch { } }
 

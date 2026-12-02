@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.120
+--------------
+• Aparência com modos Claro, Escuro e Seguir o sistema, cor de destaque do Windows e opções de vidro e acrílico.
+
 Versão 1.0.119
 --------------
 • Captura de tela (Print Screen): interface redesenhada com barra lateral agrupada, seletor visual de espessura (2/4/7 px), botões de conta-gotas e limpar anotações, alças de seleção em duplo contraste, badge de dimensões sem colisão e tooltip com pílula de atalho.

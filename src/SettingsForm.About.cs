@@ -63,7 +63,7 @@ namespace ClclModerno
                 I18n.F("Menu rápido ({0}), janela completa com cards ricos, busca instantânea, modelos em pastas, variáveis e abreviações.", _activeHk));
             addAboutCard("\uE722", "Captura de tela e OCR offline", () => I18n.T("Seleção livre ou de janela, 10 ferramentas de anotação, conta-gotas, fixar na tela e extração de texto (OCR) 100% offline."));
             addAboutCard("\uE899", "Emojis e símbolos", () => I18n.F("{0} itens, com nomes de emojis no idioma da interface, tons de pele, favoritos ★ e 30 categorias de símbolos.", EmojiData.TotalCount.ToString("N0")));
-            addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado, proteção de senhas e tokens, backup completo (.clipora), 4 temas + RGB e 10 idiomas."));
+            addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado, proteção de senhas e tokens, backup completo (.clipora), 3 temas + RGB e 10 idiomas."));
             y = SectionTitle(pg, y, "Atualizações");
             _autoUpdate.Checked = _store.Settings.AutoUpdate;
             var actions = SettingsCard(pg, y, Theme.S(60));

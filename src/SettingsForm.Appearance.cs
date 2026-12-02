@@ -10,7 +10,7 @@ namespace ClclModerno
         {
             var pg = _pages[1];
             int y = PageTitle(pg, "Aparência");
-            _presets.Choices = new[] { 0, 4, 2, 3 };
+            _presets.Choices = new[] { 3, 2, 0 };
             _presets.Selected = s.ThemePreset;
             int themePadding = Theme.S(24);
             Func<int, int> themeHeight = w => Theme.S(44) + _presets.HeightFor(w - themePadding);
@@ -29,7 +29,7 @@ namespace ClclModerno
             var accentCard = SettingsCard(pg, themeCard.Bottom + Theme.S(10), Theme.S(90));
             _accent.Colors = new[]
             {
-                Theme.PresetPreviewAccent(s.ThemePreset), Color.Empty,
+                Theme.PresetPreviewAccent(s.ThemePreset), Theme.WindowsAccent(),
                 Color.FromArgb(0x34, 0xD3, 0x99), Color.FromArgb(0xF9, 0x73, 0x16),
                 Color.FromArgb(0x3B, 0x82, 0xF6), Color.FromArgb(0x8B, 0x5C, 0xF6),
                 Color.FromArgb(0xEC, 0x48, 0x99), _customAccent
@@ -54,7 +54,7 @@ namespace ClclModerno
             _accent.Changed += i => { Theme.AccentChoice = i; Theme.CustomAccent = _customAccent; Theme.Apply(); };
             _accent.Clicked += i => { if (i == 7) pickRgb(); };
             var accentRow = new Panel { Tag = "desktopCard" };
-            var accentTitle = CardLabel(accentCard, "Cor de destaque", 12);
+            CardLabel(accentCard, "Cor de destaque", 12);
             accentRow.SetBounds(Theme.S(10), Theme.S(34), Math.Max(1, accentCard.Width - Theme.S(20)), Theme.S(48));
             accentRow.Anchor = _presets.Anchor;
             accentCard.Controls.Add(accentRow);
@@ -62,16 +62,19 @@ namespace ClclModerno
             var rgbBtn = new DarkButton { Text = I18n.T("Cor RGB…"), Glyph = "" };
             // largura pelo texto no idioma atual (sem cortar "Cor RGB…")
             rgbBtn.SetBounds(_accent.Right + Theme.S(10), Theme.S(10), Math.Max(Theme.S(106), TextRenderer.MeasureText(rgbBtn.Text, Theme.Ui).Width + Theme.S(52)), Theme.S(34));
+            var systemColor = new DarkButton { Text = I18n.T("Cor do Windows") };
+            int systemWidth = TextRenderer.MeasureText(systemColor.Text, Theme.Ui).Width + Theme.S(32);
+            systemColor.Click += (o, e) => _accent.Selected = 1;
             rgbBtn.Click += (o, e) => pickRgb();
-            accentRow.Controls.AddRange(new Control[] { _accent, rgbBtn });
+            accentRow.Controls.AddRange(new Control[] { _accent, systemColor, rgbBtn });
             int rgbWidth = rgbBtn.Width;
             int swatchWidth = Theme.S(282);
             int accentGap = Theme.S(10);
-            _autoHeight[accentCard] = width => width >= Theme.S(20) + swatchWidth + accentGap + rgbWidth
+            _autoHeight[accentCard] = width => width >= Theme.S(20) + swatchWidth + 2 * accentGap + systemWidth + rgbWidth
                 ? Theme.S(90) : Theme.S(122);
             Action arrangeAccent = () =>
             {
-                bool inline = accentRow.ClientSize.Width >= swatchWidth + accentGap + rgbWidth;
+                bool inline = accentRow.ClientSize.Width >= swatchWidth + 2 * accentGap + systemWidth + rgbWidth;
                 accentRow.Height = inline ? Theme.S(48) : Theme.S(80);
                 int slotGap = Theme.S(6);
                 int swatchSize = Math.Max(Theme.S(12), Math.Min(Theme.S(30),
@@ -79,6 +82,7 @@ namespace ClclModerno
                 _accent.Size = new Size(swatchSize * _accent.Colors.Length + slotGap * (_accent.Colors.Length - 1), swatchSize);
                 rgbBtn.Location = inline ? new Point(_accent.Right + accentGap, Theme.S(3))
                     : new Point(0, Theme.S(42));
+                systemColor.SetBounds(rgbBtn.Right + accentGap, rgbBtn.Top, systemWidth, rgbBtn.Height);
             };
             accentRow.SizeChanged += (sender, args) => arrangeAccent();
             accentCard.Height = _autoHeight[accentCard](accentCard.Width);
@@ -88,10 +92,6 @@ namespace ClclModerno
                 Theme.Preset = index;
                 Theme.Apply();
                 _accent.Colors[0] = Theme.PresetPreviewAccent(index);
-                bool editable = !Theme.PresetIsFixed(index);
-                _accent.Enabled = rgbBtn.Enabled = editable;
-                accentTitle.Tag = editable ? "desktopCard" : "desktopCardSub";
-                Theme.Restyle(accentTitle);
                 _accent.Invalidate();
             };
             _presets.Changed += activatePreset;

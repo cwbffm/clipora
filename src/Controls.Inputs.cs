@@ -347,27 +347,15 @@ namespace ClclModerno
                 bool sel = preset == _sel;
                 var mini = new Rectangle(r.X + Theme.S(6), r.Y + Theme.S(6), r.Width - Theme.S(12), Theme.S(46));
                 if (mini.Width < Theme.S(34)) continue;
-                Color bg = Theme.PresetPreviewBg(preset), sf = Theme.PresetPreviewSurface(preset), bd = Theme.PresetPreviewBorder(preset), ac = Theme.PresetPreviewAccent(preset), tx = Theme.PresetPreviewText(preset);
                 Theme.FillAndDrawRound(g, sel ? Theme.Selected : (i == _hover ? Theme.Hover : Theme.Surface), sel ? Theme.Accent : Theme.Border, r, Theme.Sf(10), sel ? Theme.Sf(1.8f) : 1f);
-                Theme.FillAndDrawRound(g, bg, bd, mini, Theme.Sf(6), 1f);
-
-                // mini sidebar esquerda + área principal fiel ao layout do Clipora
-                int sideW = Math.Max(Theme.S(20), mini.Width / 4);
-                var sideR = new RectangleF(mini.X + 1, mini.Y + 1, sideW, mini.Height - 2);
-                Theme.FillRound(g, sf, sideR, Theme.Sf(5));
-                g.DrawLine(Theme.PenOf(bd), mini.X + sideW, mini.Y + 1, mini.X + sideW, mini.Bottom - 1);
-                Theme.FillRound(g, ac, new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(8), sideW - Theme.S(8), Theme.S(4)), Theme.Sf(2));
-                Theme.FillRound(g, Color.FromArgb(95, tx), new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(16), sideW - Theme.S(10), Theme.S(3)), Theme.Sf(1.5f));
-                Theme.FillRound(g, Color.FromArgb(70, tx), new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(23), sideW - Theme.S(9), Theme.S(3)), Theme.Sf(1.5f));
-
-                int rx = mini.X + sideW + Theme.S(5), rw = Math.Max(Theme.S(12), mini.Right - rx - Theme.S(5));
-                Theme.FillAndDrawRound(g, sf, bd, new RectangleF(rx, mini.Y + Theme.S(5), rw, Theme.S(8)), Theme.Sf(3), 1f);
-                var selRow = new RectangleF(rx, mini.Y + Theme.S(17), rw, Theme.S(11));
-                Theme.FillRound(g, Theme.Blend(bg, ac, 0.26f), selRow, Theme.Sf(3));
-                Theme.FillRound(g, ac, new RectangleF(selRow.X + 1, selRow.Y + Theme.S(2), Theme.Sf(2.2f), selRow.Height - Theme.S(4)), Theme.Sf(1));
-                Theme.FillRound(g, Color.FromArgb(185, tx), new RectangleF(selRow.X + Theme.S(6), selRow.Y + Theme.S(4), Math.Max(Theme.S(8), rw * 0.52f), Theme.S(3)), Theme.Sf(1.5f));
-                Theme.FillRound(g, sf, new RectangleF(rx, mini.Y + Theme.S(31), rw, Theme.S(9)), Theme.Sf(3));
-                Theme.FillRound(g, Color.FromArgb(110, tx), new RectangleF(rx + Theme.S(5), mini.Y + Theme.S(34), Math.Max(Theme.S(8), rw * 0.42f), Theme.S(3)), Theme.Sf(1.5f));
+                if (preset == Theme.DefaultPreset)
+                {
+                    int gap = Theme.S(3);
+                    int width = (mini.Width - gap) / 2;
+                    DrawPreview(g, new Rectangle(mini.X, mini.Y, width, mini.Height), 3);
+                    DrawPreview(g, new Rectangle(mini.X + width + gap, mini.Y, mini.Width - width - gap, mini.Height), 2);
+                }
+                else DrawPreview(g, mini, preset);
 
                 if (sel)
                 {
@@ -378,11 +366,6 @@ namespace ClclModerno
                 }
 
                 int labelX = r.X + Theme.S(4);
-                if (Theme.PresetIsFixed(preset))
-                {
-                    var icon = new Rectangle(mini.Left + Theme.S(3), mini.Top + Theme.S(1), Theme.S(14), Theme.S(14));
-                    Theme.Glyph(g, "\uE72E", icon, sel ? Theme.AccentText : Theme.SubText, Theme.IconSmall);
-                }
                 TextRenderer.DrawText(g, I18n.T(Theme.PresetNames[preset]), WStyle.Font(12.5f, sel),
                     new Rectangle(labelX, mini.Bottom + Theme.S(2), Math.Max(1, r.Right - labelX - Theme.S(4)), r.Bottom - mini.Bottom - Theme.S(3)),
                     sel ? Theme.AccentText : Theme.SubText,
@@ -390,6 +373,31 @@ namespace ClclModerno
                 if (Focused && ShowFocusCues && sel)
                     Theme.DrawRound(g, Theme.Accent, RectangleF.Inflate(r, -2f, -2f), Theme.Sf(8), Theme.Sf(1.5f));
             }
+        }
+
+        static void DrawPreview(Graphics g, Rectangle mini, int preset)
+        {
+            if (mini.Width < Theme.S(34)) return;
+            Color bg = Theme.PresetPreviewBg(preset), sf = Theme.PresetPreviewSurface(preset), bd = Theme.PresetPreviewBorder(preset), ac = Theme.PresetPreviewAccent(preset), tx = Theme.PresetPreviewText(preset);
+            Theme.FillAndDrawRound(g, bg, bd, mini, Theme.Sf(6), 1f);
+
+            // mini sidebar esquerda + área principal fiel ao layout do Clipora
+            int sideW = Math.Max(Theme.S(20), mini.Width / 4);
+            var sideR = new RectangleF(mini.X + 1, mini.Y + 1, sideW, mini.Height - 2);
+            Theme.FillRound(g, sf, sideR, Theme.Sf(5));
+            g.DrawLine(Theme.PenOf(bd), mini.X + sideW, mini.Y + 1, mini.X + sideW, mini.Bottom - 1);
+            Theme.FillRound(g, ac, new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(8), sideW - Theme.S(8), Theme.S(4)), Theme.Sf(2));
+            Theme.FillRound(g, Color.FromArgb(95, tx), new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(16), sideW - Theme.S(10), Theme.S(3)), Theme.Sf(1.5f));
+            Theme.FillRound(g, Color.FromArgb(70, tx), new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(23), sideW - Theme.S(9), Theme.S(3)), Theme.Sf(1.5f));
+
+            int rx = mini.X + sideW + Theme.S(5), rw = Math.Max(Theme.S(12), mini.Right - rx - Theme.S(5));
+            Theme.FillAndDrawRound(g, sf, bd, new RectangleF(rx, mini.Y + Theme.S(5), rw, Theme.S(8)), Theme.Sf(3), 1f);
+            var selRow = new RectangleF(rx, mini.Y + Theme.S(17), rw, Theme.S(11));
+            Theme.FillRound(g, Theme.Blend(bg, ac, 0.26f), selRow, Theme.Sf(3));
+            Theme.FillRound(g, ac, new RectangleF(selRow.X + 1, selRow.Y + Theme.S(2), Theme.Sf(2.2f), selRow.Height - Theme.S(4)), Theme.Sf(1));
+            Theme.FillRound(g, Color.FromArgb(185, tx), new RectangleF(selRow.X + Theme.S(6), selRow.Y + Theme.S(4), Math.Max(Theme.S(8), rw * 0.52f), Theme.S(3)), Theme.Sf(1.5f));
+            Theme.FillRound(g, sf, new RectangleF(rx, mini.Y + Theme.S(31), rw, Theme.S(9)), Theme.Sf(3));
+            Theme.FillRound(g, Color.FromArgb(110, tx), new RectangleF(rx + Theme.S(5), mini.Y + Theme.S(34), Math.Max(Theme.S(8), rw * 0.42f), Theme.S(3)), Theme.Sf(1.5f));
         }
     }
 

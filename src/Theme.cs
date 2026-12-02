@@ -26,80 +26,46 @@ namespace ClclModerno
         public static int Preset = DefaultPreset;
         public static readonly System.Collections.Generic.Dictionary<int, string> PresetNames = new System.Collections.Generic.Dictionary<int, string>
         {
-            { 0, "Verde Menta" }, { 4, "Grafite Âmbar" }, { 2, "Preto" }, { 3, "Branco" }
+            { 3, "Claro" }, { 2, "Escuro" }, { 0, "Seguir o sistema" }
         };
         class Pal
         {
             public bool Dark;
-            public bool Adaptive;
             public Color Bg, Surface, Surface2, Hover, Selected, Border, Text, Sub, Faint, Disabled, Accent, AccentText, Pin, Danger;
-            public Pal LightAlt;
         }
         static Color H(int rgb) { return Color.FromArgb((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255); }
         static readonly Pal[] Presets =
         {
-            // 0: Verde Menta (padrão)
+            null, null,
+            // 2: Preto
             new Pal
             {
-                Dark = true, Adaptive = true,
-                Bg = H(0x0E1014), Surface = H(0x14171F), Surface2 = H(0x1C202B), Hover = H(0x1F2533), Selected = H(0x162C27),
-                Border = H(0x252B38), Text = H(0xF2F4F8), Sub = H(0x98A2B3), Faint = H(0x8590A2), Disabled = H(0x626C7E),
-                Accent = H(0x34D399), AccentText = H(0x6EE7B7), Pin = H(0xFBBF24), Danger = H(0xF87171),
-                LightAlt = new Pal
-                {
-                    Dark = false, Bg = H(0xF4F6F8), Surface = H(0xFFFFFF), Surface2 = H(0xEAEFF4), Hover = H(0xEDF2F7), Selected = H(0xE2F7EF),
-                    Border = H(0xD7DFE8), Text = H(0x11161F), Sub = H(0x526071), Faint = H(0x5F6A78), Disabled = H(0x8593A5),
-                    Accent = H(0x047454), AccentText = H(0x03664A), Pin = H(0xD97706), Danger = H(0xC81E1E)
-                }
-            },
-            null, // ID 1 reservado para configurações antigas
-            // 2: Preto (sempre escuro)
-            new Pal
-            {
-                Dark = true, Adaptive = false,
+                Dark = true,
                 Bg = H(0x08080A), Surface = H(0x111114), Surface2 = H(0x1A1A1F), Hover = H(0x222229), Selected = H(0x23232B),
                 Border = H(0x292932), Text = H(0xF5F5F7), Sub = H(0xA1A1AA), Faint = H(0x8B8B95), Disabled = H(0x696973),
                 Accent = H(0xE4E4E7), AccentText = H(0xFFFFFF), Pin = H(0xFBBF24), Danger = H(0xF87171)
             },
-            // 3: Branco (sempre claro)
+            // 3: Branco
             new Pal
             {
-                Dark = false, Adaptive = false,
+                Dark = false,
                 Bg = H(0xF4F6F9), Surface = H(0xFFFFFF), Surface2 = H(0xE9EDF2), Hover = H(0xEFF2F6), Selected = H(0xE0ECFF),
                 Border = H(0xD5DCE6), Text = H(0x11161F), Sub = H(0x526071), Faint = H(0x5F6A78), Disabled = H(0x8593A5),
                 Accent = H(0x1D54D4), AccentText = H(0x1744B5), Pin = H(0xD97706), Danger = H(0xC41C1C)
             },
-            // 4: Grafite Âmbar
-            new Pal
-            {
-                Dark = true, Adaptive = true,
-                Bg = H(0x101116), Surface = H(0x191B24), Surface2 = H(0x232632), Hover = H(0x262934), Selected = H(0x342A1C),
-                Border = H(0x313440), Text = H(0xF3F4F8), Sub = H(0xABB0C1), Faint = H(0x9399AC), Disabled = H(0x6E6A78),
-                Accent = H(0xF5BA55), AccentText = H(0xFFD78A), Pin = H(0xFBBF24), Danger = H(0xF87171),
-                LightAlt = new Pal
-                {
-                    Dark = false, Bg = H(0xF4F2EF), Surface = H(0xFFFCF8), Surface2 = H(0xEEEAE5), Hover = H(0xEFE9E0), Selected = H(0xF7E6C8),
-                    Border = H(0xDDD6CC), Text = H(0x242228), Sub = H(0x57545D), Faint = H(0x68636C), Disabled = H(0x8A858F),
-                    Accent = H(0x9B570A), AccentText = H(0x794004), Pin = H(0xA45D0A), Danger = H(0xB42331)
-                }
-            }
         };
         public static int NormalizePreset(int i) { return PresetNames.ContainsKey(i) ? i : DefaultPreset; }
 
         static Pal ResolvePreset(int i)
         {
             i = NormalizePreset(i);
-            var p = Presets[i];
-            if (p != null && !PresetIsFixed(i) && p.Adaptive && !IsDarkMode() && p.LightAlt != null) return p.LightAlt;
-            return p;
+            return Presets[i == DefaultPreset ? (WindowsUsesLight() ? 3 : 2) : i];
         }
-        public static bool PresetIsFixed(int i) { return i == 0 || i == 4; }
-        public static Color PresetPreviewBg(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x1A1A20) : H(0xF7F7FA)) : p.Bg; }
-        public static Color PresetPreviewSurface(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x23232B) : Color.White) : p.Surface; }
-        public static Color PresetPreviewBorder(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0x363642) : H(0xD5DCE6)) : p.Border; }
-        public static Color PresetPreviewAccent(int i) { var p = ResolvePreset(i); return p == null ? H(0x7C6CF6) : p.Accent; }
-        public static Color PresetPreviewText(int i) { var p = ResolvePreset(i); return p == null ? (IsDarkMode() ? H(0xEEEEF3) : H(0x1A1A22)) : p.Text; }
-        static bool IsDarkMode() { return Mode == ThemeMode.Dark || (Mode == ThemeMode.Auto && !(Native.IsWindows && WindowsUsesLight())); }
+        public static Color PresetPreviewBg(int i) { return ResolvePreset(i).Bg; }
+        public static Color PresetPreviewSurface(int i) { return ResolvePreset(i).Surface; }
+        public static Color PresetPreviewBorder(int i) { return ResolvePreset(i).Border; }
+        public static Color PresetPreviewAccent(int i) { return ResolvePreset(i).Accent; }
+        public static Color PresetPreviewText(int i) { return ResolvePreset(i).Text; }
 
         // ---------- Conforto ----------
         public static int TextSize = 1;     // 0 pequeno, 1 normal, 2 grande
@@ -243,72 +209,30 @@ namespace ClclModerno
         /// <summary>Recalcula a paleta; dispara Changed se algo mudou.</summary>
         public static void Apply()
         {
-            bool dark = IsDarkMode();
             var pal = ResolvePreset(Preset);
-            if (pal != null) dark = pal.Dark;
-            int choice = PresetIsFixed(Preset) ? 0 : AccentChoice;
+            bool dark = pal.Dark;
+            int choice = AccentChoice;
             Color acc = choice == 1 ? WindowsAccent()
                 : choice == 7 ? (CustomAccent.IsEmpty ? AccentPresets[7] : CustomAccent)
-                : choice == 0 ? (pal != null ? pal.Accent : AccentPresets[0])
+                : choice == 0 ? pal.Accent
                 : AccentPresets[Math.Max(0, Math.Min(AccentPresets.Length - 1, choice))];
             if (choice == 1 && acc.IsEmpty) acc = AccentPresets[0];
 
             Color oldBg = Bg, oldSurf = Surface, oldSel = Selected, oldAcc = Accent, oldText = Text;
             bool oldDark = IsDark;
             IsDark = dark;
-            if (pal != null)
+            Bg = pal.Bg; Surface = pal.Surface; Surface2 = pal.Surface2; Hover = pal.Hover; Border = pal.Border;
+            Text = pal.Text; SubText = pal.Sub; Faint = pal.Faint; Disabled = pal.Disabled; Pin = pal.Pin; Danger = pal.Danger;
+            Scroll = dark ? Color.FromArgb(80, 255, 255, 255) : Color.FromArgb(70, 0, 0, 0);
+            if (choice == 0 && !pal.Selected.IsEmpty)
             {
-                Bg = pal.Bg; Surface = pal.Surface; Surface2 = pal.Surface2; Hover = pal.Hover; Border = pal.Border;
-                Text = pal.Text; SubText = pal.Sub; Faint = pal.Faint; Disabled = pal.Disabled; Pin = pal.Pin; Danger = pal.Danger;
-                Scroll = dark ? Color.FromArgb(80, 255, 255, 255) : Color.FromArgb(70, 0, 0, 0);
-                if (choice == 0 && !pal.Selected.IsEmpty)
-                {
-                    Accent = pal.Accent;
-                    AccentDim = pal.Accent;
-                    AccentText = pal.AccentText.IsEmpty ? pal.Accent : pal.AccentText;
-                    Selected = pal.Selected;
-                }
-                else if (dark) { Accent = Lighten(acc, 0.12f); AccentDim = acc; Selected = Blend(Bg, acc, 0.24f); AccentText = Lighten(acc, 0.38f); }
-                else { Accent = acc; AccentDim = Darken(acc, 0.08f); Selected = Blend(Bg, acc, 0.14f); AccentText = Darken(acc, 0.22f); }
+                Accent = pal.Accent;
+                AccentDim = pal.Accent;
+                AccentText = pal.AccentText.IsEmpty ? pal.Accent : pal.AccentText;
+                Selected = pal.Selected;
             }
-            else if (dark)
-            {
-                Bg = Color.FromArgb(0x1A, 0x1A, 0x20);
-                Surface = Color.FromArgb(0x23, 0x23, 0x2B);
-                Surface2 = Color.FromArgb(0x2D, 0x2D, 0x37);
-                Hover = Color.FromArgb(0x2A, 0x2A, 0x34);
-                Border = Color.FromArgb(0x36, 0x36, 0x42);
-                Text = Color.FromArgb(0xEE, 0xEE, 0xF3);
-                SubText = Color.FromArgb(0xA0, 0xA0, 0xAE);
-                Faint = Color.FromArgb(0x8A, 0x8A, 0x9A);
-                Disabled = Color.FromArgb(0x6E, 0x6E, 0x7C);
-                Pin = Color.FromArgb(0xFF, 0xC8, 0x57);
-                Danger = Color.FromArgb(0xF2, 0x6D, 0x6D);
-                Scroll = Color.FromArgb(80, 255, 255, 255);
-                Accent = Lighten(acc, 0.18f);
-                AccentDim = acc;
-                Selected = Blend(Bg, acc, 0.24f);
-                AccentText = Lighten(acc, 0.45f);
-            }
-            else
-            {
-                Bg = Color.FromArgb(0xF7, 0xF7, 0xFA);
-                Surface = Color.White;
-                Surface2 = Color.FromArgb(0xEC, 0xEC, 0xF2);
-                Hover = Color.FromArgb(0xEC, 0xEC, 0xF3);
-                Border = Color.FromArgb(0xDC, 0xDC, 0xE5);
-                Text = Color.FromArgb(0x1A, 0x1A, 0x22);
-                SubText = Color.FromArgb(0x5C, 0x5C, 0x6C);
-                Faint = Color.FromArgb(0x63, 0x63, 0x6F);
-                Disabled = Color.FromArgb(0x8E, 0x8E, 0x9C);
-                Pin = Color.FromArgb(0xD8, 0x95, 0x00);
-                Danger = Color.FromArgb(0xD0, 0x3E, 0x3E);
-                Scroll = Color.FromArgb(70, 0, 0, 0);
-                Accent = acc;
-                AccentDim = Darken(acc, 0.08f);
-                Selected = Blend(Bg, acc, 0.14f);
-                AccentText = Darken(acc, 0.25f);
-            }
+            else if (dark) { Accent = Lighten(acc, 0.12f); AccentDim = acc; Selected = Blend(Bg, acc, 0.24f); AccentText = Lighten(acc, 0.38f); }
+            else { Accent = acc; AccentDim = Darken(acc, 0.08f); Selected = Blend(Bg, acc, 0.14f); AccentText = Darken(acc, 0.22f); }
             if ((oldBg != Bg || oldSurf != Surface || oldSel != Selected || oldAcc != Accent || oldText != Text || oldDark != IsDark) && Changed != null) Changed();
         }
 
@@ -323,7 +247,6 @@ namespace ClclModerno
             {
                 if (pal == null) continue;
                 worst = Math.Min(worst, Contrast(pal.Faint, pal.Bg));
-                if (pal.LightAlt != null) worst = Math.Min(worst, Contrast(pal.LightAlt.Faint, pal.LightAlt.Bg));
             }
             return worst;
         }
@@ -331,26 +254,26 @@ namespace ClclModerno
         /// <summary>Cor do texto sobre a cor de destaque (escuro em destaques claros/vibrantes como Verde Menta, amarelo e cinza claro).</summary>
         public static Color OnAccent { get { var c = AccentDim; double l = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255; return l > 0.56 ? Color.FromArgb(0x0F, 0x12, 0x11) : Color.White; } }
 
-        public static bool AmberDesktop { get { return IsDark && Preset == 4; } }
+
         /// <summary>Visual "vidro": painéis flutuantes sobre um fundo com manchas de cor (Grafite Âmbar escuro).</summary>
         public static bool Glass { get { return GlassEnabled && !SystemInformation.HighContrast; } }
 
         /// <summary>Cor de fundo atrás dos cartões (sem o fundo translúcido): um pouco mais escura que os cartões.</summary>
         public static Color GlassBase { get { return IsDark ? Blend(Bg, Color.Black, 0.35f) : Blend(Bg, H(0x5A6070), 0.10f); } }
         public static bool GlassEnabled = true;
-        public static Color DesktopCard { get { return AmberDesktop ? H(0x191B23) : Surface; } }
-        public static Color DesktopBorder { get { return AmberDesktop ? H(0x303340) : Border; } }
+        public static Color DesktopCard { get { return Surface; } }
+        public static Color DesktopBorder { get { return Border; } }
 
         public static void DrawDesktopTint(Graphics g, Rectangle bounds, float angle)
         {
-            if (!AmberDesktop || Glass || bounds.Width < 2 || bounds.Height < 2) return;
-            var graphite = H(0x1B1D26);
+            if (!IsDark || Glass || bounds.Width < 2 || bounds.Height < 2) return;
+            var graphite = Surface;
             using (var tint = new LinearGradientBrush(bounds, graphite, graphite, angle))
             {
                 tint.InterpolationColors = new ColorBlend
                 {
                     Colors = new[] { Color.FromArgb(205, Blend(graphite, Accent, 0.055f)),
-                        Color.FromArgb(213, graphite), Color.FromArgb(223, H(0x15161E)) },
+                        Color.FromArgb(213, graphite), Color.FromArgb(223, Bg) },
                     Positions = new[] { 0f, 0.38f, 1f }
                 };
                 g.FillRectangle(tint, bounds);

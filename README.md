@@ -4,7 +4,7 @@ Gerenciador de área de transferência moderno + captura de tela com anotações
 
 ## Baixar para Windows
 
-[Baixar o instalador do Clipora 1.0.119](https://github.com/cwbffm/clipora/releases/download/v1.0.119/Clipora-1.0.119-Setup.exe) · [Notas da versão](https://github.com/cwbffm/clipora/releases/tag/v1.0.119)
+[Baixar o instalador do Clipora 1.0.120](https://github.com/cwbffm/clipora/releases/download/v1.0.120/Clipora-1.0.120-Setup.exe) · [Notas da versão](https://github.com/cwbffm/clipora/releases/tag/v1.0.120)
 
 O assistente permite escolher entre instalação no Windows e modo portátil. Após abrir o Clipora, pressione **Alt+C** para acessar o histórico ou **Print Screen** para iniciar uma captura.
 
@@ -12,7 +12,7 @@ O assistente permite escolher entre instalação no Windows e modo portátil. Ap
 - **Área de transferência ágil:** menu rápido configurável (padrão `Alt+C`), janela completa com cards ricos, busca instantânea, modelos em pastas com variáveis (`{data}`, `{hora}`, `{area}`, `{cursor}`), abreviações automáticas e 30 transformações de texto.
 - **Captura de tela + OCR 100% offline:** seleção livre ou de janela, 10 ferramentas de anotação, conta-gotas, fixação na tela e extração de texto (OCR) nativa do Windows.
 - **Emojis & Símbolos:** 3.786 emojis com tons de pele em 1 clique, favoritos `★`, 30 categorias de símbolos e busca de emojis pelo nome no idioma da interface.
-- **4 temas padronizados + cor RGB:** Verde Menta, Grafite Âmbar, Preto e Branco, aplicados em todas as janelas, menus e barras de rolagem.
+- **Aparência:** modos Claro, Escuro e Seguir o sistema, destaque do Windows ou RGB e materiais de vidro.
 - **10 idiomas + Automático:** Português (Brasil), Português (Portugal), English, Español, Français, Deutsch, Italiano, 中文 (简体), 日本語 e Русский.
 - **Privacidade, Backup & Atualização:** histórico criptografado localmente (DPAPI), detecção de senhas/tokens/OTPs, backup completo em arquivo único (`.clipora`), modo portátil (`portable.flag`) e botão manual *Verificar atualizações* em **Configurações › Sobre**.
 
