@@ -725,7 +725,7 @@ namespace ClclModerno
                 TextRenderer.DrawText(g, I18n.T("Cor RGB…"), Theme.Small, rgbR, Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             }
 
-            // Barra de ações alinhada à direita, preferencialmente acima da seleção.
+            // Barra de ações alinhada à direita, preferencialmente abaixo da seleção.
             int ab = Px(34), hpad = Px(6);
             var acts = new[] { new[] { "copy", I18n.T("Copiar"), "Ctrl+C" }, new[] { "save", I18n.T("Salvar"), "Ctrl+S" }, new[] { "ocr", I18n.T("OCR"), "O" }, new[] { "pin", I18n.T("Fixar"), "P" }, new[] { "close", I18n.T("Cancelar"), "Esc" } };
             var widths = acts.Select(a => a[1].Length == 0 ? ab : TextRenderer.MeasureText(g, a[1], Theme.Ui).Width + Px(38)).ToList();
@@ -740,9 +740,9 @@ namespace ClclModerno
                 hh = ab + hpad * 2;
             }
             int hx = Math.Max(mon.Left + Px(4), Math.Min(_sel.Right - hw, mon.Right - hw - Px(4)));
-            int hy = _sel.Top - Px(10) - hh;
-            if (hy < mon.Top + Px(4)) hy = _sel.Bottom + Px(10);
-            if (hy + hh > mon.Bottom - Px(4)) hy = _sel.Bottom - hh - Px(6);
+            int hy = _sel.Bottom + Px(10);
+            if (hy + hh > mon.Bottom - Px(4)) hy = _sel.Top - Px(10) - hh;
+            if (hy < mon.Top + Px(4)) hy = _sel.Bottom - hh - Px(6);
             hy = Math.Max(mon.Top + Px(4), Math.Min(hy, mon.Bottom - hh - Px(4)));
             if (new Rectangle(hx, hy, hw, hh).IntersectsWith(vbar))
             {
