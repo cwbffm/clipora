@@ -560,8 +560,11 @@ namespace ClclModerno
             // meio: itens, seções e filtros (rola se faltar altura)
             _middle = new Rectangle(0, Theme.S(62), w, Math.Max(0, middleBottom - Theme.S(62)));
             int y = _middle.Top;
-            // nas Configurações as linhas ficam um pouco mais baixas para as 7 páginas caberem sem rolar
-            int navH = Theme.S(SettingsMode ? 32 : 36), navStep = Theme.S(SettingsMode ? 36 : 40);
+            // A altura útil distribui o espaço entre as abas; em janelas baixas a lateral continua rolável.
+            int entries = Math.Max(1, Items.Length + SettingsPages.Length);
+            int settingsStep = Math.Max(Theme.S(36), Math.Min(Theme.S(55), (_middle.Height - Theme.S(34)) / entries));
+            int navStep = SettingsMode ? settingsStep : Theme.S(40);
+            int navH = SettingsMode ? Math.Min(Theme.S(39), navStep - Theme.S(6)) : Theme.S(36);
             for (int i = 0; i < Items.Length; i++)
             {
                 _hits.Add(new Hit { Kind = Kind.Nav, Index = i, Bounds = new Rectangle(x, y, rw, navH), Scrolls = true });
@@ -572,8 +575,8 @@ namespace ClclModerno
                 y += Theme.S(32);
                 for (int i = 0; i < SettingsPages.Length; i++)
                 {
-                    _hits.Add(new Hit { Kind = Kind.Page, Index = i, Bounds = new Rectangle(x, y, rw, Theme.S(32)), Scrolls = true });
-                    y += Theme.S(35);
+                    _hits.Add(new Hit { Kind = Kind.Page, Index = i, Bounds = new Rectangle(x, y, rw, navH), Scrolls = true });
+                    y += navStep;
                 }
             }
             else if (ShowFilters)
@@ -738,7 +741,7 @@ namespace ClclModerno
             var g = e.Graphics;
             Fill.Bg(this, g, Theme.Surface);
             Theme.Smooth(g);
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            Theme.UseSystemTextSmoothing(g);
             BuildHits();
 
             // marca

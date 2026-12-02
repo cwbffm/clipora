@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.125
+--------------
+• Configurações ganha espaçamento adaptável na barra lateral e entre cartões. Sobre remove o título acima de Versão instalada. No Windows, a interface respeita a preferência de ClearType do sistema.
+
 Versão 1.0.124
 --------------
 • Menu rápido, Aparência, Opções de captura e Modelos e pastas foram redesenhados com resumos compactos, cartões e prévias ilustradas que acompanham o tema.

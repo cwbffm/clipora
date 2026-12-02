@@ -26,7 +26,7 @@ namespace ClclModerno
 
             Func<Panel, Control[], int, int> place = (card, controls, cardWidth) =>
             {
-                int pad = frame ? Theme.S(12) : 0, gap = Theme.S(frame ? 6 : 12), y = pad;
+                int pad = frame ? Theme.S(12) : 0, gap = frame ? Theme.S(8) : SettingsSpacing(cardWidth), y = pad;
                 card.Width = cardWidth;
                 foreach (var control in controls)
                 {
@@ -54,7 +54,7 @@ namespace ClclModerno
                 arranging = true;
                 try
                 {
-                    int gap = Theme.S(12);
+                    int gap = SettingsSpacing(w);
                     bool wide = w >= Theme.S(780);
                     int lw = wide ? (w - gap) / 2 : w;
                     int rw = wide ? w - gap - lw : w;
@@ -69,6 +69,11 @@ namespace ClclModerno
             };
             _autoHeight[body] = arrange;
             return body;
+        }
+
+        static int SettingsSpacing(int width)
+        {
+            return Theme.S(width >= Theme.S(1000) ? 20 : width >= Theme.S(700) ? 16 : 12);
         }
 
         static void PaintSettingsScene(Graphics g, Rectangle bounds, Action<Graphics, Rectangle> foreground)
@@ -412,7 +417,9 @@ namespace ClclModerno
                     int y = 0;
                     for (int r = 0; r < rows.Count; r++)
                     {
-                        int top = (r == 0 ? 0 : y) + Math.Max(0, gaps[r]);
+                        int space = r == 0 || gaps[r] < Theme.S(4) ? Math.Max(0, gaps[r])
+                            : Math.Max(gaps[r], SettingsSpacing(page.Width));
+                        int top = (r == 0 ? 0 : y) + space;
                         int bottom = top;
                         foreach (var c in rows[r])
                         {

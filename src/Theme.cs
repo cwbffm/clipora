@@ -539,6 +539,11 @@ namespace ClclModerno
         static void PickFamilies()
         {
             if (_fam != null) return;
+            if (!Native.IsWindows)
+            {
+                _fam = _famBold = _famTitle = SystemFonts.MessageBoxFont.FontFamily.Name;
+                return;
+            }
             var names = new System.Collections.Generic.HashSet<string>(FontFamily.Families.Select(f => f.Name));
             // Windows 11: fonte "Segoe UI Variable" (mais fina e nítida)
             if (names.Contains("Segoe UI Variable Text"))
@@ -872,10 +877,16 @@ namespace ClclModerno
             return true;
         }
 
+        public static void UseSystemTextSmoothing(Graphics g)
+        {
+            g.TextRenderingHint = Native.IsWindows && SystemInformation.IsFontSmoothingEnabled && SystemInformation.FontSmoothingType == 2
+                ? System.Drawing.Text.TextRenderingHint.ClearTypeGridFit
+                : System.Drawing.Text.TextRenderingHint.SystemDefault;
+        }
+
         public static void Smooth(Graphics g)
         {
-            if (Native.IsWindows && SystemInformation.FontSmoothingType == 2)
-                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            UseSystemTextSmoothing(g);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.InterpolationMode = InterpolationMode.HighQualityBilinear;

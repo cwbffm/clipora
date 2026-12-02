@@ -65,7 +65,6 @@ namespace ClclModerno
             addAboutCard("\uE722", "Captura de tela e OCR offline", () => I18n.T("Seleção livre ou de janela, 10 ferramentas de anotação, conta-gotas, fixar na tela e extração de texto (OCR) 100% offline."));
             addAboutCard("\uE899", "Emojis e símbolos", () => I18n.F("{0} itens, com nomes de emojis no idioma da interface, tons de pele, favoritos ★ e 30 categorias de símbolos.", EmojiData.TotalCount.ToString("N0")));
             addAboutCard("\uE72E", "Privacidade, backup e visual", () => I18n.T("Histórico criptografado, proteção de senhas e tokens, backup completo (.clipora), 3 temas + RGB e 10 idiomas."));
-            y = SectionTitle(pg, y, "Atualizações");
             _autoUpdate.Checked = _store.Settings.AutoUpdate;
             var actions = SettingsCard(pg, y, Theme.S(60));
             var data = new DarkButton { Text = I18n.T("Abrir pasta de dados"), Glyph = Theme.GFolder };
@@ -237,8 +236,7 @@ namespace ClclModerno
             var head = created.Take(firstNotes >= 0 ? firstNotes : featuresLabel).ToList();
             var notesBlock = firstNotes >= 0 ? created.Skip(firstNotes).Take(featuresLabel - firstNotes).ToList() : new List<Control>();
             var featureBlock = created.Skip(featuresLabel).Take(lastFeature - featuresLabel + 1).ToList();
-            var updatesBlock = created.Skip(lastFeature + 1).ToList();
-            var aboutItems = head.Concat(notesBlock).Concat(updatesBlock).Concat(featureBlock).ToArray();
+            var aboutItems = head.Concat(notesBlock).Concat(new Control[] { actions }).Concat(featureBlock).ToArray();
             foreach (var feature in featureBlock.OfType<AboutCard>()) feature.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             bool layingOutAbout = false;
             Action layoutAbout = () =>
@@ -247,7 +245,7 @@ namespace ClclModerno
                 layingOutAbout = true;
                 try
                 {
-                    int top = Theme.S(20), gap = Theme.S(10);
+                    int top = Theme.S(20), gap = SettingsSpacing(aboutPage.ClientSize.Width);
                     int left = Theme.S(28), full = Math.Max(1, aboutPage.ClientSize.Width - Theme.S(76));
                     bool twoColumns = full >= Theme.S(780);
                     int column = twoColumns ? (full - gap) / 2 : full;
@@ -260,15 +258,13 @@ namespace ClclModerno
                         {
                             notes.SetBounds(left, top, column, notes.HeightFor(column));
                             int updateLeft = left + column + gap;
-                            var updateHeading = updatesBlock[0];
-                            updateHeading.SetBounds(updateLeft, top, full - column - gap, updateHeading.Height);
-                            actions.SetBounds(updateLeft, updateHeading.Bottom + gap, full - column - gap, actions.Height);
+                            actions.SetBounds(updateLeft, top, full - column - gap, actions.Height);
                             top = Math.Max(notes.Bottom, actions.Bottom) + gap;
                             continue;
                         }
-                        if (twoColumns && versionNotes != null && updatesBlock.Contains(item)) continue;
+                        if (twoColumns && versionNotes != null && item == actions) continue;
                         if (notes != null) item.SetBounds(left, top, full, notes.HeightFor(full));
-                        if (updatesBlock.Contains(item)) item.SetBounds(left, top, full, item.Height);
+                        if (item == actions) item.SetBounds(left, top, full, item.Height);
                         if (feature != null)
                         {
                             var pair = twoColumns && i + 1 < aboutItems.Length ? aboutItems[i + 1] as AboutCard : null;

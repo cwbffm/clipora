@@ -112,7 +112,7 @@ namespace ClclModerno
 
             Func<int, int> arrangeBody = width =>
             {
-                int pad = Theme.S(14), gap = Theme.S(12);
+                int pad = Theme.S(14), gap = SettingsSpacing(width);
                 bool split = width >= Theme.S(700);
                 int leftWidth = split ? (int)((width - gap) * .56) : width;
                 int rightWidth = split ? width - gap - leftWidth : width;
