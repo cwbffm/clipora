@@ -243,8 +243,8 @@ namespace ClclModerno
             Controls.Add(_search);
             Controls.Add(_header);
 
-            _search.Box.TextChanged += (s, e) => Refilter();
-            _tabs.TabChanged += i => { _store.Settings.LastTab = i; ShowTab(); };
+            _search.Box.TextChanged += (s, e) => { if (!_preparingOpen) Refilter(); };
+            _tabs.TabChanged += i => { _store.Settings.LastTab = i; if (!_preparingOpen) ShowTab(); };
 
             _menu.Renderer = new DarkMenuRenderer();
             _menu.ShowImageMargin = false;
@@ -1095,18 +1095,28 @@ namespace ClclModerno
         }
 
         // ---------------- Exibição ----------------
+        bool _preparingOpen;
+
         public void ShowAt(Point anchor, bool centered) { ShowAt(anchor, centered, true); }
 
-        public void ShowAt(Point anchor, bool centered, bool animate0)
+        public void ShowAt(Point anchor, bool centered, bool animate0) { ShowAt(anchor, centered, animate0, true); }
+
+        internal void ShowAt(Point anchor, bool centered, bool animate0, bool attachInput)
         {
             var st = _store.Settings;
-            if (st.LastTab >= TabEmoji) { EmojiData.Load(); EmojiData.Touch(); }
-            else EmojiData.Preload();
-            EmojiData.Prewarm(); // a aba Emojis/Símbolos já abre com os desenhos coloridos
+            EmojiData.Preload();
+            EmojiData.Prewarm();
             SuspendLayout();
-            _search.Box.Text = "";
-            _histStack.Clear();
-            _histBrowseClip = null;
+            _preparingOpen = true;
+            try
+            {
+                _search.Box.Clear();
+                _histStack.Clear();
+                _histBrowseClip = null;
+                if (_embedded == null)
+                    _tabs.Selected = Math.Max(0, Math.Min(3, st.LastTab));
+            }
+            finally { _preparingOpen = false; }
             var savedPosition = new Point(st.PopupX, st.PopupY);
             var savedArea = Rectangle.Empty;
             if ((st.PopupMoved || st.PopupPos == 3) && st.PopupX != int.MinValue && st.PopupY != int.MinValue)
@@ -1153,7 +1163,6 @@ namespace ClclModerno
             if (_embedded == null)
             {
                 if (!_store.Folders.Contains(_folder)) _folder = "";
-                _tabs.Selected = Math.Max(0, Math.Min(3, st.LastTab));
                 ShowTab();
             }
             _header.Maximized = st.PopupMaximized;
@@ -1164,19 +1173,25 @@ namespace ClclModerno
             Show();
             Native.SetCorners(Handle, !st.PopupMaximized);
             Activate();
-            if (Native.IsWindows) Native.ForceForeground(Handle);
+            ActivateForeground(attachInput);
             if (_embedded != null) _embedded.SelectNextControl(_embedded, true, true, true, true);
             else _search.Box.Focus();
         }
 
-        public void BringToFrontNow()
+        void ActivateForeground(bool attachInput)
         {
-            if (!Visible) return;
-            Activate();
-            if (Native.IsWindows) Native.ForceForeground(Handle);
-            _search.Box.Focus();
+            if (!Native.IsWindows || Native.GetForegroundWindow() == Handle) return;
+            if (!Native.SetForegroundWindow(Handle) && attachInput) Native.ForceForeground(Handle);
         }
 
+        public void BringToFrontNow(bool attachInput = true)
+        {
+            if (!Visible) return;
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+            ActivateForeground(attachInput);
+            if (_embedded == null) _search.Box.Focus();
+        }
 
         public void ApplyWindowOptions() { TopMost = _store.Settings.AlwaysOnTop; }
 

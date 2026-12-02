@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.132
+--------------
+• A abertura pela bandeja evita esperar pela sincronização de modelos e reduz atualizações repetidas da janela.
+
 Versão 1.0.131
 --------------
 • A barra de ações do Print Screen abre abaixo da seleção por padrão e vai para cima quando não há espaço embaixo.

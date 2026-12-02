@@ -47,7 +47,7 @@ namespace ClclModerno
 
         bool _downloadingUpdate;
         AutomaticUpdate.Package _pendingAutomaticUpdate;
-        bool _exiting;
+        bool _exiting, _trayOpenPosted;
 
         public App()
         {
@@ -130,7 +130,7 @@ namespace ClclModerno
 
             var menu = new ContextMenuStrip { ShowImageMargin = false, Padding = new Padding(Theme.S(4)) };
             StyleTrayDropDown(menu);
-            _miOpen = new ToolStripMenuItem(I18n.T("Abrir janela completa"), null, (s, e) => OpenPopup(false)) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
+            _miOpen = new ToolStripMenuItem(I18n.T("Abrir janela completa"), null, (s, e) => QueueTrayOpen()) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
             _miOpen.Font = Theme.UiBold;
             _miPause = new ToolStripMenuItem(I18n.T("Pausar captura")) { Padding = new Padding(Theme.S(4), Theme.S(2), Theme.S(4), Theme.S(2)) };
             menu.Items.Add(_miOpen);
@@ -173,7 +173,7 @@ namespace ClclModerno
             menu.ShowCheckMargin = true;
             _tray.ContextMenuStrip = menu;
             _tray.Icon = AppIcon;
-            _tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) { if (_popup.Visible) _popup.BringToFrontNow(); else OpenPopup(false); } };
+            _tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) QueueTrayOpen(); };
             UpdateTray();
             _tray.Visible = true;
             NotificationIdentity.Apply(_tray, _store); // avisos com o ícone do tema
@@ -571,6 +571,25 @@ namespace ClclModerno
         }
 
         // ---------------- Popup ----------------
+        void QueueTrayOpen()
+        {
+            if (_trayOpenPosted || _exiting || _popup.IsDisposed) return;
+            Point anchor = Cursor.Position;
+            _trayOpenPosted = true;
+            _popup.BeginInvoke((Action)(() =>
+            {
+                _trayOpenPosted = false;
+                if (_exiting || _popup.IsDisposed) return;
+                if (_popup.Visible) _popup.BringToFrontNow(false);
+                else
+                {
+                    // A sincronização de modelos já roda no temporizador. Abrir pela bandeja não espera pelo disco.
+                    _prevWindow = IntPtr.Zero;
+                    _popup.ShowAt(anchor, _store.Settings.PopupPos == 2, true, false);
+                }
+            }));
+        }
+
         void OpenPopup(bool fromHotkey) { OpenPopup(fromHotkey, false); }
 
         void OpenPopup(bool fromHotkey, bool forceWindow)
