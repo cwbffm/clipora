@@ -710,6 +710,8 @@ namespace ClclModerno
             A("Escolher cor RGB · Clipora", null, "Pick RGB color · Clipora", "Elegir color RGB · Clipora", "Choisir couleur RVB · Clipora", "RGB-Farbe wählen · Clipora", "Scegli colore RGB · Clipora", "选择 RGB 颜色 · Clipora", "RGB カラー選択 · Clipora", "Выбор цвета RGB · Clipora");
             A("CORES RÁPIDAS", null, "QUICK COLORS", "COLORES RÁPIDOS", "COULEURS RAPIDES", "SCHNELLFARBEN", "COLORI RAPIDI", "快捷颜色", "クイックカラー", "БЫСТРЫЕ ЦВЕТА");
             A("Do tema (padrão)", null, "Theme default", "Del tema (predet.)", "Du thème (défaut)", "Design-Standard", "Del tema (predef.)", "跟随主题（默认）", "テーマ標準", "Из темы (по умолч.)");
+            A("Retenção do histórico", "Retenção do histórico", "History retention", "Retención del historial", "Conservation de l’historique", "Verlaufsaufbewahrung", "Conservazione della cronologia", "历史记录保留", "履歴の保持", "Хранение истории");
+            A("Prévia do menu rápido", "Pré-visualização do menu rápido", "Quick menu preview", "Vista previa del menú rápido", "Aperçu du menu rapide", "Schnellmenü-Vorschau", "Anteprima del menu rapido", "快捷菜单预览", "クイックメニューのプレビュー", "Предпросмотр быстрого меню");
             A("Seguir o sistema", null, "Follow system", "Seguir el sistema", "Suivre le système", "Systemeinstellung", "Segui il sistema", "跟随系统", "システムに合わせる", "Как в системе");
             A("Cor do Windows", null, "Windows accent", "Color de Windows", "Couleur Windows", "Windows-Akzent", "Colore Windows", "Windows 强调色", "Windows の色", "Цвет Windows");
             A("Verde Menta", null, "Mint Green", "Verde Menta", "Vert Menthe", "Minzgrün", "Verde Menta", "薄荷绿", "ミントグリーン", "Мятный");

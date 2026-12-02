@@ -10,6 +10,66 @@ namespace ClclModerno
     {
         static void StyleNum(NumericUpDown n) { n.BorderStyle = BorderStyle.None; n.Font = Theme.Ui; n.TextAlign = HorizontalAlignment.Center; }
 
+        // As mesmas colunas passam a uma pilha quando a janela fica estreita.
+        Panel SettingsColumns(Panel page, int first, int second, int end)
+        {
+            var left = page.Controls.Cast<Control>().Where(c => c.Top >= first && c.Top < second).OrderBy(c => c.Top).ToArray();
+            var right = page.Controls.Cast<Control>().Where(c => c.Top >= second && c.Top < end).OrderBy(c => c.Top).ToArray();
+            int x = Theme.S(28), width = Math.Max(1, page.ClientSize.Width - Theme.S(76));
+            var body = new Panel { Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            body.SetBounds(x, left[0].Top, width, end == int.MaxValue
+                ? right[right.Length - 1].Bottom - left[0].Top : Math.Max(1, end - left[0].Top - Theme.S(8)));
+            var leftCard = new RoundedSettingPanel(false);
+            var rightCard = new RoundedSettingPanel(false);
+            body.Controls.AddRange(new Control[] { leftCard, rightCard });
+
+            Func<Panel, Control[], int, int> place = (card, controls, cardWidth) =>
+            {
+                int pad = Theme.S(12), gap = Theme.S(6), y = pad;
+                card.Width = cardWidth;
+                foreach (var control in controls)
+                {
+                    int inset = control is Label ? pad + Theme.S(4) : pad;
+                    int contentWidth = Math.Max(1, cardWidth - pad - inset);
+                    control.Width = contentWidth;
+                    Func<int, int> measure;
+                    if (_autoHeight.TryGetValue(control, out measure)) control.Height = measure(contentWidth);
+                    control.Location = new Point(inset, y);
+                    y += control.Height + gap;
+                }
+                return y + pad - gap;
+            };
+            foreach (var control in left.Concat(right))
+            {
+                control.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+                if (control is Label) control.Tag = "desktopCardSub";
+                (left.Contains(control) ? leftCard : rightCard).Controls.Add(control);
+            }
+            page.Controls.Add(body);
+            bool arranging = false;
+            Func<int, int> arrange = w =>
+            {
+                if (arranging || w < Theme.S(100)) return body.Height;
+                arranging = true;
+                try
+                {
+                    int gap = Theme.S(12);
+                    bool wide = w >= Theme.S(780);
+                    int lw = wide ? (w - gap) / 2 : w;
+                    int rw = wide ? w - gap - lw : w;
+                    int lh = place(leftCard, left, lw);
+                    int rh = place(rightCard, right, rw);
+                    int height = Math.Max(lh, rh);
+                    leftCard.SetBounds(0, 0, lw, wide ? height : lh);
+                    rightCard.SetBounds(wide ? lw + gap : 0, wide ? 0 : lh + gap, rw, wide ? height : rh);
+                    return wide ? height : lh + gap + rh;
+                }
+                finally { arranging = false; }
+            };
+            _autoHeight[body] = arrange;
+            return body;
+        }
+
         int PageTitle(Panel p, string title)
         {
             var t = MakeLabel(I18n.T(title), Theme.Title);

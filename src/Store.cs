@@ -271,7 +271,7 @@ namespace ClclModerno
         public string RecentSymbols = "";
         public int ThemeMode = (int)ClclModerno.ThemeMode.Dark;      // 0 automático, 1 claro, 2 escuro
         public string Language = "auto"; // auto, pt, en, es
-        public int AccentChoice = 0;
+        public int AccentChoice = 1;
         public int CustomAccent = unchecked((int)0xFF06B6D4); // cor RGB personalizada
         public int SkinTone = 0;       // 0 padrão (amarelo), 1..5
         public bool ShowPreview = true;
@@ -532,8 +532,8 @@ namespace ClclModerno
                 }
             }
             if (!menuScaleSaved && s.MenuFontPx == 12) s.MenuFontPx = 0;
-            if (!layoutSaved) { s.ThemePreset = 0; s.AccentChoice = 0; s.Acrylic = 0; s.ShowPreview = true; s.PreviewW = 0; }
-            if (!redesignSaved) { s.ThemePreset = 0; s.AccentChoice = 0; s.Compact = true; s.ShowPreview = true; }
+            if (!layoutSaved) { s.ThemePreset = Theme.DefaultPreset; s.AccentChoice = 1; s.Acrylic = 0; s.ShowPreview = true; s.PreviewW = 0; }
+            if (!redesignSaved) { s.ThemePreset = Theme.DefaultPreset; s.AccentChoice = 1; s.Compact = true; s.ShowPreview = true; }
             if (!menuVisibleSaved) s.MenuVisibleItems = s.MenuItems >= 20 ? 20 : 10;
             if (!themes4Saved) s.ThemePreset = Theme.DefaultPreset;
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Windows.Forms;
 
 namespace ClclModerno
@@ -13,6 +14,7 @@ namespace ClclModerno
             y = Hero(pg, y, I18n.F("{0} visíveis · até {1} itens", QuickMenu.VisibleOf(s), QuickMenu.ItemsOf(s)),
                 "Itens extras entram automaticamente no submenu lateral “Mais histórico ›”.", s.HotkeyText, out heroQuick);
 
+            int columnsStart = y;
             y = SectionTitle(pg, y, "Atalho de abertura");
             _mHotPreset.Options = I18n.TA(new[] { "Alt+C (padrão)", "Ctrl+Shift+V", "Alt+V", "Personalizado" });
             var hotPresets = new[]
@@ -71,6 +73,7 @@ namespace ClclModerno
             pg.Controls.Add(hotStatus); y += Theme.S(30);
             syncAllHotkeys(s.HotkeyMods, s.HotkeyKey);
 
+            int itemsStart = y;
             y = SectionTitle(pg, y, "Itens exibidos");
             _mVisible.Options = new[] { "10", "20" };
             _mVisible.Selected = QuickMenu.VisibleOf(s) >= 20 ? 1 : 0;
@@ -80,7 +83,31 @@ namespace ClclModerno
             _mItems.Minimum = 1; _mItems.Maximum = 50; _mItems.Value = QuickMenu.ItemsOf(s);
             _mItems.ValueChanged += (o, e) => syncQuickHero();
             StyleNum(_mItems);
-            ItemsCard(pg, y);
+            y = ItemsCard(pg, y);
+            var preview = SettingsCard(pg, y, Theme.S(168));
+            CardLabel(preview, "Prévia do menu rápido", 10);
+            preview.Paint += (sender, e) =>
+            {
+                var g = e.Graphics;
+                int w = Math.Min(Theme.S(390), preview.Width - Theme.S(28));
+                if (w < Theme.S(90)) return;
+                int x = (preview.Width - w) / 2;
+                string[] labels = { "Modelos", "Emojis", "Símbolos" };
+                string[] icons = { Theme.GFolder, "\uE899", "\uE8D2" };
+                Theme.Smooth(g);
+                Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, new Rectangle(x, Theme.S(39), w, Theme.S(115)), Theme.Sf(10));
+                for (int i = 0; i < labels.Length; i++)
+                {
+                    var row = new Rectangle(x + Theme.S(8), Theme.S(46 + i * 34), w - Theme.S(16), Theme.S(32));
+                    if (i == 0) Theme.FillRound(g, Theme.Selected, row, Theme.Sf(6));
+                    Theme.Glyph(g, icons[i], new Rectangle(row.X + Theme.S(4), row.Y, Theme.S(30), row.Height),
+                        i == 0 ? Theme.AccentText : Theme.SubText);
+                    Theme.Text1(g, I18n.T(labels[i]), Theme.Ui, Theme.Text,
+                        new Rectangle(row.X + Theme.S(42), row.Y, row.Width - Theme.S(75), row.Height));
+                    Theme.Glyph(g, "\uE76C", new Rectangle(row.Right - Theme.S(24), row.Y, Theme.S(18), row.Height), Theme.SubText);
+                }
+            };
+            SettingsColumns(pg, columnsStart, itemsStart, y);
 
             // tamanho do menu: ajustado pela alça no canto do Alt+C (os valores salvos continuam valendo)
             _mW.Minimum = 0; _mW.Maximum = 4000; _mW.Value = s.MenuWidthPx;

@@ -21,11 +21,12 @@ namespace ClclModerno
                 "Histórico da área de transferência e captura de tela com anotações.", "", out heroAbout);
             _rebindLang.Add(() => heroAbout.Set(I18n.F("Clipora {0} · Fork moderno do CLCL + Lightshot", Updater.CurrentVersionText), heroAbout.DescText, heroAbout.BadgeText));
 
+            NotesCard versionNotes = null;
             var currentNotes = ChangelogDialog.Entries().FirstOrDefault(entry => entry.Version == Updater.CurrentVersionText);
             if (currentNotes != null)
             {
                 // novidades da versão instalada: cartão do tamanho do texto, cada novidade numa linha
-                var notesCard = new NotesCard();
+                var notesCard = versionNotes = new NotesCard();
                 Action setNotes = () =>
                 {
                     var entry = ChangelogDialog.Entries().FirstOrDefault(note => note.Version == currentNotes.Version) ?? currentNotes;
@@ -237,7 +238,7 @@ namespace ClclModerno
             var notesBlock = firstNotes >= 0 ? created.Skip(firstNotes).Take(featuresLabel - firstNotes).ToList() : new List<Control>();
             var featureBlock = created.Skip(featuresLabel).Take(lastFeature - featuresLabel + 1).ToList();
             var updatesBlock = created.Skip(lastFeature + 1).ToList();
-            var aboutItems = head.Concat(updatesBlock).Concat(featureBlock).Concat(notesBlock).ToArray();
+            var aboutItems = head.Concat(notesBlock).Concat(updatesBlock).Concat(featureBlock).ToArray();
             foreach (var feature in featureBlock.OfType<AboutCard>()) feature.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             bool layingOutAbout = false;
             Action layoutAbout = () =>
@@ -248,14 +249,26 @@ namespace ClclModerno
                 {
                     int top = Theme.S(20), gap = Theme.S(10);
                     int left = Theme.S(28), full = Math.Max(1, aboutPage.ClientSize.Width - Theme.S(76));
-                    bool twoColumns = full >= Theme.S(640);
+                    bool twoColumns = full >= Theme.S(780);
                     int column = twoColumns ? (full - gap) / 2 : full;
                     for (int i = 0; i < aboutItems.Length; i++)
                     {
                         var item = aboutItems[i];
                         var notes = item as NotesCard;
                         var feature = item as AboutCard;
-                        if (notes != null) item.Height = notes.HeightFor(item.Width);
+                        if (notes != null && twoColumns)
+                        {
+                            notes.SetBounds(left, top, column, notes.HeightFor(column));
+                            int updateLeft = left + column + gap;
+                            var updateHeading = updatesBlock[0];
+                            updateHeading.SetBounds(updateLeft, top, full - column - gap, updateHeading.Height);
+                            actions.SetBounds(updateLeft, updateHeading.Bottom + gap, full - column - gap, actions.Height);
+                            top = Math.Max(notes.Bottom, actions.Bottom) + gap;
+                            continue;
+                        }
+                        if (twoColumns && versionNotes != null && updatesBlock.Contains(item)) continue;
+                        if (notes != null) item.SetBounds(left, top, full, notes.HeightFor(full));
+                        if (updatesBlock.Contains(item)) item.SetBounds(left, top, full, item.Height);
                         if (feature != null)
                         {
                             var pair = twoColumns && i + 1 < aboutItems.Length ? aboutItems[i + 1] as AboutCard : null;

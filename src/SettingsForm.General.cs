@@ -34,6 +34,7 @@ namespace ClclModerno
                 }
             };
             y = Row(pg, y, "Idioma", "Escolha o idioma do Clipora. Automático segue o idioma do Windows.", _lang, Theme.S(190));
+            int columnsStart = y;
             y = SectionTitle(pg, y, "Atalhos");
             _hotkey.SetValue(s.HotkeyMods, s.HotkeyKey);
             y = Row(pg, y, "Atalho para abrir", "Clique no campo e pressione a combinação desejada.", _hotkey, Theme.S(190));
@@ -49,6 +50,7 @@ namespace ClclModerno
             y = Row(pg, y, "Colar o item anterior", "Em qualquer programa: cola o penúltimo item copiado. Aperte de novo para voltar mais um.", _prevKey, Theme.S(190));
             _winC.Checked = s.WinCHotkey;
             y = Row(pg, y, "Atalho extra Win+C", "Quando ligado, Win+C abre o Clipora. Ao desligar, o atalho volta ao Windows.", _winC, 0);
+            int windowStart = y;
             y = SectionTitle(pg, y, "Comportamento da janela");
             _pos.Options = I18n.TA(new[] { "Mouse", "Cursor de texto", "Centro", "Onde deixei" });
             _pos.Selected = s.PopupPos;
@@ -60,6 +62,7 @@ namespace ClclModerno
             _startup.Checked = s.StartWithWindows;
             y = Row(pg, y, "Iniciar com o Windows", "Abre o Clipora automaticamente ao ligar o PC.", _startup, 0);
 
+            int backupStart = y;
             y = SectionTitle(pg, y, "Backup de configurações e modelos");
             var bkDesc = MakeLabel(I18n.T("Salve ou restaure todas as configurações, temas, atalhos, favoritos, pastas e modelos em um único arquivo."), Theme.Small, "sub");
             _rebindLang.Add(() => bkDesc.Text = I18n.T("Salve ou restaure todas as configurações, temas, atalhos, favoritos, pastas e modelos em um único arquivo."));
@@ -143,6 +146,7 @@ namespace ClclModerno
             expBk.Click += (o, e) => _doExportBackup();
             impBk.Click += (o, e) => doImportBackup();
             ActionRow(pg, y, expBk, impBk);
+            SettingsColumns(pg, columnsStart, windowStart, backupStart);
         }
     }
 }

@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.122
+--------------
+• As sete abas de Configurações usam o Painel com resumo, com cartões em colunas em janelas largas. Novas instalações seguem o tema e a cor de destaque do Windows.
+
 Versão 1.0.121
 --------------
 • A aba Aparência ganhou cartões compactos, controles agrupados e uma grade de materiais. Em janelas estreitas, os grupos ficam empilhados.

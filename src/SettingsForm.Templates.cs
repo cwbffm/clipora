@@ -16,6 +16,7 @@ namespace ClclModerno
             Action refreshTemplateCount = () => heroTpl.Set(
                 I18n.F("{0} modelos em {1} pastas", _store.Templates.Count, _store.Folders.Count), heroTpl.DescText, heroTpl.BadgeText);
             _rebindLang.Add(refreshTemplateCount);
+            int columnsStart = y;
             y = SectionTitle(pg, y, "Importar e exportar");
             var exp = new DarkButton { Text = I18n.T("Exportar modelos…"), Glyph = "\uE74E" };
             var imp = new DarkButton { Text = I18n.T("Importar modelos…"), Glyph = "\uE8B5" };
@@ -52,8 +53,9 @@ namespace ClclModerno
             var variablesCard = SettingsNotice(pg, y, vars);
             y = variablesCard.Bottom + Theme.S(12);
             _abbr.Checked = s.Abbreviations;
-            y = Row(pg, y, "Abreviações", "Digite a abreviação de um modelo (ex.: ;ass) em qualquer programa e ela vira o texto. Defina no editor do modelo.", _abbr, 0);
+
             _syncFolder = s.SyncFolder ?? "";
+            int syncStart = y;
             y = SectionTitle(pg, y, "Sincronização");
             var syncL = MakeLabel(_syncFolder.Length > 0 ? _syncFolder : I18n.T("(desligado)"), Theme.Small, "desktopCardSub");
             syncL.AutoEllipsis = true;
@@ -81,17 +83,10 @@ namespace ClclModerno
             };
             offSync.Click += (o, e) => { _syncFolder = ""; syncL.Text = I18n.T("(desligado)"); SyncChanged = true; };
             backup.Click += (o, e) => _doExportBackup();
-            ActionRow(pg, y, pickSync, offSync, backup);
-            var belowVariables = pg.Controls.Cast<Control>().Where(control => control.Top >= variablesCard.Bottom).ToArray();
-            int variablesHeight = variablesCard.Height;
-            variablesCard.SizeChanged += (sender, e) =>
-            {
-                int delta = variablesCard.Height - variablesHeight;
-                variablesHeight = variablesCard.Height;
-                if (delta == 0) return;
-                foreach (var control in belowVariables) control.Top += delta;
-                _pageHosts[4].SyncContent();
-            };
+            y = ActionRow(pg, y, pickSync, offSync, backup);
+            int abbreviationStart = y;
+            y = Row(pg, y, "Abreviações", "Digite a abreviação de um modelo (ex.: ;ass) em qualquer programa e ela vira o texto. Defina no editor do modelo.", _abbr, 0);
+            SettingsColumns(pg, columnsStart, syncStart, abbreviationStart);
         }
     }
 }
