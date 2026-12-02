@@ -12,6 +12,8 @@ namespace ClclModerno
     {
         static string _key;
         static int _width;
+        internal static int RowPitch { get { return Theme.S(42); } }
+        internal static int RowHeight { get { return Theme.S(35); } }
 
         public static string[] SettingsItems()
         {
@@ -91,23 +93,12 @@ namespace ClclModerno
                 return new Rectangle(CompactIcons ? (Width - size) / 2 : Width - size - Theme.S(8), Theme.S(8), size, size);
             }
         }
-        int RowPitch
-        {
-            get
-            {
-                if (ShowToggle || Groups.Length == 0 || Items.Length == 0) return Theme.S(36);
-                int headings = 0;
-                for (int i = 0; i < Items.Length; i++)
-                    if (StartsGroup(i)) headings += Theme.S(i == 0 ? 20 : 30);
-                return Math.Max(Theme.S(38), Math.Min(Theme.S(54), (ViewHeight - headings) / Items.Length));
-            }
-        }
         int ContentHeight
         {
             get
             {
                 int group;
-                return Items.Length == 0 ? 0 : ItemTop(Items.Length - 1, out group) - NavigationTop + RowPitch;
+                return Items.Length == 0 ? 0 : ItemTop(Items.Length - 1, out group) - NavigationTop + SidebarLock.RowPitch;
             }
         }
         /// <summary>Altura que mostra todos os itens sem rolar (o espaço abaixo pode ser usado por outro controle).</summary>
@@ -233,7 +224,7 @@ namespace ClclModerno
                     groupTop = -1;
                 }
                 if (k == ExpandableRow && !CompactIcons) y += Theme.S(8);
-                if (k < index) y += k >= ExpandableRow && ExpandableRow >= 0 && !CompactIcons ? Theme.S(36) : RowPitch;
+                if (k < index) y += SidebarLock.RowPitch;
             }
             return y;
         }
@@ -243,7 +234,7 @@ namespace ClclModerno
             int pad = CompactIcons ? Theme.S(8) : Theme.S(10);
             bool settings = ExpandableRow >= 0 && i >= ExpandableRow && !CompactIcons;
             if (settings && i > ExpandableRow) pad += Theme.S(4);
-            return new Rectangle(pad, ItemTop(i, out gt) - _scroll, Math.Max(Theme.S(24), Width - pad * 2), Math.Min(Theme.S(39), RowPitch - Theme.S(4)));
+            return new Rectangle(pad, ItemTop(i, out gt) - _scroll, Math.Max(Theme.S(24), Width - pad * 2), SidebarLock.RowHeight);
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {

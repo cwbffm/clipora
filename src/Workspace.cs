@@ -560,11 +560,8 @@ namespace ClclModerno
             // meio: itens, seções e filtros (rola se faltar altura)
             _middle = new Rectangle(0, Theme.S(62), w, Math.Max(0, middleBottom - Theme.S(62)));
             int y = _middle.Top;
-            // A altura útil distribui o espaço entre as abas; em janelas baixas a lateral continua rolável.
-            int entries = Math.Max(1, Items.Length + SettingsPages.Length);
-            int settingsStep = Math.Max(Theme.S(36), Math.Min(Theme.S(55), (_middle.Height - Theme.S(34)) / entries));
-            int navStep = SettingsMode ? settingsStep : Theme.S(40);
-            int navH = SettingsMode ? Math.Min(Theme.S(39), navStep - Theme.S(6)) : Theme.S(36);
+            int navStep = SidebarLock.RowPitch;
+            int navH = SidebarLock.RowHeight;
             for (int i = 0; i < Items.Length; i++)
             {
                 _hits.Add(new Hit { Kind = Kind.Nav, Index = i, Bounds = new Rectangle(x, y, rw, navH), Scrolls = true });

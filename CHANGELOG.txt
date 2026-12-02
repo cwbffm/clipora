@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.126
+--------------
+• A barra lateral usa o mesmo espaçamento no Histórico, em Modelos, Emojis, Símbolos e Configurações, inclusive ao redimensionar a janela.
+
 Versão 1.0.125
 --------------
 • Configurações ganha espaçamento adaptável na barra lateral e entre cartões. Sobre remove o título acima de Versão instalada. No Windows, a interface respeita a preferência de ClearType do sistema.
