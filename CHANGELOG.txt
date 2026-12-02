@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.130
+--------------
+• A barra de anotação do Print Screen fica fora da seleção quando há espaço, à direita ou à esquerda.
+
 Versão 1.0.129
 --------------
 • A captura do Print Screen recebeu uma barra adaptável acima da seleção e ferramentas de anotação alinhadas à borda interna, com alças quadradas.

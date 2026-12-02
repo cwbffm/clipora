@@ -599,7 +599,7 @@ namespace ClclModerno
             var mon = Monitor(new Point(_sel.X + _sel.Width / 2, _sel.Y + _sel.Height / 2));
             int b = Px(34), gap = Px(4), pad = Px(7);
 
-            // A seleção alta usa uma coluna interna; áreas baixas mantêm todas as ferramentas em duas colunas.
+            // A seleção alta usa uma coluna; áreas baixas mantêm todas as ferramentas em duas colunas.
             int sepH = Px(9);
             int availableHeight = Math.Max(1, mon.Height - Px(8) - Px(50));
             bool tall = Math.Min(availableHeight, _sel.Height - Px(12)) >= Px(475) && _sel.Width >= Px(150);
@@ -613,15 +613,21 @@ namespace ClclModerno
             int controlsWidth = Math.Max(toolWidth, Px(tall ? 52 : 48));
             int vw = controlsWidth + pad * 2;
             int vh = toolRows * (b + gap) + b * 3 + sizeH + 6 * gap + sepH * 3 + pad * 2;
-            int vx = _sel.Right - vw - Px(6);
-            if (!tall && (_sel.Height < vh + Px(12) || _sel.Width < vw * 2))
+            int edge = Px(4), separation = Px(10);
+            int vx = _sel.Right + separation;
+            int vy = Math.Max(mon.Top + edge, Math.Min(_sel.Top + Px(6), mon.Bottom - vh - edge));
+            if (vx + vw > mon.Right - edge)
             {
-                vx = _sel.Right + Px(10);
-                if (vx + vw > mon.Right - Px(4)) vx = _sel.Left - Px(10) - vw;
-                if (vx < mon.Left + Px(4)) vx = _sel.Right - vw - Px(6);
+                vx = _sel.Left - separation - vw;
+                if (vx < mon.Left + edge)
+                {
+                    vx = Math.Max(mon.Left + edge, Math.Min(_sel.Right - vw - Px(6), mon.Right - vw - edge));
+                    if (_sel.Top - separation - vh >= mon.Top + edge)
+                        vy = _sel.Top - separation - vh;
+                    else if (_sel.Bottom + separation + vh <= mon.Bottom - edge)
+                        vy = _sel.Bottom + separation;
+                }
             }
-            vx = Math.Max(mon.Left + Px(4), Math.Min(vx, mon.Right - vw - Px(4)));
-            int vy = Math.Max(mon.Top + Px(4), Math.Min(_sel.Top + Px(6), mon.Bottom - vh - Px(4)));
             var vbar = new Rectangle(vx, vy, vw, vh);
             _vbarRect = vbar;
             Panel(g, vbar, Px(12));
