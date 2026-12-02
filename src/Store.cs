@@ -64,23 +64,48 @@ namespace ClclModerno
             return true;
         }
 
+        /// <summary>Miniatura quadrada pronta (PNG pequeno). Gravada em disco junto da imagem.</summary>
+        public volatile byte[] ThumbPng;
+
         private Image _thumb;
+        private int _thumbQueued;
+
+        internal bool TryQueueThumbnail()
+        {
+            return Kind == ClipKind.Image && ImagePng != null && ThumbPng == null &&
+                System.Threading.Interlocked.CompareExchange(ref _thumbQueued, 1, 0) == 0;
+        }
+
+        /// <summary>
+        /// Miniatura para as listas. Nunca decodifica o PNG original na thread da interface:
+        /// usa a miniatura pronta ou agenda a geração em segundo plano (e devolve null por enquanto).
+        /// </summary>
         public Image Thumb(int size)
         {
-            if (Kind != ClipKind.Image || ImagePng == null) return null;
+            if (Kind != ClipKind.Image) return null;
             if (_thumb != null && _thumb.Height == size) return _thumb;
+            var png = ThumbPng;
+            if (png == null || png.Length == 0)
+            {
+                ThumbQueue.Request(this);
+                return null;
+            }
             try
             {
-                using (var img = ImagePreview.Create(this, size, size))
+                using (var stream = new MemoryStream(png, false))
+                using (var src = Image.FromStream(stream))
                 {
-                    if (img == null) return _thumb;
-                    int w = img.Width, h = img.Height;
                     var b = new Bitmap(size, size);
-                    using (var g = Graphics.FromImage(b))
+                    try
                     {
-                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                        g.DrawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+                        using (var g = Graphics.FromImage(b))
+                        {
+                            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                            g.DrawImage(src, new Rectangle(0, 0, size, size));
+                        }
                     }
+                    catch { b.Dispose(); throw; }
                     if (_thumb != null) _thumb.Dispose();
                     _thumb = b;
                 }
@@ -690,7 +715,11 @@ namespace ClclModerno
                         {
                             try { it.ImagePng = ReadImageFile(name); }
                             catch (HistorySizeException) { HistoryReadFailed = true; }
-                            if (it.ImagePng != null) RememberImageName(it.ImagePng, name);
+                            if (it.ImagePng != null)
+                            {
+                                RememberImageName(it.ImagePng, name);
+                                it.ThumbPng = ReadThumbFile(name);
+                            }
                         }
                     }
                     it.ImageW = r.ReadInt32();
@@ -710,7 +739,7 @@ namespace ClclModerno
             if (HistoryReadFailed) return delegate {};
             var items = History.Where(h => (h.Kind != ClipKind.Image || Settings.SaveImages) && !h.Sensitive)
                 .Select(h => new ClipItem { Kind = h.Kind, Time = h.Time, Pinned = h.Pinned, Text = h.Text,
-                    Source = h.Source, ImagePng = h.ImagePng, ImageW = h.ImageW, ImageH = h.ImageH }).ToList();
+                    Source = h.Source, ImagePng = h.ImagePng, ImageW = h.ImageW, ImageH = h.ImageH, ThumbPng = h.ThumbPng }).ToList();
             return () => WriteHistory(items);
         }
 
@@ -791,6 +820,26 @@ namespace ClclModerno
             return System.Security.Cryptography.ProtectedData.Unprotect(enc, Entropy, System.Security.Cryptography.DataProtectionScope.CurrentUser);
         }
 
+        static string ThumbNameOf(string imageName)
+        {
+            return ValidImageName(imageName) ? imageName.Substring(0, 32) + ".thm" : null;
+        }
+
+        byte[] ReadThumbFile(string imageName)
+        {
+            string thumb = ThumbNameOf(imageName);
+            if (thumb == null) return null;
+            try
+            {
+                var path = Path.Combine(P(ImageDir), thumb);
+                if (!File.Exists(path)) return null;
+                byte[] raw = ReadBounded(path, 2 * 1024 * 1024);
+                if (Native.IsWindows && (raw.Length < 4 || BitConverter.ToInt32(raw, 0) != MagicEncrypted)) return null;
+                return Unprotect(raw);
+            }
+            catch { return null; }
+        }
+
         void WriteHistory(List<ClipItem> items)
         {
             lock (_historyWriteLock)
@@ -817,6 +866,24 @@ namespace ClclModerno
                                     SafeWrite(file, ProtectBounded(it.ImagePng, MaxHistoryImageFile)); // só na primeira vez
                                 }
                                 used.Add(name);
+                                string thumbName = ThumbNameOf(name);
+                                if (thumbName != null)
+                                {
+                                    var thumbFile = Path.Combine(dir, thumbName);
+                                    if (!File.Exists(thumbFile))
+                                    {
+                                        if (it.ThumbPng != null && it.ThumbPng.Length > 0)
+                                        {
+                                            try
+                                            {
+                                                Directory.CreateDirectory(dir);
+                                                SafeWrite(thumbFile, ProtectBounded(it.ThumbPng, 2 * 1024 * 1024));
+                                            }
+                                            catch { }
+                                        }
+                                    }
+                                    used.Add(thumbName);
+                                }
                             }
                             w.Write(name);
                             w.Write(it.ImageW); w.Write(it.ImageH);
@@ -841,8 +908,12 @@ namespace ClclModerno
                 try
                 {
                     if (Directory.Exists(dir) && !Directory.EnumerateFiles(Dir, "historico-danificado-*.dat").Any())
+                    {
                         foreach (var f in Directory.GetFiles(dir, "*.img"))
                             if (!used.Contains(Path.GetFileName(f))) try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                        foreach (var f in Directory.GetFiles(dir, "*.thm"))
+                            if (!used.Contains(Path.GetFileName(f))) try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                    }
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
@@ -1377,7 +1448,10 @@ namespace ClclModerno
                 var old = History[idx];
                 History.RemoveAt(idx);
                 item.Pinned = !item.Sensitive && old.Pinned;
+                if (item.ThumbPng == null) item.ThumbPng = old.ThumbPng;
             }
+            if (item.Kind == ClipKind.Image && item.ThumbPng == null && item.ImagePng != null)
+                ThumbQueue.Request(item);
             History.Insert(0, item);
             return true;
         }
@@ -1467,6 +1541,54 @@ namespace ClclModerno
         public static byte[] ToPng(Image img)
         {
             using (var ms = new MemoryStream()) { img.Save(ms, ImageFormat.Png); return ms.ToArray(); }
+        }
+    }
+
+    /// <summary>
+    /// Gera as miniaturas das imagens do histórico fora da thread da interface.
+    /// A lista desenha o bloco do tipo enquanto a miniatura não fica pronta.
+    /// </summary>
+    internal static class ThumbQueue
+    {
+        internal const int Side = 160;
+        public static event Action Ready;
+
+        static readonly System.Threading.Tasks.TaskFactory Worker =
+            new System.Threading.Tasks.TaskFactory(new System.Threading.Tasks.ConcurrentExclusiveSchedulerPair().ExclusiveScheduler);
+
+        static void BuildNow(ClipItem item)
+        {
+            if (item == null || item.ThumbPng != null) return;
+            try
+            {
+                using (var small = ImagePreview.Create(item, Side, Side))
+                {
+                    if (small == null) return;
+                    using (var square = new Bitmap(Side, Side))
+                    {
+                        using (var g = Graphics.FromImage(square))
+                        {
+                            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                            g.DrawImage(small, (Side - small.Width) / 2, (Side - small.Height) / 2, small.Width, small.Height);
+                        }
+                        item.ThumbPng = Store.ToPng(square);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        public static void Request(ClipItem item)
+        {
+            if (item == null || !item.TryQueueThumbnail()) return;
+            Worker.StartNew(() =>
+            {
+                BuildNow(item);
+                if (item.ThumbPng == null) return;
+                var handler = Ready;
+                if (handler != null) try { handler(); } catch { }
+            });
         }
     }
 }

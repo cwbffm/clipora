@@ -1106,7 +1106,7 @@ namespace ClclModerno
         {
             var st = _store.Settings;
             int sequence = ++_openSequence;
-            bool deferContent = !attachInput && !_workspaceLoaded && _embedded == null;
+            bool deferContent = !_workspaceLoaded && _embedded == null;
             SuspendLayout();
             _preparingOpen = true;
             try

@@ -48,6 +48,7 @@ namespace ClclModerno
         bool _downloadingUpdate;
         AutomaticUpdate.Package _pendingAutomaticUpdate;
         bool _exiting, _trayOpenPosted;
+        int _thumbRefreshPosted;
 
         public App()
         {
@@ -84,6 +85,23 @@ namespace ClclModerno
             Native.AddClipboardFormatListener(_msg.Handle);
             _snip = new SnipService(_store, CopyImage);
             EmojiData.AtlasReady += () => { if (!_popup.IsDisposed && _popup.Visible) _popup.Invalidate(true); };
+            ThumbQueue.Ready += () =>
+            {
+                if (_popup.IsDisposed || !_popup.IsHandleCreated) return;
+                if (System.Threading.Interlocked.Exchange(ref _thumbRefreshPosted, 1) != 0) return;
+                try
+                {
+                    _popup.BeginInvoke(new Action(() =>
+                    {
+                        System.Threading.Interlocked.Exchange(ref _thumbRefreshPosted, 0);
+                        if (_exiting) return;
+                        ScheduleSave();
+                        if (_popup.Visible) _popup.Invalidate(true);
+                        if (_quick.IsOpen) _quick.RefreshHistory();
+                    }));
+                }
+                catch (InvalidOperationException) { System.Threading.Interlocked.Exchange(ref _thumbRefreshPosted, 0); }
+            };
             EmojiData.InUse = () => _popup.Visible || _quick.IsOpen;
             _quick = new QuickMenu(_store)
             {

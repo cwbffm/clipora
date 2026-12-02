@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.135
+--------------
+• O Histórico gera miniaturas em segundo plano e reutiliza o cache protegido. A janela principal também desenha primeiro ao abrir pelo atalho.
+
 Versão 1.0.134
 --------------
 • A janela aparece antes de montar a primeira lista da bandeja. O Histórico evita decodificar a mesma miniatura duas vezes na lista compacta, e o atlas de emojis carrega quando necessário.
