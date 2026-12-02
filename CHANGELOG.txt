@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.121
+--------------
+• A aba Aparência ganhou cartões compactos, controles agrupados e uma grade de materiais. Em janelas estreitas, os grupos ficam empilhados.
+
 Versão 1.0.120
 --------------
 • Aparência com modos Claro, Escuro e Seguir o sistema, cor de destaque do Windows e opções de vidro e acrílico.

@@ -684,9 +684,12 @@ namespace ClclModerno
         {
             base.OnKeyDown(e);
             if (Options.Length == 0) return;
+            int verticalStep = ShowMaterialTiles ? 2 : 1;
             int next = e.KeyCode == Keys.Home ? 0 : e.KeyCode == Keys.End ? Options.Length - 1 :
-                e.KeyCode == Keys.Left || e.KeyCode == Keys.Up ? Math.Max(0, Selected - 1) :
-                e.KeyCode == Keys.Right || e.KeyCode == Keys.Down ? Math.Min(Options.Length - 1, Selected + 1) : -1;
+                e.KeyCode == Keys.Left ? Math.Max(0, Selected - 1) :
+                e.KeyCode == Keys.Right ? Math.Min(Options.Length - 1, Selected + 1) :
+                e.KeyCode == Keys.Up ? Math.Max(0, Selected - verticalStep) :
+                e.KeyCode == Keys.Down ? Math.Min(Options.Length - 1, Selected + verticalStep) : -1;
             if (next < 0) return;
             Selected = next;
             AccessibleDescription = Options[next];
@@ -699,6 +702,13 @@ namespace ClclModerno
         public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; Invalidate(); if (Changed != null) Changed(value); } } }
         Rectangle Slot(int i)
         {
+            if (ShowMaterialTiles && Options.Length == 4)
+            {
+                int gap = Theme.S(6);
+                int tileWidth = (Width - gap) / 2;
+                int h = (Height - gap) / 2;
+                return new Rectangle(i % 2 * (tileWidth + gap), i / 2 * (h + gap), tileWidth, h);
+            }
             if (Vertical)
             {
                 int gap = Theme.S(5);
@@ -754,7 +764,7 @@ namespace ClclModerno
             {
                 for (int i = 0; i < Options.Length; i++)
                 {
-                    var r = Rectangle.Inflate(Slot(i), -Theme.S(4), 0);
+                    var r = Rectangle.Inflate(Slot(i), ShowMaterialTiles ? 0 : -Theme.S(4), 0);
                     if (r.Width < 8 || r.Height < 12) continue;
                     bool selected = i == _sel;
                     Theme.FillAndDrawRound(g, selected ? Theme.Selected : i == _hover ? Theme.Hover : Theme.Surface,

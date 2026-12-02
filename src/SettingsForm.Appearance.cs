@@ -26,7 +26,13 @@ namespace ClclModerno
             };
             themeCard.SizeChanged += (sender, args) => arrangePresets();
             arrangePresets();
-            var accentCard = SettingsCard(pg, themeCard.Bottom + Theme.S(10), Theme.S(90));
+            var body = new Panel { Anchor = _presets.Anchor };
+            body.SetBounds(themeCard.Left, themeCard.Bottom + Theme.S(12), themeCard.Width, Theme.S(300));
+            pg.Controls.Add(body);
+            var accentCard = SettingsCard(body, 0, Theme.S(300));
+            var historyCard = SettingsCard(body, 0, Theme.S(300));
+            accentCard.Anchor = historyCard.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            accentCard.Width = historyCard.Width = body.Width;
             _accent.Colors = new[]
             {
                 Theme.PresetPreviewAccent(s.ThemePreset), Theme.WindowsAccent(),
@@ -55,38 +61,12 @@ namespace ClclModerno
             _accent.Clicked += i => { if (i == 7) pickRgb(); };
             var accentRow = new Panel { Tag = "desktopCard" };
             CardLabel(accentCard, "Cor de destaque", 12);
-            accentRow.SetBounds(Theme.S(10), Theme.S(34), Math.Max(1, accentCard.Width - Theme.S(20)), Theme.S(48));
-            accentRow.Anchor = _presets.Anchor;
             accentCard.Controls.Add(accentRow);
-            _accent.Location = new Point(0, Theme.S(5));
-            var rgbBtn = new DarkButton { Text = I18n.T("Cor RGB…"), Glyph = "" };
-            // largura pelo texto no idioma atual (sem cortar "Cor RGB…")
-            rgbBtn.SetBounds(_accent.Right + Theme.S(10), Theme.S(10), Math.Max(Theme.S(106), TextRenderer.MeasureText(rgbBtn.Text, Theme.Ui).Width + Theme.S(52)), Theme.S(34));
+            var rgbBtn = new DarkButton { Text = I18n.T("Cor RGB…"), Glyph = "\uE790" };
             var systemColor = new DarkButton { Text = I18n.T("Cor do Windows") };
-            int systemWidth = TextRenderer.MeasureText(systemColor.Text, Theme.Ui).Width + Theme.S(32);
             systemColor.Click += (o, e) => _accent.Selected = 1;
             rgbBtn.Click += (o, e) => pickRgb();
             accentRow.Controls.AddRange(new Control[] { _accent, systemColor, rgbBtn });
-            int rgbWidth = rgbBtn.Width;
-            int swatchWidth = Theme.S(282);
-            int accentGap = Theme.S(10);
-            _autoHeight[accentCard] = width => width >= Theme.S(20) + swatchWidth + 2 * accentGap + systemWidth + rgbWidth
-                ? Theme.S(90) : Theme.S(122);
-            Action arrangeAccent = () =>
-            {
-                bool inline = accentRow.ClientSize.Width >= swatchWidth + 2 * accentGap + systemWidth + rgbWidth;
-                accentRow.Height = inline ? Theme.S(48) : Theme.S(80);
-                int slotGap = Theme.S(6);
-                int swatchSize = Math.Max(Theme.S(12), Math.Min(Theme.S(30),
-                    (accentRow.ClientSize.Width - slotGap * (_accent.Colors.Length - 1)) / _accent.Colors.Length));
-                _accent.Size = new Size(swatchSize * _accent.Colors.Length + slotGap * (_accent.Colors.Length - 1), swatchSize);
-                rgbBtn.Location = inline ? new Point(_accent.Right + accentGap, Theme.S(3))
-                    : new Point(0, Theme.S(42));
-                systemColor.SetBounds(rgbBtn.Right + accentGap, rgbBtn.Top, systemWidth, rgbBtn.Height);
-            };
-            accentRow.SizeChanged += (sender, args) => arrangeAccent();
-            accentCard.Height = _autoHeight[accentCard](accentCard.Width);
-            arrangeAccent();
             Action<int> activatePreset = index =>
             {
                 Theme.Preset = index;
@@ -96,7 +76,6 @@ namespace ClclModerno
             };
             _presets.Changed += activatePreset;
             activatePreset(s.ThemePreset);
-            y = accentCard.Bottom + Theme.S(10);
 
             _density.Options = I18n.TA(new[] { "Cartões", "Lista compacta" });
             _density.Selected = s.Compact ? 1 : 0;
@@ -107,27 +86,67 @@ namespace ClclModerno
             _anims.Checked = s.Animations;
             _preview.Checked = s.ShowPreview;
 
-            var material = SettingsCard(pg, y, Theme.S(128));
-            CardLabel(material, "Material da janela", 12);
-            _acrylic.SetBounds(Theme.S(12), Theme.S(36), Math.Max(1, material.Width - Theme.S(24)), Theme.S(80));
-            _acrylic.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            material.Controls.Add(_acrylic);
-
-            var historyStyle = SettingsCard(pg, material.Bottom + Theme.S(10), Theme.S(115));
-            CardLabel(historyStyle, "Estilo do histórico", 12);
-            _density.SetBounds(Theme.S(12), Theme.S(36), Math.Max(1, Math.Min(Theme.S(420), historyStyle.Width - Theme.S(24))), Theme.S(66));
-            historyStyle.Controls.Add(_density);
-            historyStyle.SizeChanged += (sender, e) => _density.Width = Math.Max(1, Math.Min(Theme.S(420), historyStyle.Width - Theme.S(24)));
-
-            var layout = SettingsCard(pg, historyStyle.Bottom + Theme.S(10), Theme.S(88));
-            CardSwitch(layout, "Animações", _anims, 12);
-            CardSwitch(layout, "Painel de prévia", _preview, 49);
+            var materialTitle = CardLabel(accentCard, "Material da janela", 120);
+            accentCard.Controls.Add(_acrylic);
+            CardLabel(historyCard, "Estilo do histórico", 12);
+            historyCard.Controls.Add(_density);
+            CardSwitch(historyCard, "Animações", _anims, 128);
+            CardSwitch(historyCard, "Painel de prévia", _preview, 167);
 
             _tone.Colors = EmojiData.ToneColors;
             _tone.Names = I18n.TA(EmojiData.ToneNames);
-            _tone.Width = Theme.S(6 * 36);
             _tone.Selected = s.SkinTone;
-            Block(pg, layout.Bottom + Theme.S(16), "Tom de pele dos emojis", "Aplicado aos emojis de pessoas e mãos.", _tone);
+            _tone.AccessibleName = I18n.T("Tom de pele dos emojis");
+            CardLabel(historyCard, "Tom de pele dos emojis", 219);
+            historyCard.Controls.Add(_tone);
+
+            var colorDivider = new Panel { Tag = "settingDivider" };
+            var historyDivider = new Panel { Tag = "settingDivider" };
+            var toneDivider = new Panel { Tag = "settingDivider" };
+            accentCard.Controls.Add(colorDivider);
+            historyCard.Controls.AddRange(new Control[] { historyDivider, toneDivider });
+
+            Func<int, int> arrangeBody = width =>
+            {
+                int pad = Theme.S(14), gap = Theme.S(12);
+                bool split = width >= Theme.S(700);
+                int leftWidth = split ? (int)((width - gap) * .56) : width;
+                int rightWidth = split ? width - gap - leftWidth : width;
+                int colorWidth = Math.Max(1, leftWidth - 2 * pad);
+                int rightContentWidth = Math.Max(1, rightWidth - 2 * pad);
+                int swatchWidth = Math.Min(Theme.S(282), colorWidth);
+                int systemWidth = TextRenderer.MeasureText(systemColor.Text, Theme.Ui).Width + Theme.S(24);
+                int rgbWidth = TextRenderer.MeasureText(rgbBtn.Text, Theme.Ui).Width + Theme.S(44);
+                bool inline = colorWidth >= swatchWidth + systemWidth + rgbWidth + 2 * gap;
+                int buttonY = inline ? 0 : Theme.S(38);
+                int firstX = inline ? swatchWidth + gap : 0;
+                int buttonSpace = Math.Max(2, colorWidth - firstX - gap);
+                int firstWidth = Math.Min(systemWidth, Math.Max(buttonSpace / 2, buttonSpace - rgbWidth));
+                int secondWidth = Math.Min(rgbWidth, buttonSpace - firstWidth);
+                int materialY = Theme.S(36) + buttonY + Theme.S(58);
+                int leftHeight = materialY + Theme.S(200);
+                int rightHeight = Theme.S(296);
+                int sharedHeight = Math.Max(leftHeight, rightHeight);
+
+                accentCard.SetBounds(0, 0, leftWidth, split ? sharedHeight : leftHeight);
+                historyCard.SetBounds(split ? leftWidth + gap : 0, split ? 0 : leftHeight + gap,
+                    rightWidth, split ? sharedHeight : rightHeight);
+                accentRow.SetBounds(pad, Theme.S(36), colorWidth, buttonY + Theme.S(36));
+                _accent.SetBounds(0, Theme.S(3), swatchWidth, Theme.S(28));
+                systemColor.SetBounds(firstX, buttonY, firstWidth, Theme.S(34));
+                rgbBtn.SetBounds(firstX + firstWidth + gap, buttonY, secondWidth, Theme.S(34));
+                colorDivider.SetBounds(pad, materialY - Theme.S(12), colorWidth, 1);
+                materialTitle.Top = materialY;
+                _acrylic.SetBounds(pad, materialY + Theme.S(26), colorWidth, Theme.S(158));
+                _density.SetBounds(pad, Theme.S(36), rightContentWidth, Theme.S(68));
+                historyDivider.SetBounds(pad, Theme.S(115), rightContentWidth, 1);
+                toneDivider.SetBounds(pad, Theme.S(207), rightContentWidth, 1);
+                _tone.SetBounds(pad, Theme.S(249), Math.Min(Theme.S(216), rightContentWidth), Theme.S(30));
+                return split ? sharedHeight : leftHeight + gap + rightHeight;
+            };
+            body.SizeChanged += (sender, e) => arrangeBody(body.Width);
+            _autoHeight[body] = arrangeBody;
+            body.Height = arrangeBody(body.Width);
         }
     }
 }
