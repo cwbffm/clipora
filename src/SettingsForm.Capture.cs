@@ -9,22 +9,21 @@ namespace ClclModerno
         void BuildCapturePage(Settings s)
         {
             var pg = _pages[5];
-            int y = PageTitle(pg, "Captura de tela");
+            int y = PageTitle(pg, "Opções de captura", true);
             HeroBanner heroSnip;
             y = Hero(pg, y, I18n.F("{0} configurado", Settings.HotkeyToText(s.SnipMods, s.SnipKey)),
                 "Um clique captura a janela; arraste para escolher uma área e fazer anotações.", "", out heroSnip);
+            heroSnip.SummaryIcon = "\uE765";
+            heroSnip.SummarySecondIcon = "\uE896";
             _snipKey.SetValue(s.SnipMods, s.SnipKey);
             int columnsStart = y;
-            y = SectionTitle(pg, y, "Atalho de captura");
-            y = Row(pg, y, "Atalho de captura", "Clique no campo e pressione a tecla desejada.", _snipKey, Theme.S(170));
-            // botões com a mesma fonte do resto da tela e largura pelo texto (no idioma atual)
-            var buttonFont = WStyle.Font(12.5f, false);
-            var usePrt = new DarkButton { Text = I18n.T("Usar Print Screen"), Font = buttonFont };
-            usePrt.SetBounds(Theme.S(28), y, Math.Max(Theme.S(150), TextRenderer.MeasureText(usePrt.Text, buttonFont).Width + Theme.S(28)), Theme.S(34));
+            var shortcut = SettingsCard(pg, y, Theme.S(198));
+            IllustratedHeading(shortcut, "Atalho de captura", 12);
+            var editKey = new DarkButton { Glyph = "\uE70F", AccessibleName = I18n.T("Atalho de captura") };
+            editKey.Click += (sender, e) => _snipKey.Focus();
+            var usePrt = new DarkButton { Text = I18n.T("Usar Print Screen"), Glyph = "\uE91F" };
             usePrt.Click += (o, e) => _snipKey.SetValue(0, 0x2C);
-
-            var restorePrt = new DarkButton { Text = I18n.T("Restaurar no Windows"), AccessibleName = I18n.T("Restaurar Print Screen do Windows"), Font = buttonFont };
-            restorePrt.SetBounds(usePrt.Right + Theme.S(10), y, Math.Max(Theme.S(150), TextRenderer.MeasureText(restorePrt.Text, buttonFont).Width + Theme.S(28)), Theme.S(34));
+            var restorePrt = new DarkButton { Text = I18n.T("Restaurar no Windows"), Glyph = "\uECCA" };
             restorePrt.Click += (o, e) =>
             {
                 try
@@ -38,12 +37,32 @@ namespace ClclModerno
                 }
                 catch (Exception ex) { DarkDialog.Confirm(DlgOwner, I18n.F("Não foi possível restaurar: {0}", ex.Message), true); }
             };
-            y = ActionRow(pg, y, usePrt, restorePrt);
+            shortcut.Controls.AddRange(new Control[] { _snipKey, editKey, usePrt, restorePrt });
+            _snipKey.AccessibleName = I18n.T("Atalho de captura");
+            Action placeShortcut = () =>
+            {
+                int pad = Theme.S(14), width = Math.Max(1, shortcut.Width - pad * 2), editWidth = Theme.S(40);
+                int keyWidth = Math.Min(Theme.S(265), Math.Max(1, width - editWidth - pad));
+                int x = Math.Max(pad, (shortcut.Width - keyWidth - editWidth - pad) / 2);
+                _snipKey.SetBounds(x, Theme.S(49), keyWidth, Theme.S(57));
+                editKey.SetBounds(x + keyWidth + pad, Theme.S(58), editWidth, Theme.S(39));
+                usePrt.SetBounds(pad, Theme.S(118), width, Theme.S(32));
+                restorePrt.SetBounds(pad, Theme.S(154), width, Theme.S(32));
+            };
+            shortcut.SizeChanged += (sender, e) => placeShortcut();
+            placeShortcut();
+            y = shortcut.Bottom + Theme.S(8);
             _snipSave.Checked = s.SnipAutoSave;
+            Action summarize = () => heroSnip.Set(I18n.F("Atalho: {0}", Settings.HotkeyToText(_snipKey.Mods, _snipKey.Key)),
+                heroSnip.DescText, I18n.F("Salvamento automático: {0}", I18n.T(_snipSave.Checked ? "Ligado" : "Desligado")));
+            _snipSave.CheckedChanged += (sender, e) => summarize();
+            _snipKey.ValueChanged += (sender, e) => summarize();
+            _rebindLang.Add(summarize);
+            summarize();
             y = Row(pg, y, "Salvar automaticamente", "Além de copiar, guarda cada captura como PNG na pasta abaixo.", _snipSave, 0);
             _snipFolder = string.IsNullOrEmpty(s.CaptureFolder) ? SnipService.DefaultFolder : s.CaptureFolder;
             var captureFolder = SettingsCard(pg, y + Theme.S(6), Theme.S(80));
-            CardLabel(captureFolder, "Pasta de salvamento", 10);
+            IllustratedHeading(captureFolder, "Pasta de salvamento", 10);
             var sfl = MakeLabel(_snipFolder, Theme.Small, "desktopCardSub");
             sfl.AutoEllipsis = true;
             var sfb = new DarkButton { Text = I18n.T("Escolher pasta…"), Glyph = Theme.GFolder };
@@ -64,35 +83,50 @@ namespace ClclModerno
             captureFolder.SizeChanged += (sender, e) => placeFolder();
             placeFolder();
             y = captureFolder.Bottom + Theme.S(16);
-            var how = MakeLabel(I18n.T("Na captura: arraste para selecionar · um clique captura a janela realçada · F = tela inteira · C = copiar a cor · alças movem e redimensionam · ferramentas ao lado da seleção (lápis, linha, seta, retângulo, elipse, marca-texto, texto, numeração, pixelar, borracha, cores) · roda do mouse = espessura · Ctrl+Z desfaz · Ctrl+Y refaz · Enter/Ctrl+C copia · Ctrl+S salva · P fixa na tela · Esc cancela.\n\nCom o Print Screen como atalho, o Clipora assume a tecla no lugar do Windows (mesmo minimizado na bandeja). Ao sair do Clipora, o Print Screen volta para o Windows."), Theme.Small, "faint");
+            string guideText = I18n.T("Na captura: arraste para selecionar · um clique captura a janela realçada · F = tela inteira · C = copiar a cor · alças movem e redimensionam · ferramentas ao lado da seleção (lápis, linha, seta, retângulo, elipse, marca-texto, texto, numeração, pixelar, borracha, cores) · roda do mouse = espessura · Ctrl+Z desfaz · Ctrl+Y refaz · Enter/Ctrl+C copia · Ctrl+S salva · P fixa na tela · Esc cancela.\n\nCom o Print Screen como atalho, o Clipora assume a tecla no lugar do Windows (mesmo minimizado na bandeja). Ao sair do Clipora, o Print Screen volta para o Windows.");
             int guideStart = y;
-            y = SectionTitle(pg, y, "Como usar a captura");
-            var diagram = SettingsCard(pg, y, Theme.S(142));
-            diagram.AccessibleName = I18n.T("Como usar a captura");
-            diagram.Paint += (sender, e) =>
+            var diagram = SettingsCard(pg, y, Theme.S(356));
+            IllustratedHeading(diagram, "Como usar a captura", 12);
+            diagram.Paint += (sender, e) => PaintCaptureSample(e.Graphics,
+                new Rectangle(Theme.S(14), Theme.S(48), Math.Max(1, diagram.Width - Theme.S(28)), diagram.Height - Theme.S(64)));
+            var guide = new ToolTip { AutoPopDelay = 18000 };
+            diagram.AccessibleDescription = guideText;
+            guide.SetToolTip(diagram, guideText);
+            Disposed += (sender, e) => guide.Dispose();
+            SettingsColumns(pg, columnsStart, guideStart, int.MaxValue, false);
+        }
+
+        static void PaintCaptureSample(Graphics g, Rectangle scene)
+        {
+            PaintSettingsScene(g, scene, (canvas, bounds) =>
             {
-                var g = e.Graphics;
-                int width = Math.Min(Theme.S(300), diagram.Width - Theme.S(32));
-                if (width < Theme.S(96)) return;
-                int x = (diagram.Width - width) / 2;
-                var bounds = new Rectangle(x, Theme.S(14), width, Theme.S(112));
-                Theme.Smooth(g);
-                Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, bounds, Theme.Sf(9));
-                var selection = new Rectangle(x + Theme.S(18), Theme.S(28), width - Theme.S(36), Theme.S(50));
-                using (var outline = new Pen(Theme.Accent, Theme.Sf(1.5f)))
+                var selection = Rectangle.FromLTRB(bounds.X + bounds.Width / 8, bounds.Y + bounds.Height / 6,
+                    bounds.Right - bounds.Width / 8, bounds.Y + bounds.Height * 2 / 3);
+                using (var outline = new Pen(Theme.Accent, Theme.Sf(2)))
                 {
                     outline.DashStyle = System.Drawing.Drawing2D.DashStyle.Dash;
-                    g.DrawRectangle(outline, selection);
+                    canvas.DrawRectangle(outline, selection);
                 }
-                foreach (var pt in new[] { selection.Location, new Point(selection.Right, selection.Top),
-                    new Point(selection.Left, selection.Bottom), new Point(selection.Right, selection.Bottom) })
-                    g.FillRectangle(Theme.BrushOf(Theme.Accent), pt.X - Theme.S(3), pt.Y - Theme.S(3), Theme.S(6), Theme.S(6));
-                string[] tools = { "\uE70F", "\uE72D", "\uE8EF", "\uE8C8" };
+                int handle = Theme.S(10);
+                foreach (int x in new[] { selection.Left, selection.Left + selection.Width / 2, selection.Right })
+                    foreach (int y in new[] { selection.Top, selection.Top + selection.Height / 2, selection.Bottom })
+                    {
+                        if (x == selection.Left + selection.Width / 2 && y == selection.Top + selection.Height / 2) continue;
+                        Theme.FillAndDrawRound(canvas, Theme.Accent, Theme.OnAccent,
+                            new Rectangle(x - handle / 2, y - handle / 2, handle, handle), Theme.Sf(2), 2f);
+                    }
+                string[] tools = { "\uE762", "\uE70F", "\uE91A", "\uEA3A", "\uE89F", "\uE8D2", "\uE790", "\uE74E" };
+                int step = Math.Min(Theme.S(36), Math.Max(1, (bounds.Width - Theme.S(28)) / tools.Length));
+                int w = step * tools.Length, x0 = bounds.X + (bounds.Width - w) / 2;
+                int y0 = bounds.Y + bounds.Height * 3 / 4, h = Theme.S(38);
+                Theme.FillAndDrawRound(canvas, Theme.Surface, Theme.Border,
+                    new Rectangle(x0, y0, w, h), Theme.Sf(9));
+                Theme.FillAndDrawRound(canvas, Theme.Selected, Theme.Accent,
+                    new Rectangle(x0 + 2, y0 + 3, Math.Max(1, step - 4), h - 6), Theme.Sf(6));
                 for (int i = 0; i < tools.Length; i++)
-                    Theme.Glyph(g, tools[i], new Rectangle(x + width / 2 + Theme.S((i - 2) * 24), Theme.S(87), Theme.S(24), Theme.S(25)), Theme.SubText);
-            };
-            SettingsNotice(pg, diagram.Bottom + Theme.S(6), how);
-            SettingsColumns(pg, columnsStart, guideStart, int.MaxValue);
+                    Theme.Glyph(canvas, tools[i], new Rectangle(x0 + i * step, y0, step, h),
+                        i == 0 || i == tools.Length - 1 ? Theme.AccentText : Theme.Text);
+            });
         }
     }
 }

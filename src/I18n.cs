@@ -189,6 +189,17 @@ namespace ClclModerno
             A("Vermelho", null, "Red", "Rojo", "Rouge", "Rot", "Rosso", "红色", "レッド", "Красный");
             A("Ciano", null, "Cyan", "Cian", "Cyan", "Cyan", "Ciano", "青色", "シアン", "Голубой");
             A("Amarelo", null, "Yellow", "Amarillo", "Jaune", "Gelb", "Giallo", "黄色", "イエロー", "Жёлтый");
+            A("Atalho ativo: {0}", null, "Active shortcut: {0}", "Atajo activo: {0}", "Raccourci actif : {0}", "Aktives Kürzel: {0}", "Scorciatoia attiva: {0}", "当前快捷键：{0}", "現在のショートカット: {0}", "Активная клавиша: {0}");
+            A("Limite: {0} itens", null, "Limit: {0} items", "Límite: {0} elementos", "Limite : {0} éléments", "Limit: {0} Einträge", "Limite: {0} elementi", "限制：{0} 项", "上限: {0} 件", "Лимит: {0}");
+            A("Tema ativo: {0}", null, "Active theme: {0}", "Tema activo: {0}", "Thème actif : {0}", "Aktives Design: {0}", "Tema attivo: {0}", "当前主题：{0}", "現在のテーマ: {0}", "Активная тема: {0}");
+            A("Material: {0}", null, "Material: {0}", "Material: {0}", "Matériau : {0}", "Material: {0}", "Materiale: {0}", "材质：{0}", "素材: {0}", "Материал: {0}");
+            A("Atalho: {0}", null, "Shortcut: {0}", "Atajo: {0}", "Raccourci : {0}", "Kürzel: {0}", "Scorciatoia: {0}", "快捷键：{0}", "ショートカット: {0}", "Клавиша: {0}");
+            A("Salvamento automático: {0}", "Gravação automática: {0}", "Auto-save: {0}", "Guardado automático: {0}", "Enregistrement automatique : {0}", "Automatisches Speichern: {0}", "Salvataggio automatico: {0}", "自动保存：{0}", "自動保存: {0}", "Автосохранение: {0}");
+            A("Ligado", null, "On", "Activado", "Activé", "Ein", "Attivo", "开启", "オン", "Вкл.");
+            A("Copiar último item", "Copiar último item", "Copy last item", "Copiar último elemento", "Copier le dernier élément", "Letzten Eintrag kopieren", "Copia ultimo elemento", "复制上一项", "最後の項目をコピー", "Копировать последний элемент");
+            A("{0} modelos", null, "{0} snippets", "{0} plantillas", "{0} modèles", "{0} Vorlagen", "{0} modelli", "{0} 个模板", "{0} 個のテンプレート", "Шаблоны: {0}");
+            A("{0} pastas", null, "{0} folders", "{0} carpetas", "{0} dossiers", "{0} Ordner", "{0} cartelle", "{0} 个文件夹", "{0} 個のフォルダー", "Папки: {0}");
+            A("Compatível com arquivos CLCL (.dat)", "Compatível com ficheiros CLCL (.dat)", "Supports CLCL files (.dat)", "Compatible con archivos CLCL (.dat)", "Compatible avec les fichiers CLCL (.dat)", "Unterstützt CLCL-Dateien (.dat)", "Compatibile con file CLCL (.dat)", "支持 CLCL 文件 (.dat)", "CLCL ファイル (.dat) に対応", "Поддерживает файлы CLCL (.dat)");
             A("Opções de captura", "Opções de captura", "Capture options", "Opciones de captura", "Options de capture", "Aufnahmeoptionen", "Opzioni di cattura", "截图选项", "キャプチャオプション", "Настройки захвата");
             A("Área de trabalho", "Área de trabalho", "Workspace", "Espacio de trabajo", "Espace de travail", "Arbeitsbereich", "Area di lavoro", "工作区", "ワークスペース", "Рабочая область");
             A("Voltar", null, "Back", "Volver", "Retour", "Zurück", "Indietro", "返回", "戻る", "Назад");

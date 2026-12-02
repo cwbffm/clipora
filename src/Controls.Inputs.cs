@@ -311,13 +311,14 @@ namespace ClclModerno
         protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
         protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
         public int Selected { get { return _sel; } set { if (value != _sel) { _sel = value; Invalidate(); if (Changed != null) Changed(value); } } }
-        int ColumnsFor(int width) { return Math.Max(1, Math.Min(4, width / Theme.S(106))); }
+        public int PreviewHeight = 46;
+        int ColumnsFor(int width) { return Math.Max(1, Math.Min(Choices.Length, width / Theme.S(106))); }
 
         public int HeightFor(int width)
         {
             if (Choices == null) return 0;
             int columns = ColumnsFor(width);
-            return (Choices.Length + columns - 1) / columns * Theme.S(88);
+            return (Choices.Length + columns - 1) / columns * Theme.S(PreviewHeight + 42);
         }
 
         void Arrange()
@@ -328,7 +329,7 @@ namespace ClclModerno
             int columns = ColumnsFor(Width);
             int width = Math.Max(1, (Width - gap * (columns - 1)) / columns);
             for (int i = 0; i < Choices.Length; i++)
-                _r.Add(new Rectangle(i % columns * (width + gap), i / columns * Theme.S(88), width, Theme.S(81)));
+                _r.Add(new Rectangle(i % columns * (width + gap), i / columns * Theme.S(PreviewHeight + 42), width, Theme.S(PreviewHeight + 35)));
         }
         protected override void OnResize(EventArgs e) { base.OnResize(e); Arrange(); Invalidate(); }
         protected override void OnMouseMove(MouseEventArgs e) { int h = _r.FindIndex(r => r.Contains(e.Location)); if (h != _hover) { _hover = h; Invalidate(); } }
@@ -345,15 +346,21 @@ namespace ClclModerno
                 var r = _r[i];
                 int preset = Choices[i];
                 bool sel = preset == _sel;
-                var mini = new Rectangle(r.X + Theme.S(6), r.Y + Theme.S(6), r.Width - Theme.S(12), Theme.S(46));
+                var mini = new Rectangle(r.X + Theme.S(6), r.Y + Theme.S(6), r.Width - Theme.S(12), Theme.S(PreviewHeight));
                 if (mini.Width < Theme.S(34)) continue;
                 Theme.FillAndDrawRound(g, sel ? Theme.Selected : (i == _hover ? Theme.Hover : Theme.Surface), sel ? Theme.Accent : Theme.Border, r, Theme.Sf(10), sel ? Theme.Sf(1.8f) : 1f);
                 if (preset == Theme.DefaultPreset)
                 {
-                    int gap = Theme.S(3);
-                    int width = (mini.Width - gap) / 2;
-                    DrawPreview(g, new Rectangle(mini.X, mini.Y, width, mini.Height), 3);
-                    DrawPreview(g, new Rectangle(mini.X + width + gap, mini.Y, mini.Width - width - gap, mini.Height), 2);
+                    DrawPreview(g, mini, 2);
+                    var state = g.Save();
+                    using (var lit = new System.Drawing.Drawing2D.GraphicsPath())
+                    {
+                        lit.AddPolygon(new[] { mini.Location, new Point(mini.X + mini.Width * 3 / 4, mini.Y),
+                            new Point(mini.X + mini.Width / 3, mini.Bottom), new Point(mini.Left, mini.Bottom) });
+                        g.SetClip(lit, System.Drawing.Drawing2D.CombineMode.Intersect);
+                        DrawPreview(g, mini, 3);
+                    }
+                    g.Restore(state);
                 }
                 else DrawPreview(g, mini, preset);
 
@@ -382,22 +389,23 @@ namespace ClclModerno
             Theme.FillAndDrawRound(g, bg, bd, mini, Theme.Sf(6), 1f);
 
             // mini sidebar esquerda + área principal fiel ao layout do Clipora
+            Func<int, int> sy = n => n * mini.Height / 46;
             int sideW = Math.Max(Theme.S(20), mini.Width / 4);
             var sideR = new RectangleF(mini.X + 1, mini.Y + 1, sideW, mini.Height - 2);
             Theme.FillRound(g, sf, sideR, Theme.Sf(5));
             g.DrawLine(Theme.PenOf(bd), mini.X + sideW, mini.Y + 1, mini.X + sideW, mini.Bottom - 1);
-            Theme.FillRound(g, ac, new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(8), sideW - Theme.S(8), Theme.S(4)), Theme.Sf(2));
-            Theme.FillRound(g, Color.FromArgb(95, tx), new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(16), sideW - Theme.S(10), Theme.S(3)), Theme.Sf(1.5f));
-            Theme.FillRound(g, Color.FromArgb(70, tx), new RectangleF(mini.X + Theme.S(4), mini.Y + Theme.S(23), sideW - Theme.S(9), Theme.S(3)), Theme.Sf(1.5f));
+            Theme.FillRound(g, ac, new RectangleF(mini.X + Theme.S(4), mini.Y + sy(8), sideW - Theme.S(8), Theme.S(4)), Theme.Sf(2));
+            Theme.FillRound(g, Color.FromArgb(95, tx), new RectangleF(mini.X + Theme.S(4), mini.Y + sy(16), sideW - Theme.S(10), Theme.S(3)), Theme.Sf(1.5f));
+            Theme.FillRound(g, Color.FromArgb(70, tx), new RectangleF(mini.X + Theme.S(4), mini.Y + sy(23), sideW - Theme.S(9), Theme.S(3)), Theme.Sf(1.5f));
 
             int rx = mini.X + sideW + Theme.S(5), rw = Math.Max(Theme.S(12), mini.Right - rx - Theme.S(5));
-            Theme.FillAndDrawRound(g, sf, bd, new RectangleF(rx, mini.Y + Theme.S(5), rw, Theme.S(8)), Theme.Sf(3), 1f);
-            var selRow = new RectangleF(rx, mini.Y + Theme.S(17), rw, Theme.S(11));
+            Theme.FillAndDrawRound(g, sf, bd, new RectangleF(rx, mini.Y + sy(5), rw, Theme.S(8)), Theme.Sf(3), 1f);
+            var selRow = new RectangleF(rx, mini.Y + sy(17), rw, Theme.S(11));
             Theme.FillRound(g, Theme.Blend(bg, ac, 0.26f), selRow, Theme.Sf(3));
             Theme.FillRound(g, ac, new RectangleF(selRow.X + 1, selRow.Y + Theme.S(2), Theme.Sf(2.2f), selRow.Height - Theme.S(4)), Theme.Sf(1));
             Theme.FillRound(g, Color.FromArgb(185, tx), new RectangleF(selRow.X + Theme.S(6), selRow.Y + Theme.S(4), Math.Max(Theme.S(8), rw * 0.52f), Theme.S(3)), Theme.Sf(1.5f));
-            Theme.FillRound(g, sf, new RectangleF(rx, mini.Y + Theme.S(31), rw, Theme.S(9)), Theme.Sf(3));
-            Theme.FillRound(g, Color.FromArgb(110, tx), new RectangleF(rx + Theme.S(5), mini.Y + Theme.S(34), Math.Max(Theme.S(8), rw * 0.42f), Theme.S(3)), Theme.Sf(1.5f));
+            Theme.FillRound(g, sf, new RectangleF(rx, mini.Y + sy(31), rw, Theme.S(9)), Theme.Sf(3));
+            Theme.FillRound(g, Color.FromArgb(110, tx), new RectangleF(rx + Theme.S(5), mini.Y + sy(34), Math.Max(Theme.S(8), rw * 0.42f), Theme.S(3)), Theme.Sf(1.5f));
         }
     }
 
@@ -453,7 +461,7 @@ namespace ClclModerno
     /// <summary>Botão arredondado.</summary>
     internal class DarkButton : PaintedControl
     {
-        public bool Primary, Danger;
+        public bool Primary, Danger, AccentOutline;
         /// <summary>Estilo da janela principal: principal em degradê do destaque, secundário translúcido com borda fina.</summary>
         public bool DesignStyle;
         public string Glyph;
@@ -530,7 +538,8 @@ namespace ClclModerno
             Color bg = !Enabled ? Theme.Surface2 : Primary ? (_hover ? Theme.Accent : Theme.AccentDim) : (_hover ? Theme.Hover : Theme.Surface);
             if (Enabled && _down) bg = Theme.Blend(bg, Theme.IsDark ? Color.Black : Color.Gray, 0.12f);
             Theme.FillRound(g, bg, r, Theme.Sf(8));
-            if (!Primary) Theme.DrawRound(g, _hover && Enabled ? Color.FromArgb(145, Danger ? Theme.Danger : Theme.Accent) : Theme.Border, r, Theme.Sf(8));
+            if (!Primary) Theme.DrawRound(g, AccentOutline && Enabled ? Theme.Accent : _hover && Enabled
+                ? Color.FromArgb(145, Danger ? Theme.Danger : Theme.Accent) : Theme.Border, r, Theme.Sf(8));
             Color ink = !Enabled ? Theme.Disabled : Danger ? Theme.Danger : (Primary ? Theme.OnAccent : Theme.Text);
             if (string.IsNullOrEmpty(Glyph)) TextRenderer.DrawText(g, Text, Font, Rectangle.Inflate(ClientRectangle, -Theme.S(4), 0), ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
             else if (string.IsNullOrEmpty(Text) || Width < Theme.S(64)) Theme.Glyph(g, Glyph, ClientRectangle, ink);
@@ -659,8 +668,8 @@ namespace ClclModerno
         public bool Vertical { get; set; }
         public string[] Options = new string[0];
         public string[] Glyphs = null;
-        public string[] TileGlyphs;
         public bool ShowMaterialTiles;
+        public bool RadioTiles, HistoryTiles;
         int _sel, _hover = -1;
         readonly ToolTip _tip = new ToolTip();
         public event Action<int> Changed;
@@ -760,7 +769,7 @@ namespace ClclModerno
                 }
                 return;
             }
-            if (ShowMaterialTiles || TileGlyphs != null)
+            if (RadioTiles || HistoryTiles || ShowMaterialTiles)
             {
                 for (int i = 0; i < Options.Length; i++)
                 {
@@ -773,12 +782,23 @@ namespace ClclModerno
                     if (sample.Width > 0 && sample.Height > 0)
                     {
                         if (ShowMaterialTiles)
+                            SettingsForm.PaintMaterialSample(g, sample, i);
+                        else if (HistoryTiles)
+                            PaintHistoryStyle(g, sample, i);
+                    }
+                    if (RadioTiles || HistoryTiles)
+                    {
+                        int size = Theme.S(12);
+                        int cx = r.X + Theme.S(12);
+                        int cy = RadioTiles ? r.Top + (r.Height - size) / 2 : r.Bottom - Theme.S(18);
+                        g.DrawEllipse(Theme.PenOf(selected ? Theme.Accent : Theme.SubText), cx, cy, size, size);
+                        if (selected) g.FillEllipse(Theme.BrushOf(Theme.Accent), cx + Theme.S(3), cy + Theme.S(3), Theme.S(6), Theme.S(6));
+                        if (RadioTiles)
                         {
-                            Color tint = Theme.Blend(Theme.Surface, Theme.Accent, i * .15f);
-                            using (var brush = new System.Drawing.Drawing2D.LinearGradientBrush(sample, Theme.Surface2, tint, 28f))
-                            using (var shape = Theme.Round(sample, Theme.Sf(6))) g.FillPath(brush, shape);
+                            Theme.Text1(g, Options[i], Theme.Ui, Theme.Text,
+                                new Rectangle(cx + size + Theme.S(5), r.Y, Math.Max(1, r.Right - cx - size - Theme.S(8)), r.Height));
+                            continue;
                         }
-                        else Theme.Glyph(g, TileGlyphs[i], sample, selected ? Theme.AccentText : Theme.SubText);
                     }
                     Theme.Text1(g, Options[i], selected ? Theme.UiBold : Theme.Ui, selected ? Theme.AccentText : Theme.Text,
                         new Rectangle(r.X, r.Bottom - Theme.S(23), r.Width, Theme.S(21)), TextFormatFlags.HorizontalCenter);
@@ -800,12 +820,27 @@ namespace ClclModerno
                     TextRenderer.DrawText(g, Options[i], sel ? Theme.UiBold : Theme.Ui, r, !Enabled ? Theme.Disabled : Underline ? (sel ? EmojiPanel.Ink : EmojiPanel.Muted) : sel ? Theme.Text : Theme.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             }
         }
+        static void PaintHistoryStyle(Graphics g, Rectangle sample, int style)
+        {
+            int width = Math.Min(sample.Width, Theme.S(122));
+            int x = sample.X + (sample.Width - width) / 2;
+            int height = Math.Max(1, (sample.Height - Theme.S(10)) / 3);
+            for (int line = 0; line < 3; line++)
+            {
+                int y = sample.Y + line * (height + Theme.S(4));
+                if (style == 0)
+                    Theme.FillRound(g, Theme.Surface2, new Rectangle(x, y, width, height), Theme.Sf(4));
+                g.FillEllipse(Theme.BrushOf(Theme.Faint), x + Theme.S(6), y + height / 2 - Theme.S(2), Theme.S(4), Theme.S(4));
+                Theme.FillRound(g, Theme.SubText, new RectangleF(x + Theme.S(18), y + height / 2f - 1, Math.Max(1, width * .65f), Theme.Sf(3)), Theme.Sf(1.5f));
+            }
+        }
     }
 
     /// <summary>Linha de bolinhas de cor (cor de destaque, tom de pele).</summary>
     internal class SwatchPicker : PaintedControl
     {
         public bool Vertical = false;
+        public bool SquareSwatches;
         public Color[] Colors = new Color[0];
         public string[] Names = new string[0];
         public string Label = "";
@@ -871,6 +906,19 @@ namespace ClclModerno
             for (int i = 0; i < Colors.Length; i++)
             {
                 var r = Slot(i);
+                if (SquareSwatches)
+                {
+                    Color color = Colors[i].IsEmpty ? Theme.Accent : Colors[i];
+                    var tile = Rectangle.Inflate(r, -2, -2);
+                    Theme.FillAndDrawRound(g, color, i == _sel ? Theme.Accent : Theme.Border, tile, Theme.Sf(7), i == _sel ? 2f : 1f);
+                    if (i == _sel)
+                    {
+                        Color ink = Theme.Contrast(color, Color.White) >= 4.5 ? Color.White : Color.Black;
+                        Theme.Glyph(g, "\uE73E", tile, ink);
+                        Theme.DrawRound(g, Theme.Accent, r, Theme.Sf(8), 2f);
+                    }
+                    continue;
+                }
                 if (Enabled && i == _sel) using (var p = new Pen(Theme.Accent, Theme.Sf(2))) g.DrawEllipse(p, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3);
                 else if (i == _hover) using (var p = new Pen(Theme.Border, Theme.Sf(2))) g.DrawEllipse(p, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3);
                 int inset = Theme.S(5);
@@ -893,6 +941,7 @@ namespace ClclModerno
     internal class HotkeyBox : PaintedControl
     {
         public int Mods, Key;
+        public bool ShowKeycaps;
         public event EventHandler ValueChanged;
         /// <summary>true quando algum campo de atalho está sendo editado.</summary>
         public static event Action<bool> EditingChanged;
@@ -917,6 +966,24 @@ namespace ClclModerno
             var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
             Theme.FillAndDrawRound(g, Focused ? Theme.Selected : Theme.Surface,
                 Focused ? Theme.Accent : Theme.Border, r, Theme.Sf(8));
+            if (ShowKeycaps && Key != 0 && Text == Settings.HotkeyToText(Mods, Key))
+            {
+                string[] keys = Text.Split(new[] { '+' }, StringSplitOptions.RemoveEmptyEntries);
+                int x = Theme.S(9);
+                int capHeight = Math.Min(Theme.S(31), Height - Theme.S(8));
+                foreach (string key in keys)
+                {
+                    int capWidth = Math.Max(Theme.S(36), TextRenderer.MeasureText(key, Theme.Ui).Width + Theme.S(16));
+                    if (x + capWidth > Width - Theme.S(8)) break;
+                    if (x > Theme.S(9))
+                        Theme.Text1(g, "+", Theme.Ui, Theme.SubText, new Rectangle(x - Theme.S(17), 0, Theme.S(16), Height));
+                    var cap = new Rectangle(x, (Height - capHeight) / 2, capWidth, capHeight);
+                    Theme.FillAndDrawRound(g, Theme.Surface2, Theme.Border, cap, Theme.Sf(6));
+                    Theme.Text1(g, key, Theme.Ui, Theme.Text, cap, TextFormatFlags.HorizontalCenter);
+                    x += capWidth + Theme.S(20);
+                }
+                return;
+            }
             Theme.Text1(g, Text, Theme.Ui, Enabled ? Theme.Text : Theme.Disabled,
                 new Rectangle(Theme.S(10), 0, Math.Max(1, Width - Theme.S(20)), Height), TextFormatFlags.HorizontalCenter);
         }

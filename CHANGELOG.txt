@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.124
+--------------
+• Menu rápido, Aparência, Opções de captura e Modelos e pastas foram redesenhados com resumos compactos, cartões e prévias ilustradas que acompanham o tema.
+
 Versão 1.0.123
 --------------
 • Aparência exibe cartões maiores de Estilo do histórico ao lado do Tema. Menu rápido traz cartões de atalho e limite de itens, com prévia numerada do Alt+C.

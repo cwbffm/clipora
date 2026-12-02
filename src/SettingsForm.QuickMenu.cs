@@ -9,10 +9,12 @@ namespace ClclModerno
         void BuildQuickMenuPage(Settings s)
         {
             var pg = _pages[2];
-            int y = PageTitle(pg, "Menu rápido");
+            int y = PageTitle(pg, "Menu rápido", true);
             HeroBanner heroQuick;
             y = Hero(pg, y, I18n.F("{0} visíveis · até {1} itens", QuickMenu.VisibleOf(s), QuickMenu.ItemsOf(s)),
                 "Itens extras entram automaticamente no submenu lateral “Mais histórico ›”.", s.HotkeyText, out heroQuick);
+            heroQuick.SummaryIcon = "\uE945";
+            heroQuick.SummarySecondIcon = "templates";
 
             var preset = new ThemeChoice();
             string[] presetKeys = { "Alt+C (padrão)", "Ctrl+Shift+V", "Alt+V", "Personalizado" };
@@ -32,7 +34,9 @@ namespace ClclModerno
             };
             _mHotkey.SetValue(s.HotkeyMods, s.HotkeyKey);
             preset.SelectedIndex = matchHotPreset(s.HotkeyMods, s.HotkeyKey);
-            var hotStatus = MakeLabel("", Theme.Small, "sub");
+            var hotStatus = MakeLabel("", Theme.Small, "desktopCardSub");
+            Action refreshSummary = () => heroQuick.Set(I18n.F("Atalho ativo: {0}", Settings.HotkeyToText(_mHotkey.Mods, _mHotkey.Key)),
+                heroQuick.DescText, I18n.F("Limite: {0} itens", (int)_mItems.Value));
             bool syncingHot = false;
             Action<int, int> syncAllHotkeys = (mods, key) =>
             {
@@ -46,11 +50,11 @@ namespace ClclModerno
                     string hkTxt = Settings.HotkeyToText(mods, key);
                     _activeHk = hkTxt;
                     if (_syncAboutClip != null) _syncAboutClip();
-                    heroQuick.Set(heroQuick.TitleText, heroQuick.DescText, hkTxt);
+                    refreshSummary();
                     _heroGeral.Set(_heroGeral.TitleText, I18n.F("Atalho principal: {0} · Janela completa: {1}", hkTxt, Settings.HotkeyToText(_fullKey.Mods, _fullKey.Key)), hkTxt);
                     string conflict = HotkeyConflict(mods, key);
                     if (conflict != null) { hotStatus.Tag = "statusErr"; hotStatus.Text = I18n.F("⚠ Conflito com: {0}. Escolha outra combinação.", conflict); hotStatus.ForeColor = Theme.Danger; }
-                    else { hotStatus.Tag = "statusOk"; hotStatus.Text = I18n.F("✓ Atalho “{0}” livre (sem conflito com outros comandos do Clipora).", hkTxt); hotStatus.ForeColor = Theme.AccentText; }
+                    else { hotStatus.Text = ""; }
                 }
                 finally { syncingHot = false; }
             };
@@ -74,18 +78,19 @@ namespace ClclModerno
             var shortcutCard = SettingsCard(controls, 0, Theme.S(216));
             var itemsCard = SettingsCard(controls, 0, Theme.S(216));
             shortcutCard.Anchor = itemsCard.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-            CardLabel(shortcutCard, "Atalho de abertura", 12);
+            IllustratedHeading(shortcutCard, "Atalho de abertura", 12);
             var presetLabel = CardLabel(shortcutCard, "Estilo de atalho para abrir", 48);
             var customLabel = CardLabel(shortcutCard, "Tecla personalizada", 113);
+            _mHotkey.ShowKeycaps = true;
             preset.AccessibleName = presetLabel.Text;
             _mHotkey.AccessibleName = customLabel.Text;
             shortcutCard.Controls.AddRange(new Control[] { preset, _mHotkey, hotStatus });
             syncAllHotkeys(s.HotkeyMods, s.HotkeyKey);
 
-            CardLabel(itemsCard, "Itens exibidos", 12);
+            IllustratedHeading(itemsCard, "Itens exibidos", 12);
             int[] limits = { 10, 15, 20, 25, 30 };
             var limitChoices = new Segmented { Options = Array.ConvertAll(limits, n => n.ToString()),
-                TileGlyphs = new[] { "", "", "", "", "" }, Selected = -1, AccessibleName = I18n.T("Itens exibidos") };
+                RadioTiles = true, Selected = -1, AccessibleName = I18n.T("Itens exibidos") };
             var visibleLabel = CardLabel(itemsCard, "Na tela inicial", 125);
             var limitLabel = CardLabel(itemsCard, "Máximo (1 a 50)", 125);
             _mVisible.Options = new[] { "10", "20" };
@@ -101,8 +106,7 @@ namespace ClclModerno
             Action syncLimit = () =>
             {
                 limitChoices.Selected = Array.IndexOf(limits, (int)_mItems.Value);
-                heroQuick.Set(I18n.F("{0} visíveis · até {1} itens", Math.Min(_mVisible.Selected == 1 ? 20 : 10, (int)_mItems.Value), (int)_mItems.Value),
-                    heroQuick.DescText, heroQuick.BadgeText);
+                refreshSummary();
             };
             limitChoices.Changed += i => { if (i >= 0) _mItems.Value = limits[i]; };
             _mItems.ValueChanged += (sender, e) => syncLimit();
@@ -135,7 +139,7 @@ namespace ClclModerno
             controls.SizeChanged += (sender, e) => arrange(controls.Width);
             _autoHeight[controls] = arrange;
             controls.Height = arrange(controls.Width);
-            var preview = SettingsCard(pg, controls.Bottom + Theme.S(12), Theme.S(294));
+            var preview = SettingsCard(pg, controls.Bottom + Theme.S(12), Theme.S(330));
             CardLabel(preview, "Prévia do menu rápido", 10);
             preview.Paint += (sender, e) => PaintQuickMenuSample(e.Graphics, preview.Width);
 
@@ -151,24 +155,33 @@ namespace ClclModerno
             if (w < Theme.S(120)) return;
             int x = (width - w) / 2;
             Theme.Smooth(g);
-            Theme.FillAndDrawRound(g, Theme.Bg, Theme.Accent, new Rectangle(x, Theme.S(41), w, Theme.S(237)), Theme.Sf(12));
+            var glow = new Rectangle(x - Theme.S(30), Theme.S(15), w + Theme.S(60), Theme.S(307));
+            using (var outline = Theme.Round(glow, Theme.Sf(32)))
+            using (var halo = new System.Drawing.Drawing2D.PathGradientBrush(outline))
+            {
+                halo.CenterColor = Color.FromArgb(110, Theme.Accent);
+                halo.SurroundColors = new[] { Color.FromArgb(0, Theme.Accent) };
+                g.FillPath(halo, outline);
+            }
+            Theme.FillAndDrawRound(g, Theme.Bg, Theme.Accent, new Rectangle(x, Theme.S(41), w, Theme.S(260)), Theme.Sf(12));
             Theme.Glyph(g, "\uE77F", new Rectangle(x + Theme.S(11), Theme.S(47), Theme.S(30), Theme.S(30)), Theme.Accent);
             Theme.Text1(g, "Clipora", Theme.UiBold, Theme.Text, new Rectangle(x + Theme.S(51), Theme.S(47), w - Theme.S(125), Theme.S(30)));
             Theme.Glyph(g, "\uE718", new Rectangle(x + w - Theme.S(67), Theme.S(47), Theme.S(26), Theme.S(30)), Theme.SubText);
             Theme.Glyph(g, "\uE711", new Rectangle(x + w - Theme.S(36), Theme.S(47), Theme.S(26), Theme.S(30)), Theme.SubText);
 
-            string[] labels = { "Colar o item anterior", "Modelos", "Emojis", "Símbolos", "Pastas" };
+            string[] labels = { "Copiar último item", "Modelos", "Emojis", "Símbolos", "Pastas" };
             string[] icons = { Theme.GDoc, Theme.GFolder, "\uE899", "\uE8D2", Theme.GFolder };
             for (int i = 0; i < labels.Length; i++)
             {
-                var row = new Rectangle(x + Theme.S(8), Theme.S(87 + i * 36), w - Theme.S(16), Theme.S(34));
+                var row = new Rectangle(x + Theme.S(8), Theme.S(88 + i * 40), w - Theme.S(16), Theme.S(38));
                 if (i == 0) Theme.FillRound(g, Theme.Selected, row, Theme.Sf(7));
                 else g.DrawLine(Theme.PenOf(Theme.Border), row.X + Theme.S(7), row.Bottom, row.Right - Theme.S(7), row.Bottom);
-                Theme.Text1(g, (i + 1).ToString(), Theme.Small, Theme.SubText,
-                    new Rectangle(row.X + Theme.S(8), row.Y, Theme.S(22), row.Height));
-                Theme.Glyph(g, icons[i], new Rectangle(row.X + Theme.S(31), row.Y, Theme.S(26), row.Height), Theme.AccentText);
+                var number = new Rectangle(row.X + Theme.S(2), row.Y + Theme.S(2), Theme.S(34), row.Height - Theme.S(4));
+                if (i != 0) Theme.FillRound(g, Theme.Surface2, number, Theme.Sf(6));
+                Theme.Text1(g, (i + 1).ToString(), Theme.Ui, Theme.SubText, number, TextFormatFlags.HorizontalCenter);
+                Theme.Glyph(g, icons[i], new Rectangle(row.X + Theme.S(42), row.Y, Theme.S(26), row.Height), Theme.AccentText);
                 Theme.Text1(g, I18n.T(labels[i]), Theme.Ui, Theme.Text,
-                    new Rectangle(row.X + Theme.S(67), row.Y, Math.Max(1, row.Width - Theme.S(127)), row.Height));
+                    new Rectangle(row.X + Theme.S(79), row.Y, Math.Max(1, row.Width - Theme.S(127)), row.Height));
                 if (i == 0)
                     Theme.Text1(g, "Enter", Theme.Small, Theme.SubText, new Rectangle(row.Right - Theme.S(48), row.Y, Theme.S(40), row.Height));
                 else

@@ -1,5 +1,5 @@
 using System;
-using System.Linq;
+using System.Drawing;
 using System.Windows.Forms;
 
 namespace ClclModerno
@@ -9,15 +9,19 @@ namespace ClclModerno
         void BuildTemplatesPage(Settings s)
         {
             var pg = _pages[4];
-            int y = PageTitle(pg, "Modelos e pastas");
+            int y = PageTitle(pg, "Modelos e pastas", true);
             HeroBanner heroTpl;
             y = Hero(pg, y, I18n.F("{0} modelos em {1} pastas", _store.Templates.Count, _store.Folders.Count),
                 "Organize textos fixos em pastas com variáveis ({data}, {hora}, {area}) e abreviações.", s.Abbreviations ? "Abreviações" : "Modelos", out heroTpl);
+            heroTpl.SummaryIcon = "templates";
+            heroTpl.SummarySecondIcon = Theme.GFolder;
             Action refreshTemplateCount = () => heroTpl.Set(
-                I18n.F("{0} modelos em {1} pastas", _store.Templates.Count, _store.Folders.Count), heroTpl.DescText, heroTpl.BadgeText);
+                I18n.F("{0} modelos", _store.Templates.Count), heroTpl.DescText, I18n.F("{0} pastas", _store.Folders.Count));
+            refreshTemplateCount();
             _rebindLang.Add(refreshTemplateCount);
             int columnsStart = y;
-            y = SectionTitle(pg, y, "Importar e exportar");
+            var transfer = SettingsCard(pg, y, Theme.S(352));
+            IllustratedHeading(transfer, "Importar e exportar", 12);
             var exp = new DarkButton { Text = I18n.T("Exportar modelos…"), Glyph = "\uE74E" };
             var imp = new DarkButton { Text = I18n.T("Importar modelos…"), Glyph = "\uE8B5" };
             exp.SetBounds(Theme.S(28), y, Theme.S(170), Theme.S(34));
@@ -48,20 +52,29 @@ namespace ClclModerno
                         catch (Exception ex) { DarkDialog.Confirm(DlgOwner, I18n.F("Arquivo inválido: {0}", ex.Message), true); }
                     }
             };
-            y = ActionRow(pg, y, exp, imp);
-            var vars = MakeLabel(I18n.T("Use {data}, {hora} e {diasemana} para inserir a data ou a hora. Use {area} para inserir o texto copiado. No Histórico, Ctrl+S salva o item em Modelos."), Theme.Small, "desktopCardSub");
-            var variablesCard = SettingsNotice(pg, y, vars);
-            y = variablesCard.Bottom + Theme.S(12);
+            imp.AccentOutline = true;
+            var compat = CardLabel(transfer, "Compatível com arquivos CLCL (.dat)", 305);
+            compat.Tag = "desktopCardSub";
+            _rebindLang.Add(() => { exp.Text = I18n.T("Exportar modelos…"); imp.Text = I18n.T("Importar modelos…"); });
+            transfer.Controls.AddRange(new Control[] { imp, exp });
+            transfer.Paint += (sender, e) => PaintTemplateSample(e.Graphics, transfer.Width, false);
+            Action arrangeTransfer = () =>
+            {
+                int pad = Theme.S(14), width = Math.Max(1, transfer.Width - pad * 2);
+                imp.SetBounds(pad, Theme.S(201), width, Theme.S(38));
+                exp.SetBounds(pad, Theme.S(249), width, Theme.S(38));
+            };
+            transfer.SizeChanged += (sender, e) => arrangeTransfer();
+            arrangeTransfer();
             _abbr.Checked = s.Abbreviations;
-
             _syncFolder = s.SyncFolder ?? "";
-            int syncStart = y;
-            y = SectionTitle(pg, y, "Sincronização");
+            int syncStart = transfer.Bottom + Theme.S(8);
+            var sync = SettingsCard(pg, syncStart, Theme.S(352));
+            IllustratedHeading(sync, "Sincronização", 12);
+            sync.Paint += (sender, e) => PaintTemplateSample(e.Graphics, sync.Width, true);
+            var syncTitle = CardLabel(sync, "Pasta de sincronização", 203);
             var syncL = MakeLabel(_syncFolder.Length > 0 ? _syncFolder : I18n.T("(desligado)"), Theme.Small, "desktopCardSub");
             syncL.AutoEllipsis = true;
-            syncL.Height = Theme.S(26);
-            syncL.Width = Theme.S(650);
-            y = Block(pg, y, "Pasta de sincronização", "Escolha uma pasta compartilhada para usar os mesmos modelos em outro computador.", syncL);
             var pickSync = new DarkButton { Text = I18n.T("Escolher pasta…"), Glyph = Theme.GFolder };
             var offSync = new DarkButton { Text = I18n.T("Desligar") };
             var backup = new DarkButton { Text = I18n.T("Exportar backup…") };
@@ -83,10 +96,64 @@ namespace ClclModerno
             };
             offSync.Click += (o, e) => { _syncFolder = ""; syncL.Text = I18n.T("(desligado)"); SyncChanged = true; };
             backup.Click += (o, e) => _doExportBackup();
-            y = ActionRow(pg, y, pickSync, offSync, backup);
-            int abbreviationStart = y;
-            y = Row(pg, y, "Abreviações", "Digite a abreviação de um modelo (ex.: ;ass) em qualquer programa e ela vira o texto. Defina no editor do modelo.", _abbr, 0);
-            SettingsColumns(pg, columnsStart, syncStart, abbreviationStart);
+            pickSync.AccentOutline = true;
+            sync.Controls.AddRange(new Control[] { syncL, pickSync, offSync });
+            Action arrangeSync = () =>
+            {
+                int pad = Theme.S(14), gap = Theme.S(9), width = Math.Max(1, sync.Width - pad * 2);
+                int offWidth = Math.Min(Theme.S(108), width / 3);
+                syncL.SetBounds(pad, syncTitle.Bottom + Theme.S(4), width, Theme.S(27));
+                pickSync.SetBounds(pad, Theme.S(271), Math.Max(1, width - offWidth - gap), Theme.S(38));
+                offSync.SetBounds(pickSync.Right + gap, Theme.S(271), offWidth, Theme.S(38));
+            };
+            sync.SizeChanged += (sender, e) => arrangeSync();
+            arrangeSync();
+
+            int abbreviationStart = sync.Bottom + Theme.S(8);
+            var footer = SettingsCard(pg, abbreviationStart, Theme.S(75));
+            CardSwitch(footer, "Abreviações", _abbr, 19);
+            var abbrTitle = footer.Controls[footer.Controls.Count - 2];
+            _abbr.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            footer.Controls.Add(backup);
+            Action arrangeFooter = () =>
+            {
+                int pad = Theme.S(14), gap = Theme.S(12), width = Math.Max(1, footer.Width - pad * 2);
+                int buttonWidth = Math.Min(Theme.S(220), width / 2);
+                backup.SetBounds(footer.Width - pad - buttonWidth, Theme.S(18), buttonWidth, Theme.S(38));
+                _abbr.Location = new Point(Math.Max(pad, backup.Left - gap - _abbr.Width), Theme.S(24));
+                abbrTitle.Width = Math.Max(1, _abbr.Left - pad - gap);
+            };
+            footer.SizeChanged += (sender, e) => arrangeFooter();
+            arrangeFooter();
+            SettingsColumns(pg, columnsStart, syncStart, abbreviationStart, false);
+        }
+
+        static void PaintTemplateSample(Graphics g, int width, bool sync)
+        {
+            var scene = new Rectangle(Theme.S(14), Theme.S(49), Math.Max(1, width - Theme.S(28)), Theme.S(135));
+            PaintSettingsScene(g, scene, (canvas, bounds) =>
+            {
+                int x = bounds.X + bounds.Width / 2, y = bounds.Y + bounds.Height / 2;
+                int w = Math.Min(Theme.S(90), bounds.Width / 3), h = Theme.S(72);
+                if (sync)
+                {
+                    Theme.FillRound(canvas, Theme.AccentDim, new Rectangle(x - w / 2, y - h / 2, w / 2, Theme.S(22)), Theme.Sf(7));
+                    Theme.FillAndDrawRound(canvas, Theme.Accent, Theme.AccentText,
+                        new Rectangle(x - w / 2, y - h / 3, w, h * 2 / 3), Theme.Sf(8));
+                }
+                else
+                {
+                    Theme.FillAndDrawRound(canvas, Theme.Blend(Theme.Text, Theme.Surface, .23f), Theme.Border,
+                        new Rectangle(x - w * 2 / 3, y - h / 2, w, h), Theme.Sf(10));
+                    Theme.FillAndDrawRound(canvas, Theme.Surface2, Theme.SubText,
+                        new Rectangle(x - w / 6, y - h / 3, w, h), Theme.Sf(10));
+                    for (int i = 0; i < 3; i++)
+                        Theme.FillRound(canvas, Theme.Faint, new Rectangle(x, y - Theme.S(12) + i * Theme.S(13), w / 2, Theme.S(4)), Theme.Sf(2));
+                }
+                var badge = new Rectangle(x + w / 3, y + h / 8, Theme.S(38), Theme.S(38));
+                Theme.FillAndDrawRound(canvas, Theme.Selected, Theme.Accent, badge, Theme.Sf(9));
+                Theme.Glyph(canvas, sync ? "\uE72C" : "\uE896", badge, Theme.AccentText);
+            });
         }
     }
 }

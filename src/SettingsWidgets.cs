@@ -12,6 +12,7 @@ namespace ClclModerno
     internal class HeroBanner : PaintedControl
     {
         public string TitleText = "", DescText = "", BadgeText = "";
+        public string SummaryIcon, SummarySecondIcon;
         public HeroBanner() { Height = Theme.S(54); }
         public void Set(string title, string desc, string badge)
         {
@@ -47,6 +48,7 @@ namespace ClclModerno
         /// <summary>Altura para a descrição caber em até duas linhas na largura dada.</summary>
         public int PreferredHeight(int width)
         {
+            if (SummaryIcon != null) return Theme.S(45);
             return Math.Max(Theme.S(54), Theme.S(10) + Theme.S(20) + Theme.S(2) + DescHeight(width, null) + Theme.S(10));
         }
 
@@ -55,6 +57,22 @@ namespace ClclModerno
             var g = e.Graphics;
             g.Clear(Theme.Bg);
             Theme.Smooth(g);
+            if (SummaryIcon != null)
+            {
+                int first = TextRenderer.MeasureText(TitleText, Theme.Ui).Width + Theme.S(54);
+                int second = TextRenderer.MeasureText(BadgeText, Theme.Ui).Width + Theme.S(52);
+                int strip = Math.Min(Width - 1, first + second);
+                int divider = Math.Min(first, strip / 2 + Theme.S(16));
+                if (strip < Theme.S(60)) return;
+                Theme.FillAndDrawRound(g, Theme.DesktopCard, Theme.Border, new Rectangle(0, 0, strip, Height - 1), Theme.Sf(11));
+                Theme.Glyph(g, SummaryIcon, new Rectangle(Theme.S(11), 0, Theme.S(27), Height), Theme.Accent);
+                Theme.Text1(g, TitleText, Theme.Ui, Theme.Text, new Rectangle(Theme.S(42), 0, Math.Max(1, divider - Theme.S(47)), Height));
+                g.DrawLine(Theme.PenOf(Theme.Border), divider, Theme.S(9), divider, Height - Theme.S(9));
+                Theme.Glyph(g, SummarySecondIcon, new Rectangle(divider + Theme.S(8), 0, Theme.S(26), Height), Theme.Accent);
+                Theme.Text1(g, BadgeText, Theme.Ui, Theme.Text,
+                    new Rectangle(divider + Theme.S(38), 0, Math.Max(1, strip - divider - Theme.S(44)), Height));
+                return;
+            }
             var r = new RectangleF(0.5f, 0.5f, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
             Theme.FillRound(g, Theme.Blend(Theme.Bg, Theme.Surface, 0.6f), r, Theme.Sf(11));
             Theme.DrawRound(g, Theme.Blend(Theme.Bg, Theme.Border, 0.8f), r, Theme.Sf(11));

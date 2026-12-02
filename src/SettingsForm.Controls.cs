@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -11,7 +12,7 @@ namespace ClclModerno
         static void StyleNum(NumericUpDown n) { n.BorderStyle = BorderStyle.None; n.Font = Theme.Ui; n.TextAlign = HorizontalAlignment.Center; }
 
         // As mesmas colunas passam a uma pilha quando a janela fica estreita.
-        Panel SettingsColumns(Panel page, int first, int second, int end)
+        Panel SettingsColumns(Panel page, int first, int second, int end, bool frame = true)
         {
             var left = page.Controls.Cast<Control>().Where(c => c.Top >= first && c.Top < second).OrderBy(c => c.Top).ToArray();
             var right = page.Controls.Cast<Control>().Where(c => c.Top >= second && c.Top < end).OrderBy(c => c.Top).ToArray();
@@ -19,13 +20,13 @@ namespace ClclModerno
             var body = new Panel { Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             body.SetBounds(x, left[0].Top, width, end == int.MaxValue
                 ? right[right.Length - 1].Bottom - left[0].Top : Math.Max(1, end - left[0].Top - Theme.S(8)));
-            var leftCard = new RoundedSettingPanel(false);
-            var rightCard = new RoundedSettingPanel(false);
+            Panel leftCard = frame ? (Panel)new RoundedSettingPanel(false) : new Panel();
+            Panel rightCard = frame ? (Panel)new RoundedSettingPanel(false) : new Panel();
             body.Controls.AddRange(new Control[] { leftCard, rightCard });
 
             Func<Panel, Control[], int, int> place = (card, controls, cardWidth) =>
             {
-                int pad = Theme.S(12), gap = Theme.S(6), y = pad;
+                int pad = frame ? Theme.S(12) : 0, gap = Theme.S(frame ? 6 : 12), y = pad;
                 card.Width = cardWidth;
                 foreach (var control in controls)
                 {
@@ -70,14 +71,50 @@ namespace ClclModerno
             return body;
         }
 
-        int PageTitle(Panel p, string title)
+        static void PaintSettingsScene(Graphics g, Rectangle bounds, Action<Graphics, Rectangle> foreground)
         {
-            var t = MakeLabel(I18n.T(title), Theme.Title);
+            if (bounds.Width < Theme.S(56) || bounds.Height < Theme.S(32)) return;
+            Theme.Smooth(g);
+            var state = g.Save();
+            try
+            {
+                using (var outline = Theme.Round(bounds, Theme.Sf(12)))
+                {
+                    g.SetClip(outline, CombineMode.Intersect);
+                    using (var fill = new LinearGradientBrush(bounds, Theme.Bg, Theme.Blend(Theme.Surface2, Theme.Accent, .18f), 0f))
+                        g.FillRectangle(fill, bounds);
+                    float x = bounds.X, y = bounds.Y, w = bounds.Width, h = bounds.Height;
+                    for (int layer = 0; layer < 2; layer++)
+                    {
+                        float offset = h * layer * .25f;
+                        using (var wave = new GraphicsPath())
+                        using (var tint = new LinearGradientBrush(bounds, Color.FromArgb(12, Theme.Accent),
+                            Color.FromArgb(layer == 0 ? 180 : 100, Theme.Accent), 0f))
+                        {
+                            wave.AddBezier(x, y + h * .72f + offset, x + w * .52f, y + h * .55f + offset,
+                                x + w * .48f, y + offset, x + w, y + h * .07f + offset);
+                            wave.AddLine(x + w, y + h * .07f + offset, x + w, y + h);
+                            wave.AddLine(x + w, y + h, x, y + h);
+                            wave.CloseFigure();
+                            g.FillPath(tint, wave);
+                        }
+                    }
+                    foreground(g, bounds);
+                }
+            }
+            finally { g.Restore(state); }
+            Theme.DrawRound(g, Theme.Border, bounds, Theme.Sf(12));
+        }
+
+        int PageTitle(Panel p, string title, bool illustrated = false)
+        {
+            var t = MakeLabel(I18n.T(title), illustrated ? WStyle.Font(29, true) : Theme.Title);
             _rebindLang.Add(() => t.Text = I18n.T(title));
-            t.SetBounds(Theme.S(28), Theme.S(20), p.ClientSize.Width - Theme.S(76), Theme.S(32));
+            int titleHeight = Theme.S(illustrated ? 47 : 32);
+            t.SetBounds(Theme.S(28), Theme.S(20), p.ClientSize.Width - Theme.S(76), titleHeight);
             t.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             p.Controls.Add(t);
-            return Theme.S(52);
+            return t.Bottom;
         }
 
         int Hero(Panel p, int y, string title, string desc, string badge, out HeroBanner hero)
@@ -434,6 +471,14 @@ namespace ClclModerno
             _rebindLang.Add(() => label.Text = I18n.T(text));
             card.Controls.Add(label);
             return label;
+        }
+
+        Label IllustratedHeading(Panel panel, string title, int y)
+        {
+            var heading = CardLabel(panel, title, y);
+            heading.Font = WStyle.Font(19f, true);
+            heading.Height = Theme.S(28);
+            return heading;
         }
 
         void CardSwitch(Panel card, string text, ToggleSwitch toggle, int y)
