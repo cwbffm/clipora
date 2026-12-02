@@ -475,7 +475,6 @@ namespace ClclModerno
             _side.SettingsGlyphs = new[] { "settings", "palette", "menu", "privacy", "folder", "capture-settings", "info" };
             _side.SettingsPage = _settingsPage;
             _side.ShowFilters = _tabs.Selected == TabHistory && !IsBrowsingHistoryFolder;
-            int history = _store.History.Count(h => !h.IsEmojiOrSymbol);
             _side.Counts = new[] { -1, -1, -1, -1 }; // sem números ao lado dos itens
             _side.PinnedCount = _store.History.Count(h => h.Pinned && !h.IsEmojiOrSymbol);
             _side.FilterKey = _filterKey;
@@ -1096,6 +1095,8 @@ namespace ClclModerno
 
         // ---------------- Exibição ----------------
         bool _preparingOpen;
+        bool _workspaceLoaded;
+        int _openSequence;
 
         public void ShowAt(Point anchor, bool centered) { ShowAt(anchor, centered, true); }
 
@@ -1104,8 +1105,8 @@ namespace ClclModerno
         internal void ShowAt(Point anchor, bool centered, bool animate0, bool attachInput)
         {
             var st = _store.Settings;
-            EmojiData.Preload();
-            EmojiData.Prewarm();
+            int sequence = ++_openSequence;
+            bool deferContent = !attachInput && !_workspaceLoaded && _embedded == null;
             SuspendLayout();
             _preparingOpen = true;
             try
@@ -1163,7 +1164,7 @@ namespace ClclModerno
             if (_embedded == null)
             {
                 if (!_store.Folders.Contains(_folder)) _folder = "";
-                ShowTab();
+                if (!deferContent) ShowTab();
             }
             _header.Maximized = st.PopupMaximized;
             ResumeLayout(true);
@@ -1176,6 +1177,16 @@ namespace ClclModerno
             ActivateForeground(attachInput);
             if (_embedded != null) _embedded.SelectNextControl(_embedded, true, true, true, true);
             else _search.Box.Focus();
+            if (deferContent)
+            {
+                // Desenha a janela antes de montar a primeira lista na thread da interface.
+                Update();
+                BeginInvoke(new Action(() =>
+                {
+                    if (sequence == _openSequence && Visible && !_workspaceLoaded && _embedded == null)
+                        ShowTab();
+                }));
+            }
         }
 
         void ActivateForeground(bool attachInput)
@@ -1245,7 +1256,12 @@ namespace ClclModerno
         {
             if (_embedded != null) return;
             int t = _tabs.Selected;
-            if (t >= TabEmoji) { EmojiData.Load(); EmojiData.Touch(); }
+            if (t >= TabEmoji)
+            {
+                EmojiData.Load();
+                if (t == TabEmoji) EmojiData.Prewarm();
+                EmojiData.Touch();
+            }
             UpdateSidebar();
             _footer.Visible = t != TabHistory;
             PerformLayout();
@@ -1262,6 +1278,7 @@ namespace ClclModerno
             _searchCue.BackColor = _search.Box.BackColor; _searchCue.ForeColor = Theme.SubText;
             _searchCue.Visible = !_search.Box.Focused && _search.Box.TextLength == 0;
             Refilter();
+            _workspaceLoaded = true;
             _search.Box.Focus();
         }
 

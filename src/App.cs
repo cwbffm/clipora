@@ -1079,7 +1079,7 @@ namespace ClclModerno
                         string key = SettingsKey();
                         if (_warmSettings != null && _warmKey == key) return;
                         // montar as Configurações ocupa a janela por um instante: com a janela aberta, só quando a pessoa está parada
-                        if (_popup.Visible && Native.IdleMilliseconds < 2500) { _warmTimer.Start(); return; }
+                        if (Native.IdleMilliseconds < 2500) { _warmTimer.Start(); return; }
                         if (_warmSettings != null) { _warmSettings.Dispose(); _warmSettings = null; }
                         var f = new SettingsForm(_store) { InstallUpdate = InstallUpdate };
                         f.CreateControl();

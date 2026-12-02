@@ -236,7 +236,10 @@ namespace ClclModerno
                 Theme.Text1(g, (index + 1).ToString(), WStyle.Font(11.5f, false), Theme.SubText,
                     new Rectangle(r.Left + Theme.S(7), r.Top, Theme.S(23), r.Height), TextFormatFlags.Right);
                 int compactTile = Math.Min(Theme.S(24), r.Height - Theme.S(4));
-                if (compactTile > 0) DrawTypeTile(g, it, type, new Rectangle(r.Left + Theme.S(38), r.Top + (r.Height - compactTile) / 2, compactTile, compactTile));
+                if (compactTile > 0)
+                    DrawHistoryTypeTile(g, it, type,
+                        new Rectangle(r.Left + Theme.S(38), r.Top + (r.Height - compactTile) / 2, compactTile, compactTile),
+                        r.Width >= Theme.S(540));
                 HistoryColumns(g, r, it);
                 return;
             }
@@ -246,12 +249,7 @@ namespace ClclModerno
             x += Theme.S(30);
             int tile = Theme.S(34);
             var tileBox = new Rectangle(x, r.Top + (r.Height - tile) / 2, tile, tile);
-            if (it.Kind == ClipKind.Image && r.Width >= Theme.S(540))
-            {
-                Theme.FillRound(g, Theme.Surface2, tileBox, Theme.Sf(7));
-                Theme.Glyph(g, Theme.GImage, tileBox, Theme.AccentText);
-            }
-            else DrawTypeTile(g, it, type, tileBox);
+            DrawHistoryTypeTile(g, it, type, tileBox, r.Width >= Theme.S(540));
             x = tileBox.Right + Theme.S(12);
             if (it.Kind == ClipKind.Image && !it.Sensitive && r.Width >= Theme.S(540))
             {
@@ -336,7 +334,15 @@ namespace ClclModerno
             return string.Join(" · ", parts);
         }
 
-        static void DrawTypeTile(Graphics g, ClipItem it, ClipType type, Rectangle box) { WStyle.TypeTile(g, it, type, box); }
+        static void DrawHistoryTypeTile(Graphics g, ClipItem it, ClipType type, Rectangle box, bool separateThumbnail)
+        {
+            if (it.Kind == ClipKind.Image && separateThumbnail)
+            {
+                Theme.FillRound(g, Theme.Surface2, box, Theme.Sf(7));
+                Theme.Glyph(g, Theme.GImage, box, Theme.AccentText);
+            }
+            else WStyle.TypeTile(g, it, type, box);
+        }
 
         void HistoryColumns(Graphics g, Rectangle r, ClipItem it)
         {
