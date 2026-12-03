@@ -98,7 +98,7 @@ namespace ClclModerno
         /// <summary>Texto sobre o botão principal (escuro, como no design).</summary>
         public static Color OnPrimary { get { return Theme.OnAccent; } }
 
-        /// <summary>Faixa de tinta do cartão lateral: destaque em cima, verde-água embaixo (como no design).</summary>
+        /// <summary>Faixa de tinta do cartão lateral: destaque em cima e embaixo, sempre na cor de destaque do tema.</summary>
         public static void SideTint(Graphics g, Rectangle r, float radius)
         {
             if (r.Width < 4 || r.Height < 4) return;
@@ -108,7 +108,7 @@ namespace ClclModerno
                 int top = Theme.IsDark ? 41 : 26, bottom = Theme.IsDark ? 26 : 16;
                 br.InterpolationColors = new ColorBlend
                 {
-                    Colors = new[] { Color.FromArgb(top, Theme.Accent), Color.FromArgb(0, Theme.Accent), Color.FromArgb(0, 0x28, 0xC8, 0xAA), Color.FromArgb(bottom, 0x28, 0xC8, 0xAA) },
+                    Colors = new[] { Color.FromArgb(top, Theme.Accent), Color.FromArgb(0, Theme.Accent), Color.FromArgb(0, Theme.Accent), Color.FromArgb(bottom, Theme.Accent) },
                     Positions = new[] { 0f, 0.45f, 0.55f, 1f }
                 };
                 g.FillPath(br, path);

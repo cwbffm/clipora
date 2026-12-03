@@ -6,10 +6,16 @@ using System.Windows.Forms;
 
 namespace ClclModerno
 {
+    /// <summary>
+    /// Janela de tradução da captura. Segue o visual do Clipora: cartões de vidro do tema
+    /// (RoundedSettingPanel) e rolagem desenhada com a cor do tema (ThemedScrollHost).
+    /// </summary>
     internal sealed class CaptureTranslationDialog : DarkForm
     {
-        readonly RichTextBox _original = MakeReader();
-        readonly RichTextBox _translated = MakeReader();
+        readonly TextBox _original = MakeReader();
+        readonly TextBox _translated = MakeReader();
+        readonly ThemedScrollHost _originalScroll = new ThemedScrollHost();
+        readonly ThemedScrollHost _translatedScroll = new ThemedScrollHost();
         readonly ThemeChoice _source = new ThemeChoice();
         readonly ThemeChoice _target = new ThemeChoice();
         readonly Label _status = MakeLabel("", Theme.Small, "sub");
@@ -32,8 +38,6 @@ namespace ClclModerno
 
             var srcLabel = MakeLabel(I18n.T("Idioma de origem"), Theme.Small, "sub");
             var dstLabel = MakeLabel(I18n.T("Traduzir para"), Theme.Small, "sub");
-            var originalLabel = MakeLabel(I18n.T("Texto original"), Theme.Ui);
-            var resultLabel = MakeLabel(I18n.T("Tradução"), Theme.Ui);
             var arrow = MakeLabel("→", Theme.Ui, "sub");
             arrow.TextAlign = ContentAlignment.MiddleCenter;
             var close = new DarkButton { Text = I18n.T("Fechar") };
@@ -49,12 +53,12 @@ namespace ClclModerno
             _source.Options = new[] { auto }.Concat(_target.Options).ToArray();
             _source.SelectedIndex = 0;
             _target.SelectedIndex = 0;
-            _original.AccessibleName = originalLabel.Text;
-            _translated.AccessibleName = resultLabel.Text;
+            _original.AccessibleName = I18n.T("Texto original");
+            _translated.AccessibleName = I18n.T("Tradução");
             _original.Text = text;
 
-            var sourceCard = MakeCard(originalLabel, _original);
-            var targetCard = MakeCard(resultLabel, _translated);
+            var sourceCard = MakeCard(I18n.T("Texto original"), _original, _originalScroll);
+            var targetCard = MakeCard(I18n.T("Tradução"), _translated, _translatedScroll);
             Controls.AddRange(new Control[] { srcLabel, dstLabel, _source, arrow, _target, sourceCard, targetCard, _status, _copy, close });
             Action layout = () =>
             {
@@ -100,31 +104,46 @@ namespace ClclModerno
             }
         }
 
-        static RichTextBox MakeReader()
+        static TextBox MakeReader()
         {
-            return new RichTextBox { BorderStyle = BorderStyle.None, ReadOnly = true, DetectUrls = false,
-                ScrollBars = RichTextBoxScrollBars.Vertical, Font = Theme.Ui, BackColor = Theme.Surface, ForeColor = Theme.Text };
+            var box = MakeText(true);
+            box.BorderStyle = BorderStyle.None;
+            box.ReadOnly = true;
+            box.ScrollBars = ScrollBars.None;
+            box.BackColor = Theme.DesktopCard;
+            box.ForeColor = Theme.Text;
+            return box;
         }
 
-        static PaintedControl MakeCard(Label heading, RichTextBox reader)
+        /// <summary>Cartão do tema com título e leitura rolável (mesmo padrão do ChangelogDialog).</summary>
+        static Control MakeCard(string title, TextBox reader, ThemedScrollHost scroll)
         {
-            var card = new PaintedControl { BackColor = Theme.Surface };
-            heading.BackColor = Theme.Surface;
-            card.Paint += (s, e) =>
-            {
-                e.Graphics.Clear(Theme.Bg);
-                Theme.Smooth(e.Graphics);
-                Theme.FillAndDrawRound(e.Graphics, Theme.Surface, Theme.Border,
-                    new RectangleF(0.5f, 0.5f, card.Width - 1, card.Height - 1), Theme.Sf(12));
-            };
+            var card = new SettingsForm.RoundedSettingPanel(false, true);
+            var heading = MakeLabel(title, Theme.UiBold, "desktopCard");
+            scroll.Tag = "desktopCard";
+            scroll.Body.Tag = "desktopCard";
+            scroll.Body.Controls.Add(reader);
             card.Controls.Add(heading);
-            card.Controls.Add(reader);
+            card.Controls.Add(scroll);
+
+            Action sizeText = () =>
+            {
+                int width = scroll.Body.ClientSize.Width;
+                if (width < Theme.S(20) || reader.IsDisposed) return;
+                int height = TextRenderer.MeasureText(reader.Text, Theme.Ui, new Size(width, int.MaxValue),
+                    TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + Theme.S(10);
+                reader.SetBounds(0, 0, width, Math.Min(200000, Math.Max(1, height)));
+                scroll.SyncContent();
+            };
+            reader.TextChanged += (s, e) => sizeText();
+            scroll.SizeChanged += (s, e) => sizeText();
             card.Resize += (s, e) =>
             {
-                int m = Theme.S(13), top = Theme.S(40);
-                heading.SetBounds(m, Theme.S(9), card.Width - 2 * m, Theme.S(25));
-                reader.SetBounds(m, top, card.Width - 2 * m, card.Height - top - m);
+                int m = Theme.S(16), top = Theme.S(44);
+                heading.SetBounds(m, Theme.S(14), Math.Max(1, card.Width - 2 * m), Theme.S(24));
+                scroll.SetBounds(m, top, Math.Max(1, card.Width - 2 * m), Math.Max(1, card.Height - top - m));
             };
+            sizeText();
             return card;
         }
 
@@ -153,6 +172,7 @@ namespace ClclModerno
                 string result = await TranslateEngine.TranslateAsync(CaptureLanguageDetector.ReflowOcr(_original.Text), from, to);
                 if (IsDisposed) return;
                 _translated.Text = result;
+                _translatedScroll.SetScroll(0);
                 _copy.Enabled = !string.IsNullOrWhiteSpace(result);
                 _status.Text = "";
             }

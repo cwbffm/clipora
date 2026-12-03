@@ -280,7 +280,7 @@ namespace ClclModerno
             }
         }
 
-        /// <summary>Manchas de cor desfocadas atrás do vidro (âmbar em cima à esquerda, violeta à direita, verde-água embaixo).</summary>
+        /// <summary>Manchas de cor desfocadas atrás do vidro, todas derivadas da cor de destaque do tema.</summary>
         public static void DrawMesh(Graphics g, Rectangle r)
         {
             if (r.Width < 4 || r.Height < 4) return;
@@ -293,8 +293,8 @@ namespace ClclModerno
             if (!IsDark) strength *= 0.55f; // nos temas claros as manchas são mais suaves
             Func<int, int> a = v => Math.Max(0, Math.Min(255, (int)(v * strength)));
             Blob(g, new RectangleF(r.X - r.Width * 0.35f, r.Y - r.Height * 0.55f, r.Width * 0.95f, r.Height * 1.25f), Color.FromArgb(a(120), Accent));
-            Blob(g, new RectangleF(r.X + r.Width * 0.55f, r.Y - r.Height * 0.6f, r.Width * 0.75f, r.Height * 1.1f), Color.FromArgb(a(80), 0x8C, 0x6E, 0xFF));
-            Blob(g, new RectangleF(r.X + r.Width * 0.05f, r.Y + r.Height * 0.55f, r.Width * 0.9f, r.Height * 0.9f), Color.FromArgb(a(72), 0x28, 0xC8, 0xAA));
+            Blob(g, new RectangleF(r.X + r.Width * 0.55f, r.Y - r.Height * 0.6f, r.Width * 0.75f, r.Height * 1.1f), Color.FromArgb(a(80), Blend(Accent, Color.White, 0.30f)));
+            Blob(g, new RectangleF(r.X + r.Width * 0.05f, r.Y + r.Height * 0.55f, r.Width * 0.9f, r.Height * 0.9f), Color.FromArgb(a(72), Blend(Accent, Color.Black, 0.30f)));
         }
 
         static void Blob(Graphics g, RectangleF e, Color c)
