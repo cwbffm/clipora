@@ -62,6 +62,7 @@ namespace ClclModerno
         int _hoverBtn = -1;
         string _focusedAction;
         int _actionStart;
+        int _announcedActionCount;
 
         readonly List<Rectangle> _windows;   // janelas visíveis (coordenadas da sobreposição)
         public bool Pin;                     // usuário pediu "Fixar na tela"
@@ -402,9 +403,119 @@ namespace ClclModerno
             int index = actions.FindIndex(button => button.Value == _focusedAction);
             int next = index < 0 ? (backwards ? actions.Count - 1 : 0) :
                 (index + (backwards ? -1 : 1) + actions.Count) % actions.Count;
-            _focusedAction = actions[next].Value;
-            Invalidate();
+            FocusAction(next);
             return true;
+        }
+
+        int ActionCount { get { return _sel.IsEmpty || _drag != Drag.None ? 0 : Math.Max(0, _btns.Count - _actionStart); } }
+
+        void NotifyActionCount()
+        {
+            int count = ActionCount;
+            if (count == _announcedActionCount) return;
+            _announcedActionCount = count;
+            if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.Reorder, -1);
+        }
+
+        void FocusAction(int index)
+        {
+            if (index < 0 || index >= ActionCount) return;
+            _focusedAction = _btns[_actionStart + index].Value;
+            Invalidate();
+            if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.Focus, index);
+        }
+
+        protected override AccessibleObject CreateAccessibilityInstance() { return new CaptureAccessible(this); }
+
+        sealed class CaptureAccessible : Control.ControlAccessibleObject
+        {
+            readonly SnipOverlay _owner;
+            public CaptureAccessible(SnipOverlay owner) : base(owner) { _owner = owner; }
+            public override int GetChildCount() { return _owner.ActionCount; }
+            public override AccessibleObject GetChild(int index)
+            {
+                return index >= 0 && index < GetChildCount() ? new ActionAccessible(_owner, _owner._btns[_owner._actionStart + index].Value) : null;
+            }
+            public override AccessibleObject GetFocused()
+            {
+                int index = _owner.ActionIndex(_owner._focusedAction);
+                return _owner.Focused && index >= 0 ? GetChild(index) : base.GetFocused();
+            }
+            public override AccessibleObject HitTest(int x, int y)
+            {
+                Point point = _owner.PointToClient(new Point(x, y));
+                for (int i = 0; i < GetChildCount(); i++)
+                    if (_owner._btns[_owner._actionStart + i].Key.Contains(point)) return GetChild(i);
+                return base.HitTest(x, y);
+            }
+        }
+
+        int ActionIndex(string id)
+        {
+            if (id == null) return -1;
+            for (int i = 0; i < ActionCount; i++)
+                if (_btns[_actionStart + i].Value == id) return i;
+            return -1;
+        }
+
+        sealed class ActionAccessible : AccessibleObject
+        {
+            readonly SnipOverlay _owner;
+            readonly string _id;
+            public ActionAccessible(SnipOverlay owner, string id) { _owner = owner; _id = id; }
+            public override AccessibleObject Parent { get { return _owner.AccessibilityObject; } }
+            public override AccessibleRole Role { get { return AccessibleRole.PushButton; } }
+            public override string Name
+            {
+                get
+                {
+                    string tip = _owner.TipForButton(_id);
+                    int shortcut = tip.LastIndexOf(" (", StringComparison.Ordinal);
+                    return shortcut >= 0 ? tip.Substring(0, shortcut) : tip;
+                }
+                set { }
+            }
+            public override string Description { get { return _owner.TipForButton(_id); } }
+            public override string DefaultAction { get { return Name; } }
+            public override Rectangle Bounds
+            {
+                get
+                {
+                    int index = _owner.ActionIndex(_id);
+                    return index < 0 || !_owner.IsHandleCreated ? Rectangle.Empty :
+                        _owner.RectangleToScreen(_owner._btns[_owner._actionStart + index].Key);
+                }
+            }
+            public override AccessibleStates State
+            {
+                get
+                {
+                    if (_owner.ActionIndex(_id) < 0) return AccessibleStates.Invisible | AccessibleStates.Unavailable;
+                    return AccessibleStates.Focusable | (_owner.Focused && _owner._focusedAction == _id ? AccessibleStates.Focused : AccessibleStates.None);
+                }
+            }
+            public override AccessibleObject Navigate(AccessibleNavigation direction)
+            {
+                int index = _owner.ActionIndex(_id);
+                if (index < 0) return null;
+                if (direction == AccessibleNavigation.Next || direction == AccessibleNavigation.Right) return Parent.GetChild(index + 1);
+                if (direction == AccessibleNavigation.Previous || direction == AccessibleNavigation.Left) return Parent.GetChild(index - 1);
+                return base.Navigate(direction);
+            }
+            public override void Select(AccessibleSelection flags)
+            {
+                if ((flags & AccessibleSelection.TakeFocus) == 0 || !_owner.IsHandleCreated) return;
+                _owner.Focus();
+                _owner.FocusAction(_owner.ActionIndex(_id));
+            }
+            public override void DoDefaultAction()
+            {
+                if (!_owner.IsHandleCreated || _owner.ActionIndex(_id) < 0) return;
+                _owner.BeginInvoke((Action)(() =>
+                {
+                    if (!_owner.IsDisposed && _owner.ActionIndex(_id) >= 0) _owner.OnButton(_id);
+                }));
+            }
         }
 
         void CommitText()
@@ -519,9 +630,11 @@ namespace ClclModerno
             g.Restore(shade);
             Theme.Smooth(g);
             _btns.Clear();
+            _actionStart = 0;
 
             if (_sel.IsEmpty)
             {
+                NotifyActionCount();
                 // realça a janela sob o cursor (um clique captura ela)
                 var win = hoveredWindow;
                 if (!win.IsEmpty) g.DrawRectangle(Theme.PenOf(Theme.Accent, 2), win.X + 1, win.Y + 1, win.Width - 3, win.Height - 3);
@@ -571,6 +684,7 @@ namespace ClclModerno
             _hbarRect = Rectangle.Empty;
             var monitor = Monitor(_sel.Location);
             if (_drag == Drag.None) DrawToolbars(g);
+            NotifyActionCount();
 
             DrawSizeBadge(g, monitor);
 

@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.143
+--------------
+• As ações da barra do Print Screen agora expõem nomes, foco e comandos para leitores de tela.
+
 Versão 1.0.142
 --------------
 • A barra de captura prioriza a posição abaixo da seleção e mantém as ações acessíveis por teclado. Tab e Shift+Tab mudam o foco, Enter ou Espaço executam a ação, e Cancelar usa um ícone compacto.
