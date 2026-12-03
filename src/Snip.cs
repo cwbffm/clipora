@@ -60,6 +60,8 @@ namespace ClclModerno
         Rectangle _vbarRect;
         Rectangle _hbarRect;
         int _hoverBtn = -1;
+        string _focusedAction;
+        int _actionStart;
 
         readonly List<Rectangle> _windows;   // janelas visíveis (coordenadas da sobreposição)
         public bool Pin;                     // usuário pediu "Fixar na tela"
@@ -162,6 +164,7 @@ namespace ClclModerno
                 Close(); return;
             }
             if (e.Button != MouseButtons.Left) return;
+            if (_focusedAction != null) { _focusedAction = null; Invalidate(); }
             var btn = _btns.FirstOrDefault(b => b.Key.Contains(e.Location));
             if (btn.Value != null) { OnButton(btn.Value); return; }
             if (_palette) { _palette = false; Invalidate(); }
@@ -349,6 +352,16 @@ namespace ClclModerno
                 return true;
             }
             if (_editing != null) return base.ProcessCmdKey(ref msg, keyData); // digitando texto
+            var modifiers = keyData & Keys.Modifiers;
+            if (!_sel.IsEmpty && _drag == Drag.None && key == Keys.Tab &&
+                (modifiers == Keys.None || modifiers == Keys.Shift) && MoveActionFocus(modifiers == Keys.Shift))
+                return true;
+            if (!_sel.IsEmpty && _focusedAction != null && modifiers == Keys.None &&
+                (key == Keys.Enter || key == Keys.Space))
+            {
+                OnButton(_focusedAction);
+                return true;
+            }
             if (ctrl && key == Keys.C) { Finish(false); return true; }
             if (ctrl && key == Keys.S) { Finish(true); return true; }
             if (ctrl && (key == Keys.Y || (key == Keys.Z && (keyData & Keys.Shift) != 0))) { Redo(); return true; }
@@ -380,6 +393,18 @@ namespace ClclModerno
                 return true;
             }
             return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        bool MoveActionFocus(bool backwards)
+        {
+            var actions = _btns.Skip(_actionStart).ToList();
+            if (actions.Count == 0) return false;
+            int index = actions.FindIndex(button => button.Value == _focusedAction);
+            int next = index < 0 ? (backwards ? actions.Count - 1 : 0) :
+                (index + (backwards ? -1 : 1) + actions.Count) % actions.Count;
+            _focusedAction = actions[next].Value;
+            Invalidate();
+            return true;
         }
 
         void CommitText()
@@ -735,7 +760,8 @@ namespace ClclModerno
             // Barra de ações alinhada à direita, preferencialmente abaixo da seleção.
             int ab = Px(34), hpad = Px(6);
             var acts = new[] { new[] { "copy", I18n.T("Copiar"), "Ctrl+C" }, new[] { "save", I18n.T("Salvar"), "Ctrl+S" }, new[] { "ocr", I18n.T("OCR"), "O" }, new[] { "pin", I18n.T("Fixar"), "P" }, new[] { "close", I18n.T("Cancelar"), "Esc" } };
-            var widths = acts.Select(a => a[1].Length == 0 ? ab : TextRenderer.MeasureText(g, a[1], Theme.Ui).Width + Px(38)).ToList();
+            var widths = acts.Select(a => a[0] == "close" ? ab :
+                TextRenderer.MeasureText(g, a[1], a[0] == "copy" ? Theme.UiBold : Theme.Ui).Width + Px(38)).ToList();
             int closeGap = Px(6);
             int hw = widths.Sum() + gap * (acts.Length - 1) + hpad * 2 + closeGap, hh = ab + hpad * 2;
             bool iconsOnly = hw > mon.Width - Px(8);
@@ -748,21 +774,10 @@ namespace ClclModerno
                 hw = widths.Sum() + gap * (acts.Length - 1) + hpad * 2 + closeGap;
                 hh = ab + hpad * 2;
             }
-            int hx = Math.Max(mon.Left + Px(4), Math.Min(_sel.Right - hw, mon.Right - hw - Px(4)));
-            int hy = _sel.Bottom + Px(10);
-            if (hy + hh > mon.Bottom - Px(4)) hy = _sel.Top - Px(10) - hh;
-            if (hy < mon.Top + Px(4)) hy = _sel.Bottom - hh - Px(6);
-            hy = Math.Max(mon.Top + Px(4), Math.Min(hy, mon.Bottom - hh - Px(4)));
-            if (new Rectangle(hx, hy, hw, hh).IntersectsWith(vbar))
-            {
-                int left = vbar.Left - hw - Px(8), right = vbar.Right + Px(8);
-                if (left >= mon.Left + Px(4)) hx = left;
-                else if (right + hw <= mon.Right - Px(4)) hx = right;
-                else if (vbar.Bottom + hh + Px(8) <= mon.Bottom) hy = vbar.Bottom + Px(4);
-                else if (vbar.Top - hh - Px(8) >= mon.Top) hy = vbar.Top - hh - Px(4);
-            }
-            var hbar = new Rectangle(hx, hy, hw, hh);
+            int hx = Math.Max(mon.Left + edge, Math.Min(_sel.Right - hw, mon.Right - hw - edge));
+            var hbar = PositionActions(mon, vbar, hx, hw, hh, edge, separation);
             _hbarRect = hbar;
+            _actionStart = _btns.Count;
             Panel(g, hbar, Px(8));
             int x = hbar.X + hpad;
             for (int i = 0; i < acts.Length; i++)
@@ -793,11 +808,31 @@ namespace ClclModerno
                 Color ink = primary ? Theme.OnAccent : close && hov ? Color.White : Theme.Text;
                 string glyph = close ? "\uE711" : acts[i][0] == "copy" ? "\uE8C8" :
                     acts[i][0] == "ocr" ? "\uE8C1" : acts[i][0] == "pin" ? Theme.GPin : "\uE74E";
-                Theme.Glyph(g, glyph, iconsOnly ? r : new Rectangle(r.X + Px(7), r.Y, Px(20), r.Height), ink);
-                if (!iconsOnly) Theme.Text1(g, acts[i][1], primary ? Theme.UiBold : Theme.Ui, ink,
+                Theme.Glyph(g, glyph, iconsOnly || close ? r : new Rectangle(r.X + Px(7), r.Y, Px(20), r.Height), ink);
+                if (!iconsOnly && !close) Theme.Text1(g, acts[i][1], primary ? Theme.UiBold : Theme.Ui, ink,
                     new Rectangle(r.X + Px(28), r.Y, r.Width - Px(33), r.Height));
+                if (acts[i][0] == _focusedAction)
+                    Theme.DrawRound(g, ink, RectangleF.Inflate(r, -2, -2), Px(6), Theme.Sf(1.5f));
                 x += widths[i] + gap;
             }
+        }
+
+        Rectangle PositionActions(Rectangle monitor, Rectangle tools, int preferredX, int width, int height, int edge, int gap)
+        {
+            var area = Rectangle.Inflate(monitor, -edge, -edge);
+            int below = _sel.Bottom + gap, above = _sel.Top - gap - height;
+            int innerBottom = Math.Max(area.Top, Math.Min(_sel.Bottom - height - Px(6), area.Bottom - height));
+            foreach (int y in new[] { below, above, innerBottom, tools.Bottom + edge, tools.Top - height - edge })
+            {
+                var aligned = new Rectangle(preferredX, y, width, height);
+                if (!area.Contains(aligned)) continue;
+                if (!aligned.IntersectsWith(tools)) return aligned;
+                var left = new Rectangle(tools.Left - width - edge, y, width, height);
+                if (area.Contains(left)) return left;
+                var right = new Rectangle(tools.Right + edge, y, width, height);
+                if (area.Contains(right)) return right;
+            }
+            return new Rectangle(preferredX, innerBottom, width, height);
         }
 
         string TipForButton(string id)
@@ -827,8 +862,9 @@ namespace ClclModerno
 
         void DrawHoverTooltip(Graphics g, Rectangle mon)
         {
-            if (_hoverBtn < 0 || _hoverBtn >= _btns.Count) return;
-            var hit = _btns[_hoverBtn];
+            var hit = _focusedAction != null ? _btns.FirstOrDefault(button => button.Value == _focusedAction) :
+                _hoverBtn >= 0 && _hoverBtn < _btns.Count ? _btns[_hoverBtn] : default(KeyValuePair<Rectangle, string>);
+            if (hit.Value == null) return;
             string tip = TipForButton(hit.Value);
             if (string.IsNullOrEmpty(tip)) return;
 
