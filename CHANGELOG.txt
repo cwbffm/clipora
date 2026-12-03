@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.141
+--------------
+• Emojis e Símbolos carregam o índice em segundo plano na janela principal e no Alt+C. O catálogo de Emojis reaproveita as categorias e prepara as imagens com menos trabalho.
+
 Versão 1.0.140
 --------------
 • A tradução offline foi removida do Print Screen para reduzir o instalador. O OCR continua disponível. Durante o upgrade, o instalador remove os modelos e as bibliotecas que as versões anteriores incluíam.

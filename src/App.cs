@@ -203,7 +203,7 @@ namespace ClclModerno
                     I18n.T("O histórico não pôde ser aberto e foi preservado. Os novos itens ficam só nesta sessão (veja o LEIAME)."), ToolTipIcon.Warning);
 
             _saveTimer.Tick += (s, e) => { _saveTimer.Stop(); SaveInBackground(); };
-            Delay(1500, EmojiData.Preload);
+            EmojiData.Preload();
             Delay(4000, ScheduleWarmSettings); // primeira abertura das Configurações já pronta
             Delay(6000, () => AppIconSync.Apply(_store)); // atalhos com o ícone do tema
 

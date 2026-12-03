@@ -190,7 +190,7 @@ namespace ClclModerno
         {
             get
             {
-                if (_atlas == null && !_atlasLoading) PrepareAtlas();
+                if (_atlas == null && !_atlasLoading && !_atlasFailed) PrepareAtlas();
                 return _atlas;
             }
         }
@@ -223,8 +223,8 @@ namespace ClclModerno
                         if (tile == FileTile) graphics.DrawImageUnscaled(raw, 0, 0);
                         else
                         {
-                            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                            graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                            graphics.InterpolationMode = InterpolationMode.Bilinear;
+                            graphics.PixelOffsetMode = PixelOffsetMode.Half;
                             graphics.DrawImage(raw, new Rectangle(0, 0, atlas.Width, atlas.Height), 0, 0, Cols * FileTile, rows * FileTile, GraphicsUnit.Pixel);
                         }
                     }
@@ -235,18 +235,22 @@ namespace ClclModerno
         }
 
         static readonly object _loadLock = new object();
-        static volatile bool _preloading;
+        static readonly Lazy<System.Threading.Tasks.Task> IndexTask =
+            new Lazy<System.Threading.Tasks.Task>(() => System.Threading.Tasks.Task.Run((Action)Load));
 
-        /// <summary>Prepara o índice leve de emojis em segundo plano; a imagem do atlas carrega sob demanda.</summary>
+        public static bool Loaded { get { return _loaded; } }
+
+        public static System.Threading.Tasks.Task PrepareIndexAsync() { return IndexTask.Value; }
+
         public static void Preload()
         {
-            if (_preloading || _loaded) return;
-            _preloading = true;
-            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            var work = PrepareIndexAsync();
+            string language = I18n.ActiveLang;
+            work.ContinueWith(task =>
             {
-                try { Load(); } catch { }
-                finally { _preloading = false; }
-            });
+                if (task.IsFaulted) CrashLog.Write("ERRO ao preparar catálogo de emojis", task.Exception);
+                else NamesFor(language);
+            }, System.Threading.Tasks.TaskScheduler.Default);
         }
 
         /// <summary>Quem está usando os emojis agora (janela aberta ou menu aberto).</summary>
@@ -411,22 +415,37 @@ namespace ClclModerno
                     .Where(ByChar.ContainsKey).Select(c => section.ApplyTone ? WithTone(ByChar[c], settings.SkinTone) : ByChar[c]).ToList();
                 if (includeEmpty || items.Count > 0) yield return new EmojiSection { Title = I18n.T(section.Title), Items = items, SingleRow = true };
             }
+            foreach (var section in BrowseGroups(settings.SkinTone))
+                yield return section;
+        }
+
+        static List<EmojiSection> _browseGroups;
+        static string _browseLanguage;
+        static int _browseTone;
+        static List<EmojiSection> BrowseGroups(int tone)
+        {
+            string language = I18n.ActiveLang;
+            if (_browseGroups != null && _browseLanguage == language && _browseTone == tone) return _browseGroups;
+            var groups = All.ToLookup(e => e.Group);
+            var sections = new List<EmojiSection>();
             foreach (int group in GroupOrder)
             {
-                var items = All.Where(e => e.Group == group).Select(e => WithTone(e, settings.SkinTone)).ToList();
+                var items = groups[group].Select(e => WithTone(e, tone)).ToList();
                 if (items.Count == 0) continue;
                 if (group != 9)
                 {
-                    yield return new EmojiSection { Title = I18n.T(GroupNames[group]), Items = items };
+                    sections.Add(new EmojiSection { Title = I18n.T(GroupNames[group]), Items = items });
                     continue;
                 }
-
-                var comparer = StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo(I18n.ActiveLang), true);
-                yield return new EmojiSection { Title = I18n.T("Países e territórios"),
-                    Items = items.Where(e => IsCountryOrTerritoryFlag(e.Char)).OrderBy(DisplayName, comparer).ToList() };
-                yield return new EmojiSection { Title = I18n.T("Outras bandeiras"),
-                    Items = items.Where(e => !IsCountryOrTerritoryFlag(e.Char)).ToList() };
+                var comparer = StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo(language), true);
+                sections.Add(new EmojiSection { Title = I18n.T("Países e territórios"),
+                    Items = items.Where(e => IsCountryOrTerritoryFlag(e.Char)).OrderBy(DisplayName, comparer).ToList() });
+                sections.Add(new EmojiSection { Title = I18n.T("Outras bandeiras"),
+                    Items = items.Where(e => !IsCountryOrTerritoryFlag(e.Char)).ToList() });
             }
+            _browseLanguage = language;
+            _browseTone = tone;
+            return _browseGroups = sections;
         }
 
         static bool IsCountryOrTerritoryFlag(string value)

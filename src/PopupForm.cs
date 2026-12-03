@@ -1258,8 +1258,7 @@ namespace ClclModerno
             int t = _tabs.Selected;
             if (t >= TabEmoji)
             {
-                EmojiData.Load();
-                if (t == TabEmoji) EmojiData.Prewarm();
+                EmojiData.Prewarm();
                 EmojiData.Touch();
             }
             UpdateSidebar();
@@ -1290,8 +1289,37 @@ namespace ClclModerno
             _tabs.Invalidate();
         }
 
+        bool _waitingForEmojiIndex;
+        async void FinishCatalogLoad()
+        {
+            _waitingForEmojiIndex = true;
+            try { await EmojiData.PrepareIndexAsync(); }
+            catch
+            {
+                if (!IsDisposed && _tabs.Selected >= TabEmoji)
+                {
+                    _grid.EmptyText = I18n.T("Nada encontrado");
+                    _grid.Invalidate();
+                }
+                return;
+            }
+            finally { _waitingForEmojiIndex = false; }
+            if (!IsDisposed && Visible && _embedded == null && _tabs.Selected >= TabEmoji) Refilter();
+        }
+
         void Refilter(bool keep = false)
         {
+            if (_tabs.Selected >= TabEmoji && !EmojiData.Loaded)
+            {
+                _cats.Visible = false;
+                _grid.EmptyText = I18n.T("Carregando…");
+                if (!_waitingForEmojiIndex)
+                {
+                    _grid.SetSections(new List<EmojiSection>());
+                    FinishCatalogLoad();
+                }
+                return;
+            }
             string q = _search.Box.Text.Trim();
             var words = EmojiData.Normalize(q).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             Func<string, bool> match = s => { var n = EmojiData.Normalize(s ?? ""); return words.All(w => n.Contains(w)); };

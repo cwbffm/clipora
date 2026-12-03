@@ -312,11 +312,38 @@ namespace ClclModerno
             return string.Join(sep.ToString(), list.Take(max));
         }
 
+        bool _waitingForEmojiIndex;
+        async void FinishCatalogLoad()
+        {
+            _waitingForEmojiIndex = true;
+            try { await EmojiData.PrepareIndexAsync(); }
+            catch
+            {
+                if (!IsDisposed)
+                {
+                    _grid.EmptyText = I18n.T("Nada encontrado");
+                    _grid.Invalidate();
+                }
+                return;
+            }
+            finally { _waitingForEmojiIndex = false; }
+            if (!IsDisposed) Rebuild(false);
+        }
+
         /// <summary>Monta as seções da grade conforme a busca e o filtro.</summary>
         void Rebuild(bool keep)
         {
-            EmojiData.Load();
+            EmojiData.Prewarm();
             EmojiData.Touch();
+            if (!EmojiData.Loaded)
+            {
+                _showCategories = false;
+                _cats.Visible = false;
+                _grid.EmptyText = I18n.T("Carregando…");
+                LayoutCatalog();
+                if (!_waitingForEmojiIndex) FinishCatalogLoad();
+                return;
+            }
             var st = _store.Settings;
             _tone = Math.Max(0, Math.Min(EmojiData.ToneColors.Length - 1, st.SkinTone));
             bool wantE = _filter == 0, wantS = _filter == 1;
