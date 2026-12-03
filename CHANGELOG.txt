@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.137
+--------------
+• O Print Screen ganhou a ação Traduzir. O OCR extrai o texto e o Bergamot traduz entre português e inglês no computador, com original e tradução lado a lado.
+
 Versão 1.0.136
 --------------
 • A barra do Print Screen cresce em seleções altas, sem a moldura interna em volta das ferramentas. A prévia das opções de captura acompanha o novo visual.

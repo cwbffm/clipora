@@ -23,3 +23,6 @@ obj/
 /Clipora.portable
 *.clipora
 Clipora-*-em-uso*.exe
+
+/Microsoft.Web.WebView2.Core.dll
+/Microsoft.Web.WebView2.WinForms.dll

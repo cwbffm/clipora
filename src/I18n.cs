@@ -965,6 +965,12 @@ namespace ClclModerno
             A("Salvar…", "Guardar…", "Save…", "Guardar…", "Enregistrer…", "Speichern…", "Salva…", "保存…", "保存…", "Сохранить…");
             A("Tamanho original", null, "Original size", "Tamaño original", "Taille d'origine", "Originalgröße", "Dimensione originale", "原始大小", "元のサイズ", "Исходный размер");
             A("Fechar", null, "Close", "Cerrar", "Fermer", "Schließen", "Chiudi", "关闭", "閉じる", "Закрыть");
+            A("Traduzir", null, "Translate", "Traducir", "Traduire", "Übersetzen", "Traduci", "翻译", "翻訳", "Перевести");
+            A("Texto original", null, "Original text", "Texto original", "Texte original", "Originaltext", "Testo originale", "原文", "原文", "Исходный текст");
+            A("Tradução", null, "Translation", "Traducción", "Traduction", "Übersetzung", "Traduzione", "译文", "翻訳結果", "Перевод");
+            A("Idiomas da tradução", null, "Translation languages", "Idiomas de traducción", "Langues de traduction", "Übersetzungssprachen", "Lingue di traduzione", "翻译语言", "翻訳言語", "Языки перевода");
+            A("Traduzindo…", "A traduzir…", "Translating…", "Traduciendo…", "Traduction en cours…", "Wird übersetzt…", "Traduzione in corso…", "正在翻译…", "翻訳中…", "Перевод…");
+            A("Tradução indisponível. Verifique o WebView2 e os modelos instalados.", null, "Translation unavailable. Check WebView2 and the installed models.", "Traducción no disponible. Comprueba WebView2 y los modelos instalados.", "Traduction indisponible. Vérifiez WebView2 et les modèles installés.", "Übersetzung nicht verfügbar. Prüfen Sie WebView2 und die installierten Modelle.", "Traduzione non disponibile. Verifica WebView2 e i modelli installati.", "无法翻译。请检查 WebView2 和已安装的模型。", "翻訳できません。WebView2 とインストール済みモデルを確認してください。", "Перевод недоступен. Проверьте WebView2 и установленные модели.");
             A("Copiado ✓", null, "Copied ✓", "Copiado ✓", "Copié ✓", "Kopiert ✓", "Copiato ✓", "已复制 ✓", "コピーしました ✓", "Скопировано ✓");
             A("Cole com Ctrl+V onde quiser.", null, "Paste with Ctrl+V anywhere.", "Pega con Ctrl+V donde quieras.", "Collez avec Ctrl+V où vous voulez.", "Mit Strg+V beliebig einfügen.", "Incolla con Ctrl+V dove vuoi.", "随时使用 Ctrl+V 粘贴。", "好きな場所で Ctrl+V で貼り付けできます。", "Вставьте через Ctrl+V в нужное место.");
             A("{0} itens copiados.", null, "{0} items copied.", "{0} elementos copiados.", "{0} éléments copiés.", "{0} Einträge kopiert.", "{0} elementi copiati.", "已复制 {0} 项。", "{0} 件コピーしました。", "Скопировано элементов: {0}.");

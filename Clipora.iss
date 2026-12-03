@@ -1,11 +1,11 @@
-; Instalador Universal do Clipora 1.0.136 (Inno Setup 6)
+; Instalador Universal do Clipora 1.0.137 (Inno Setup 6)
 ; 10 idiomas (PT-BR, PT-PT, EN, ES, FR, DE, IT, ZH, JA, RU)
 ; Suporta: Modo Usuário (%LocalAppData%\Programs\Clipora) OU Administrador (%ProgramFiles%\Clipora)
 ;          Instalação padrão no Windows (Menu Iniciar, Busca/App Paths, Área de Trabalho, Desinstalador)
 ;          OU Geração de Versão Portátil (com portable.flag, sem registro no Windows)
 
 #define MyAppName "Clipora"
-#define MyAppVersion "1.0.136"
+#define MyAppVersion "1.0.137"
 #define MyAppPublisher "Clipora"
 #define MyAppExeName "Clipora.exe"
 
@@ -192,6 +192,9 @@ Name: "startup"; Description: "{cm:StartupTask}"; GroupDescription: "{cm:Startup
 [Files]
 Source: "Clipora.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "LEIAME.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "lib\Microsoft.Web.WebView2.Core.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "lib\Microsoft.Web.WebView2.WinForms.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "translator\*"; DestDir: "{app}\translator"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 ; Menu Iniciar + Busca do Windows (padrão oficial do Windows)

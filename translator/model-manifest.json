@@ -1,0 +1,36 @@
+{
+  "enpt": {
+    "vocab": {
+      "name": "https://bergamot.s3.amazonaws.com/models/enpt/vocab.enpt.spm",
+      "size": 812781,
+      "expectedSha256Hash": "633a3d782c79f7d5e4b94ab96848f47c2fdf8ba82dd99efd1742b8a696bbd0cc"
+    },
+    "lex": {
+      "name": "https://bergamot.s3.amazonaws.com/models/enpt/lex.50.50.enpt.s2t.bin",
+      "size": 4472528,
+      "expectedSha256Hash": "1e96599123d275afa37353dfe84677a4070f013494fbdc9c52a28445cc9bc38d"
+    },
+    "model": {
+      "name": "https://bergamot.s3.amazonaws.com/models/enpt/model.enpt.intgemm.alphas.bin",
+      "size": 17140836,
+      "expectedSha256Hash": "d968735704c75e33c2e183b9241f14c0b2a560d01d88a2728e5c0119a4d7fb22"
+    }
+  },
+  "pten": {
+    "vocab": {
+      "name": "https://bergamot.s3.amazonaws.com/models/pten/vocab.pten.spm",
+      "size": 812889,
+      "expectedSha256Hash": "8389979e3c965688b07aeb712a7e44406e5dcdb2b84087229d26fcc71448c4ed"
+    },
+    "lex": {
+      "name": "https://bergamot.s3.amazonaws.com/models/pten/lex.50.50.pten.s2t.bin",
+      "size": 5001420,
+      "expectedSha256Hash": "212ed0ae44a6f920cd6d17ca02f0a523ba6c4b0ef5078ae310c20bc4c51484c5"
+    },
+    "model": {
+      "name": "https://bergamot.s3.amazonaws.com/models/pten/model.pten.intgemm.alphas.bin",
+      "size": 17140836,
+      "expectedSha256Hash": "6c3b7af01772022a19712410c63342ba581468c2f1aac34d7488409c4043e697"
+    }
+  }
+}
