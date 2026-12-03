@@ -10,7 +10,8 @@
 var worker = new Worker("./worker/translator-worker.js");
 var serial = 0;
 var pending = new Map();
-var loaded = new Set();
+var activeModel = null;
+var queue = Promise.resolve();
 var initPromise = null;
 
 function call(name, args) {
@@ -39,8 +40,11 @@ worker.addEventListener("error", function (ev) {
 async function ensureModel(from, to, model, lex, vocab) {
     if (!initPromise) initPromise = call("initialize", [{ cacheSize: 0 }]);
     await initPromise;
-    var key = from + "->" + to;
-    if (loaded.has(key)) return;
+    if (activeModel && activeModel.from === from && activeModel.to === to) return;
+    if (activeModel) {
+        await call("freeTranslationModel", [activeModel]);
+        activeModel = null;
+    }
     async function buf(url, kind) {
         var r = await fetch(url);
         if (!r.ok) throw new Error(kind + " HTTP " + r.status + " " + url);
@@ -51,7 +55,7 @@ async function ensureModel(from, to, model, lex, vocab) {
         { from: from, to: to },
         { model: trio[0], shortlist: trio[1], vocabs: [trio[2]], qualityModel: null, config: {} }
     ]);
-    loaded.add(key);
+    activeModel = { from: from, to: to };
 }
 
 async function translate(req) {
@@ -67,7 +71,9 @@ if (window.chrome && window.chrome.webview) {
     window.chrome.webview.addEventListener("message", async function (ev) {
         var msg = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
         try {
-            var texts = await translate(msg);
+            var work = queue.then(function () { return translate(msg); });
+            queue = work.catch(function () {});
+            var texts = await work;
             window.chrome.webview.postMessage(JSON.stringify({ id: msg.id, ok: true, texts: texts }));
         } catch (e) {
             window.chrome.webview.postMessage(JSON.stringify({

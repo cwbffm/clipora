@@ -1,11 +1,11 @@
-; Instalador Universal do Clipora 1.0.137 (Inno Setup 6)
+; Instalador Universal do Clipora 1.0.138 (Inno Setup 6)
 ; 10 idiomas (PT-BR, PT-PT, EN, ES, FR, DE, IT, ZH, JA, RU)
 ; Suporta: Modo Usuário (%LocalAppData%\Programs\Clipora) OU Administrador (%ProgramFiles%\Clipora)
 ;          Instalação padrão no Windows (Menu Iniciar, Busca/App Paths, Área de Trabalho, Desinstalador)
 ;          OU Geração de Versão Portátil (com portable.flag, sem registro no Windows)
 
 #define MyAppName "Clipora"
-#define MyAppVersion "1.0.137"
+#define MyAppVersion "1.0.138"
 #define MyAppPublisher "Clipora"
 #define MyAppExeName "Clipora.exe"
 

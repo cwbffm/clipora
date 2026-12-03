@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.138
+--------------
+• A tradução de capturas detecta a origem automaticamente e usa Português (Brasil) como destino padrão. Inglês, espanhol e francês também estão disponíveis offline, em um painel que segue o tema do Clipora.
+
 Versão 1.0.137
 --------------
 • O Print Screen ganhou a ação Traduzir. O OCR extrai o texto e o Bergamot traduz entre português e inglês no computador, com original e tradução lado a lado.

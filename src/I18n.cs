@@ -968,7 +968,14 @@ namespace ClclModerno
             A("Traduzir", null, "Translate", "Traducir", "Traduire", "Übersetzen", "Traduci", "翻译", "翻訳", "Перевести");
             A("Texto original", null, "Original text", "Texto original", "Texte original", "Originaltext", "Testo originale", "原文", "原文", "Исходный текст");
             A("Tradução", null, "Translation", "Traducción", "Traduction", "Übersetzung", "Traduzione", "译文", "翻訳結果", "Перевод");
-            A("Idiomas da tradução", null, "Translation languages", "Idiomas de traducción", "Langues de traduction", "Übersetzungssprachen", "Lingue di traduzione", "翻译语言", "翻訳言語", "Языки перевода");
+            A("Idioma de origem", null, "Source language", "Idioma de origen", "Langue source", "Ausgangssprache", "Lingua di origine", "源语言", "翻訳元の言語", "Исходный язык");
+            A("Traduzir para", null, "Translate to", "Traducir a", "Traduire en", "Übersetzen in", "Traduci in", "翻译为", "翻訳先の言語", "Перевести на");
+            A("Português (Brasil)", null, "Portuguese (Brazil)", "Portugués (Brasil)", "Portugais (Brésil)", "Portugiesisch (Brasilien)", "Portoghese (Brasile)", "葡萄牙语（巴西）", "ポルトガル語（ブラジル）", "Португальский (Бразилия)");
+            A("Inglês", null, "English", "Inglés", "Anglais", "Englisch", "Inglese", "英语", "英語", "Английский");
+            A("Espanhol", null, "Spanish", "Español", "Espagnol", "Spanisch", "Spagnolo", "西班牙语", "スペイン語", "Испанский");
+            A("Francês", null, "French", "Francés", "Français", "Französisch", "Francese", "法语", "フランス語", "Французский");
+            A("Escolha o idioma de origem.", null, "Choose the source language.", "Elige el idioma de origen.", "Choisissez la langue source.", "Wählen Sie die Ausgangssprache.", "Scegli la lingua di origine.", "请选择源语言。", "翻訳元の言語を選んでください。", "Выберите исходный язык.");
+            A("O texto já está no idioma de destino.", null, "The text is already in the target language.", "El texto ya está en el idioma de destino.", "Le texte est déjà dans la langue cible.", "Der Text ist bereits in der Zielsprache.", "Il testo è già nella lingua di destinazione.", "文本已是目标语言。", "テキストはすでに翻訳先の言語です。", "Текст уже на целевом языке.");
             A("Traduzindo…", "A traduzir…", "Translating…", "Traduciendo…", "Traduction en cours…", "Wird übersetzt…", "Traduzione in corso…", "正在翻译…", "翻訳中…", "Перевод…");
             A("Tradução indisponível. Verifique o WebView2 e os modelos instalados.", null, "Translation unavailable. Check WebView2 and the installed models.", "Traducción no disponible. Comprueba WebView2 y los modelos instalados.", "Traduction indisponible. Vérifiez WebView2 et les modèles installés.", "Übersetzung nicht verfügbar. Prüfen Sie WebView2 und die installierten Modelle.", "Traduzione non disponibile. Verifica WebView2 e i modelli installati.", "无法翻译。请检查 WebView2 和已安装的模型。", "翻訳できません。WebView2 とインストール済みモデルを確認してください。", "Перевод недоступен. Проверьте WebView2 и установленные модели.");
             A("Copiado ✓", null, "Copied ✓", "Copiado ✓", "Copié ✓", "Kopiert ✓", "Copiato ✓", "已复制 ✓", "コピーしました ✓", "Скопировано ✓");

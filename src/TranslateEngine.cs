@@ -18,8 +18,6 @@ namespace ClclModerno
     /// </summary>
     internal static class TranslateEngine
     {
-        public const string PtEn = "pten";   // português -> inglês
-        public const string EnPt = "enpt";   // inglês -> português
         public const string HostName = "clipora.local";
         public const int IdleMs = 5 * 60 * 1000;
 
@@ -105,62 +103,33 @@ namespace ClclModerno
             try { return FindModelDir(pair) != null; } catch { return false; }
         }
 
-        public static bool CanTranslate(string from, string to)
-        {
-            if (!IsAvailable) return false;
-            string pair = NormalizePair(from, to);
-            return pair != null && ModelAvailable(pair);
-        }
+        internal static readonly string[] Languages = { "pt", "en", "es", "fr" };
 
-        // ---------- idioma ----------
-
-        /// <summary>from/to "pt"/"en". Retorna "pten" (pt->en) ou "enpt" (en->pt).</summary>
-        public static string NormalizePair(string from, string to)
-        {
-            string f = (from ?? "").Trim().ToLowerInvariant();
-            string t = (to ?? "").Trim().ToLowerInvariant();
-            if (f.StartsWith("pt")) f = "pt";
-            if (f.StartsWith("en")) f = "en";
-            if (t.StartsWith("pt")) t = "pt";
-            if (t.StartsWith("en")) t = "en";
-            if (f == "pt" && t == "en") return PtEn;
-            return f == "en" && t == "pt" ? EnPt : null;
-        }
-
-        /// <summary>Palpite simples: texto com acentos típicos do português ou palavras comuns -> "pt"; senão "en".</summary>
         public static string DetectLanguage(string text)
         {
-            if (string.IsNullOrWhiteSpace(text)) return "en";
-            string t = text.ToLowerInvariant();
-            if (t.IndexOf('á') >= 0 || t.IndexOf('é') >= 0 || t.IndexOf('í') >= 0 ||
-                t.IndexOf('ó') >= 0 || t.IndexOf('ú') >= 0 || t.IndexOf('ã') >= 0 ||
-                t.IndexOf('õ') >= 0 || t.IndexOf('ç') >= 0 || t.IndexOf('à') >= 0 ||
-                t.IndexOf('â') >= 0 || t.IndexOf('ê') >= 0 || t.IndexOf('ô') >= 0)
-                return "pt";
-            string[] ptWords = { " de ", " que ", " não ", " uma ", " com ", " para ", " como ", " mais ", " muito ", " então ", " está ", " são ", " ele ", " ela ", " isso ", " isto " };
-            string[] enWords = { " the ", " and ", " that ", " with ", " for ", " you ", " this ", " are ", " not ", " have ", " from ", " what ", " your ", " when ", " there " };
-            int pt = 0, en = 0;
-            foreach (var w in ptWords) if (t.IndexOf(w, StringComparison.Ordinal) >= 0) pt++;
-            foreach (var w in enWords) if (t.IndexOf(w, StringComparison.Ordinal) >= 0) en++;
-            if (pt > en) return "pt";
-            return "en";
+            return CaptureLanguageDetector.Detect(text);
         }
 
         // ---------- API ----------
 
-        /// <summary>Traduz `text` de `from` ("pt"/"en") para `to`. C#5 async. Lança InvalidOperationException se indisponível.</summary>
         public static async Task<string> TranslateAsync(string text, string from, string to)
         {
-            if (text == null) return "";
-            if (string.IsNullOrWhiteSpace(text)) return text;
-            if (!IsAvailable) throw new InvalidOperationException(I18n.T("Tradutor offline indisponível (WebView2 ou modelos ausentes)."));
-            string pair = NormalizePair(from, to);
-            if (pair == null) throw new ArgumentException("Only English and Portuguese translation is supported");
+            if (string.IsNullOrWhiteSpace(text)) return text ?? "";
+            if (!Languages.Contains(from) || !Languages.Contains(to)) throw new ArgumentException("Unsupported language");
+            if (from == to) return text;
+            if (!IsAvailable) throw new InvalidOperationException("WebView2 or offline engine unavailable");
+            if (ModelAvailable(from + to)) return await TranslatePairAsync(text, from, to);
+            if (from == "en" || to == "en") throw new InvalidOperationException("Missing offline model");
+            string intermediate = await TranslatePairAsync(text, from, "en");
+            return await TranslatePairAsync(intermediate, "en", to);
+        }
+
+        static async Task<string> TranslatePairAsync(string text, string from, string to)
+        {
+            string pair = from + to;
             string modelDir = FindModelDir(pair);
             if (modelDir == null)
                 throw new InvalidOperationException(I18n.T("Modelo de tradução ausente: ") + pair);
-            string srcLang = pair == PtEn ? "pt" : "en";
-            string dstLang = pair == PtEn ? "en" : "pt";
 
             string modelFile = FindModelFile(modelDir);
             string lexFile = FindFile(modelDir, "lex");
@@ -177,8 +146,8 @@ namespace ClclModerno
             string baseUrl = "https://" + HostName + "/models/" + pair + "/";
             var req = new Dictionary<string, object>();
             req["id"] = id;
-            req["from"] = srcLang;
-            req["to"] = dstLang;
+            req["from"] = from;
+            req["to"] = to;
             req["model"] = baseUrl + Path.GetFileName(modelFile);
             req["lex"] = baseUrl + Path.GetFileName(lexFile);
             req["vocab"] = baseUrl + Path.GetFileName(vocabFile);
