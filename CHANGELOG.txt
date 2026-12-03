@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.140
+--------------
+• A tradução offline foi removida do Print Screen para reduzir o instalador. O OCR continua disponível. Durante o upgrade, o instalador remove os modelos e as bibliotecas que as versões anteriores incluíam.
+
 Versão 1.0.139
 --------------
 • O painel de tradução passou a usar os cartões e a rolagem do tema, com títulos em destaque e a barra de rolagem desenhada pelo Clipora. A faixa de cor da barra lateral e as manchas do fundo agora derivam da cor de destaque escolhida, sem o verde-água fixo.

@@ -9,4 +9,3 @@
 *.png binary
 *.ico binary
 *.exe binary
-translator/worker/* -text

@@ -1,11 +1,11 @@
-; Instalador Universal do Clipora 1.0.139 (Inno Setup 6)
+; Instalador Universal do Clipora 1.0.140 (Inno Setup 6)
 ; 10 idiomas (PT-BR, PT-PT, EN, ES, FR, DE, IT, ZH, JA, RU)
 ; Suporta: Modo Usuário (%LocalAppData%\Programs\Clipora) OU Administrador (%ProgramFiles%\Clipora)
 ;          Instalação padrão no Windows (Menu Iniciar, Busca/App Paths, Área de Trabalho, Desinstalador)
 ;          OU Geração de Versão Portátil (com portable.flag, sem registro no Windows)
 
 #define MyAppName "Clipora"
-#define MyAppVersion "1.0.139"
+#define MyAppVersion "1.0.140"
 #define MyAppPublisher "Clipora"
 #define MyAppExeName "Clipora.exe"
 
@@ -189,12 +189,58 @@ ru.PortableFolder=Clipora-Portable
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Check: not IsPortableMode
 Name: "startup"; Description: "{cm:StartupTask}"; GroupDescription: "{cm:StartupGroup}"; Flags: unchecked; Check: not IsPortableMode
 
+[InstallDelete]
+; Remove only files shipped by the former offline translator.
+Type: files; Name: "{app}\Microsoft.Web.WebView2.Core.dll"
+Type: files; Name: "{app}\Microsoft.Web.WebView2.WinForms.dll"
+Type: files; Name: "{app}\translator\MPL-2.0.txt"
+Type: files; Name: "{app}\translator\THIRD-PARTY.md"
+Type: files; Name: "{app}\translator\WebView2-LICENSE.txt"
+Type: files; Name: "{app}\translator\WebView2-NOTICE.txt"
+Type: files; Name: "{app}\translator\franc-LICENSE.txt"
+Type: files; Name: "{app}\translator\index.html"
+Type: files; Name: "{app}\translator\latin-trigrams.tsv"
+Type: files; Name: "{app}\translator\loader-arm64\WebView2Loader.dll"
+Type: files; Name: "{app}\translator\loader-x64\WebView2Loader.dll"
+Type: files; Name: "{app}\translator\loader-x86\WebView2Loader.dll"
+Type: files; Name: "{app}\translator\model-manifest.json"
+Type: files; Name: "{app}\translator\models\enes\lex.50.50.enes.s2t.bin"
+Type: files; Name: "{app}\translator\models\enes\model.enes.intgemm.alphas.bin"
+Type: files; Name: "{app}\translator\models\enes\vocab.esen.spm"
+Type: files; Name: "{app}\translator\models\enfr\lex.s2t.bin"
+Type: files; Name: "{app}\translator\models\enfr\model.intgemm.alphas.bin"
+Type: files; Name: "{app}\translator\models\enfr\vocab.fren.spm"
+Type: files; Name: "{app}\translator\models\enpt\lex.50.50.enpt.s2t.bin"
+Type: files; Name: "{app}\translator\models\enpt\model.enpt.intgemm.alphas.bin"
+Type: files; Name: "{app}\translator\models\enpt\vocab.enpt.spm"
+Type: files; Name: "{app}\translator\models\esen\lex.50.50.esen.s2t.bin"
+Type: files; Name: "{app}\translator\models\esen\model.esen.intgemm.alphas.bin"
+Type: files; Name: "{app}\translator\models\esen\vocab.esen.spm"
+Type: files; Name: "{app}\translator\models\fren\lex.s2t.bin"
+Type: files; Name: "{app}\translator\models\fren\model.intgemm.alphas.bin"
+Type: files; Name: "{app}\translator\models\fren\vocab.fren.spm"
+Type: files; Name: "{app}\translator\models\pten\lex.50.50.pten.s2t.bin"
+Type: files; Name: "{app}\translator\models\pten\model.pten.intgemm.alphas.bin"
+Type: files; Name: "{app}\translator\models\pten\vocab.pten.spm"
+Type: files; Name: "{app}\translator\worker\bergamot-translator-worker.js"
+Type: files; Name: "{app}\translator\worker\bergamot-translator-worker.wasm"
+Type: files; Name: "{app}\translator\worker\translator-worker.js"
+Type: dirifempty; Name: "{app}\translator\models\enes"
+Type: dirifempty; Name: "{app}\translator\models\enfr"
+Type: dirifempty; Name: "{app}\translator\models\enpt"
+Type: dirifempty; Name: "{app}\translator\models\esen"
+Type: dirifempty; Name: "{app}\translator\models\fren"
+Type: dirifempty; Name: "{app}\translator\models\pten"
+Type: dirifempty; Name: "{app}\translator\loader-arm64"
+Type: dirifempty; Name: "{app}\translator\loader-x64"
+Type: dirifempty; Name: "{app}\translator\loader-x86"
+Type: dirifempty; Name: "{app}\translator\models"
+Type: dirifempty; Name: "{app}\translator\worker"
+Type: dirifempty; Name: "{app}\translator"
+
 [Files]
 Source: "Clipora.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "LEIAME.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "lib\Microsoft.Web.WebView2.Core.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "lib\Microsoft.Web.WebView2.WinForms.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "translator\*"; DestDir: "{app}\translator"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 ; Menu Iniciar + Busca do Windows (padrão oficial do Windows)

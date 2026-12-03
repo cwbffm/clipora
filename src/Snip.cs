@@ -19,7 +19,6 @@ namespace ClclModerno
         public string SavedPath;
         public bool SaveAsJpeg;
         public bool Ocr;
-        public bool Translate;
 
         readonly Bitmap _shot;
 
@@ -437,7 +436,6 @@ namespace ClclModerno
             else if (id == "redo") Redo();
             else if (id == "copy") Finish(false);
             else if (id == "ocr") { Ocr = true; Finish(false); }
-            else if (id == "translate") { Translate = true; Finish(false); }
             else if (id == "save") Finish(true);
             else if (id == "pin") { Pin = true; Finish(false); }
             else if (id == "close") Close();
@@ -736,7 +734,7 @@ namespace ClclModerno
 
             // Barra de ações alinhada à direita, preferencialmente abaixo da seleção.
             int ab = Px(34), hpad = Px(6);
-            var acts = new[] { new[] { "copy", I18n.T("Copiar"), "Ctrl+C" }, new[] { "save", I18n.T("Salvar"), "Ctrl+S" }, new[] { "ocr", I18n.T("OCR"), "O" }, new[] { "translate", I18n.T("Traduzir"), "" }, new[] { "pin", I18n.T("Fixar"), "P" }, new[] { "close", I18n.T("Cancelar"), "Esc" } };
+            var acts = new[] { new[] { "copy", I18n.T("Copiar"), "Ctrl+C" }, new[] { "save", I18n.T("Salvar"), "Ctrl+S" }, new[] { "ocr", I18n.T("OCR"), "O" }, new[] { "pin", I18n.T("Fixar"), "P" }, new[] { "close", I18n.T("Cancelar"), "Esc" } };
             var widths = acts.Select(a => a[1].Length == 0 ? ab : TextRenderer.MeasureText(g, a[1], Theme.Ui).Width + Px(38)).ToList();
             int closeGap = Px(6);
             int hw = widths.Sum() + gap * (acts.Length - 1) + hpad * 2 + closeGap, hh = ab + hpad * 2;
@@ -794,7 +792,7 @@ namespace ClclModerno
                 bool close = acts[i][0] == "close";
                 Color ink = primary ? Theme.OnAccent : close && hov ? Color.White : Theme.Text;
                 string glyph = close ? "\uE711" : acts[i][0] == "copy" ? "\uE8C8" :
-                    acts[i][0] == "ocr" ? "\uE8C1" : acts[i][0] == "translate" ? "\uE8F2" : acts[i][0] == "pin" ? Theme.GPin : "\uE74E";
+                    acts[i][0] == "ocr" ? "\uE8C1" : acts[i][0] == "pin" ? Theme.GPin : "\uE74E";
                 Theme.Glyph(g, glyph, iconsOnly ? r : new Rectangle(r.X + Px(7), r.Y, Px(20), r.Height), ink);
                 if (!iconsOnly) Theme.Text1(g, acts[i][1], primary ? Theme.UiBold : Theme.Ui, ink,
                     new Rectangle(r.X + Px(28), r.Y, r.Width - Px(33), r.Height));
@@ -820,7 +818,6 @@ namespace ClclModerno
                 case "redo": return "Ctrl+Y";
                 case "copy": return I18n.T("Copiar") + " (Enter / Ctrl+C)";
                 case "ocr": return I18n.T("Extrair texto (OCR)") + " (O)";
-                case "translate": return I18n.T("Traduzir");
                 case "save": return I18n.T("Salvar") + " (Ctrl+S)";
                 case "pin": return I18n.T("Fixar") + " (P)";
                 case "close": return I18n.T("Cancelar") + " (Esc)";
@@ -1008,7 +1005,7 @@ namespace ClclModerno
         async System.Threading.Tasks.Task RunCapture(Action afterSnapshot)
         {
             IntPtr prev = IntPtr.Zero;
-            Bitmap result = null; string savedPath = null; bool saveAsJpeg = false, pin = false, ocr = false, translate = false; Point pinAt = Point.Empty;
+            Bitmap result = null; string savedPath = null; bool saveAsJpeg = false, pin = false, ocr = false; Point pinAt = Point.Empty;
             try
             {
                 var snapshot = await System.Threading.Tasks.Task.Run(() =>
@@ -1036,7 +1033,7 @@ namespace ClclModerno
                     using (var ov = new SnipOverlay(shot, vs, _store, windows))
                     {
                         ov.ShowDialog();
-                        result = ov.Result; savedPath = ov.SavedPath; saveAsJpeg = ov.SaveAsJpeg; pin = ov.Pin; ocr = ov.Ocr; translate = ov.Translate;
+                        result = ov.Result; savedPath = ov.SavedPath; saveAsJpeg = ov.SaveAsJpeg; pin = ov.Pin; ocr = ov.Ocr;
                         pinAt = ov.Result != null ? ov.SelectionScreen : Point.Empty;
                     }
                 }
@@ -1051,16 +1048,6 @@ namespace ClclModerno
 
             }
             if (result == null) return;
-            if (translate)
-            {
-                string text;
-                using (result)
-                    text = await System.Threading.Tasks.Task.Run(() => OcrService.ExtractText(result));
-                if (text == null) Toast.Show(I18n.T("Traduzir"), I18n.T("OCR indisponível neste Windows."));
-                else if (string.IsNullOrWhiteSpace(text)) Toast.Show(I18n.T("Traduzir"), I18n.T("Nenhum texto encontrado na imagem."));
-                else using (var dialog = new CaptureTranslationDialog(text, pinAt)) dialog.ShowDialog();
-                return;
-            }
             if (ocr)
             {
                 using (result)
