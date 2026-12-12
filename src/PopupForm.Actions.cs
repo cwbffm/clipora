@@ -308,17 +308,25 @@ namespace ClclModerno
             return list;
         }
 
+        bool PasteSelection(PasteMode mode)
+        {
+            var items = MultiItems();
+            var combined = ClipItem.DerivedText(_store.Join(items), items);
+            if (!combined.CanCopy(DateTime.Now) || PasteClip == null) return false;
+            PasteClip(combined, mode);
+            return true;
+        }
+
         void CopyHistorySelection()
         {
             if (HasMulti)
             {
-                string joined = _store.Join(MultiItems());
-                if (PasteText != null) PasteText(joined, PasteMode.CopyOnly);
+                if (!PasteSelection(PasteMode.CopyOnly)) return;
                 Toast.Show(I18n.T("Copiado ✓"), I18n.F("{0} itens copiados.", MultiItems().Count));
                 return;
             }
             var it = _history.SelectedItem as ClipItem;
-            if (it == null) return;
+            if (it == null || !it.CanCopy(DateTime.Now)) return;
             if (PasteClip != null) PasteClip(it, PasteMode.CopyOnly);
             Toast.Show(I18n.T("Copiado ✓"), it.Preview);
         }
@@ -335,8 +343,7 @@ namespace ClclModerno
                 if (emojiResult != null && emojiResult.Entry != null && !HasMulti) { ChooseEmoji(emojiResult.Entry, mode); return; }
                 if (HasMulti)
                 {
-                    string joined = _store.Join(MultiItems());
-                    if (PasteText != null) PasteText(joined, mode);
+                    PasteSelection(mode);
                     return;
                 }
                 var it = _history.SelectedItem as ClipItem;
@@ -420,11 +427,26 @@ namespace ClclModerno
             if (_deleteUndo.Count > 20) _deleteUndo.RemoveAt(0);
         }
 
+        void ProtectUndo(ClipItem item)
+        {
+            foreach (var batch in _deleteUndo) ProtectUndoBatch(batch, item);
+        }
+
+        internal static void ProtectUndoBatch(List<KeyValuePair<int, ClipItem>> batch, ClipItem item)
+        {
+            foreach (var entry in batch)
+                if (entry.Value.Key == item.Key) entry.Value.ProtectUntil(item.Expires);
+        }
+
+        internal static void ExpireUndoBatch(List<KeyValuePair<int, ClipItem>> batch, DateTime now)
+        {
+            batch.RemoveAll(entry => !entry.Value.CanCopy(now));
+        }
+
         internal void ExpireUndoSecrets()
         {
             var now = DateTime.Now;
-            foreach (var batch in _deleteUndo)
-                batch.RemoveAll(entry => entry.Value.Sensitive && entry.Value.Expires <= now);
+            foreach (var batch in _deleteUndo) ExpireUndoBatch(batch, now);
             _deleteUndo.RemoveAll(batch => batch.Count == 0);
         }
 

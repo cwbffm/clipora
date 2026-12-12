@@ -86,10 +86,40 @@ namespace ClclModerno
             check("DPAPI corrompida preserva bytes em quarentena", damaged.HistoryQuarantine != null
                 && File.ReadAllBytes(damaged.HistoryQuarantine).SequenceEqual(original));
             current.Expires = DateTime.Now.AddSeconds(-1);
+            var snapshot = new App.ProtectedCopy(76, current);
             var expired = store.ExpireSecrets();
-            check("Expiração respeita cópia diferente até com espaço adicional", App.MatchesExpired(expired, marker)
-                && !App.MatchesExpired(expired, marker + " ") && !App.MatchesExpired(expired, normal.Text));
+            check("Expiração respeita cópia diferente até com espaço adicional", expired.Contains(current) && snapshot.Due(76, marker, DateTime.Now)
+                && !snapshot.Due(76, marker + " ", DateTime.Now) && !snapshot.Due(76, normal.Text, DateTime.Now));
             store.History.Clear();
+            var earlier = DateTime.Now.AddMinutes(1);
+            var otp = new ClipItem { Text = "123456" };
+            store.ProtectText(otp, "Excel");
+            store.Add(otp);
+            store.History.Remove(otp);
+            var undo = new List<KeyValuePair<int, ClipItem>> { new KeyValuePair<int, ClipItem>(0, otp) };
+            store.ProtectedItem += item => PopupForm.ProtectUndoBatch(undo, item);
+            var fromBrowser = new ClipItem { Text = otp.Text };
+            store.ProtectText(fromBrowser, "Chrome");
+            store.Add(fromBrowser);
+            check("Desfazer atualiza duplicata excluída antes da classificação", otp.Sensitive && otp.Expires == fromBrowser.Expires);
+            PopupForm.ExpireUndoBatch(undo, fromBrowser.Expires);
+            check("Desfazer não restaura o código vencido", undo.Count == 0);
+            fromBrowser.Expires = earlier;
+            check("Restauração temporária respeita prazo e sequência", App.CanRestore(44, 44, fromBrowser, earlier.AddSeconds(-1))
+                && !App.CanRestore(44, 45, fromBrowser, earlier.AddSeconds(-1)) && !App.CanRestore(44, 44, fromBrowser, earlier));
+            var parts = new[] { secret, normal, fromBrowser };
+            var combined = ClipItem.DerivedText(store.Join(parts), parts);
+            var transformed = ClipItem.DerivedText(marker.ToUpperInvariant(), new[] { secret });
+            check("Seleção múltipla vence no primeiro prazo", combined.Sensitive && combined.Expires == earlier
+                && combined.CanCopy(earlier.AddSeconds(-1)) && !combined.CanCopy(earlier));
+            check("Transformação mantém validade", transformed.Sensitive && transformed.Expires == secret.Expires);
+            var tracked = new App.ProtectedCopy(77, fromBrowser);
+            store.History.Remove(fromBrowser);
+            check("Cópia excluída ainda expira", tracked.Due(77, otp.Text, earlier) && !tracked.Due(77, otp.Text, earlier.AddSeconds(-1)));
+            check("Cópia posterior não é apagada", !tracked.Due(78, otp.Text, earlier) && !tracked.Due(77, otp.Text + " ", earlier));
+            check("Seleção e transformação expiram pelo conteúdo efetivamente copiado",
+                new App.ProtectedCopy(80, combined).Due(80, combined.Text, earlier)
+                && new App.ProtectedCopy(81, transformed).Due(81, transformed.Text, secret.Expires));
             store.History.Add(new ClipItem { Text = marker, Pinned = true });
             store.History.Add(new ClipItem { Text = marker });
             store.Add(secret);

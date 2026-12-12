@@ -65,6 +65,8 @@ namespace ClclModerno
         public PopupForm(Store store)
         {
             _store = store;
+            _store.ProtectedItem += ProtectUndo;
+            Disposed += (s, e) => _store.ProtectedItem -= ProtectUndo;
             _preview = new PreviewPane(store);
             DoubleBuffered = true;
             FormBorderStyle = FormBorderStyle.None;
@@ -1594,14 +1596,14 @@ namespace ClclModerno
                     }
                     break;
                 }
-                case "plain": { var it = _history.SelectedItem as ClipItem; if (it != null && it.Kind == ClipKind.Text && PasteText != null) PasteText(it.Text ?? "", PasteMode.Auto); } break;
+                case "plain": { var it = _history.SelectedItem as ClipItem; if (it != null && it.Kind == ClipKind.Text && PasteClip != null) PasteClip(it, PasteMode.Auto); } break;
                 case "pasteas":
                 {
                     var it = _history.SelectedItem as ClipItem;
                     if (it == null) break;
                     // "Colar como…": as transformações de texto (maiúsculas, sem acentos, uma linha…) num menu
                     _menu.Items.Clear();
-                    var transforms = TransformMenu(() => it.Text);
+                    var transforms = TransformMenu(() => it.Text, it);
                     var items = transforms.DropDownItems.Cast<ToolStripItem>().ToList();
                     foreach (var mi in items) _menu.Items.Add(mi);
                     _menu.Show(Cursor.Position);

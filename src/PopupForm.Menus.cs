@@ -32,7 +32,7 @@ namespace ClclModerno
             if (it.Sensitive)
                 Add(_menu.Items, I18n.T(it.Reveal ? "Ocultar segredo" : "Mostrar segredo"), () => { it.Reveal = !it.Reveal; Refilter(true); });
             if (it.Kind == ClipKind.Text && (!it.Sensitive || it.Reveal))
-                _menu.Items.Add(TransformMenu(() => it.Text));
+                _menu.Items.Add(TransformMenu(() => it.Text, it));
             if (!IsBrowsingHistoryFolder)
             {
                 if (!it.Sensitive) Add(_menu.Items, I18n.T(it.Pinned ? "Desafixar" : "Fixar no topo"), TogglePin, "Ctrl+P");
@@ -120,7 +120,7 @@ namespace ClclModerno
             _menu.Show(screen);
         }
 
-        ToolStripMenuItem TransformMenu(Func<string> getText)
+        ToolStripMenuItem TransformMenu(Func<string> getText, ClipItem source = null)
         {
             var root = new ToolStripMenuItem(I18n.T("Colar como"));
             foreach (var t in Transforms.All)
@@ -132,7 +132,11 @@ namespace ClclModerno
                 {
                     string result = fn(getText() ?? "");
 
-                    if (PasteText != null) PasteText(result, PasteMode.Auto);
+                    if (source != null)
+                    {
+                        if (PasteClip != null) PasteClip(ClipItem.DerivedText(result, new[] { source }), PasteMode.Auto);
+                    }
+                    else if (PasteText != null) PasteText(result, PasteMode.Auto);
                 }));
                 root.DropDownItems.Add(mi);
             }

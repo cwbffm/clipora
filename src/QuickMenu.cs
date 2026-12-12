@@ -897,7 +897,7 @@ namespace ClclModerno
             m.Items.Add(Caption(I18n.T("Opções do item")));
             if (it.Kind == ClipKind.Text)
             {
-                m.Items.Add(Cmd(I18n.T("Colar texto simples"), Theme.GText, "", () => { if (PickText != null) PickText(it.Text); }));
+                m.Items.Add(Cmd(I18n.T("Colar texto simples"), Theme.GText, "", () => { if (PickClip != null) PickClip(it); }));
                 if (!it.Sensitive || it.Reveal)
                 {
                     var pasteAs = Sub(I18n.T("Colar como…"), "\uE8AC");
@@ -905,7 +905,7 @@ namespace ClclModerno
                     {
                         if (kv.Value == null) { pasteAs.DropDownItems.Add(new ToolStripSeparator()); continue; }
                         var f = kv.Value;
-                        pasteAs.DropDownItems.Add(Cmd(I18n.T(kv.Key), null, "", () => { string r; try { r = f(it.Text); } catch { r = it.Text; } if (PickText != null) PickText(r); }));
+                        pasteAs.DropDownItems.Add(Cmd(I18n.T(kv.Key), null, "", () => { string r; try { r = f(it.Text); } catch { r = it.Text; } if (PickClip != null) PickClip(ClipItem.DerivedText(r, new[] { it })); }));
                     }
                     m.Items.Add(pasteAs);
                 }

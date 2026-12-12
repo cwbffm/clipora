@@ -208,6 +208,17 @@ namespace ClclModerno
 
         public void SetText(string t) { Text = t; _key = null; _type = null; _previewCache = null; _lineCount = -1; _searchCache = null; _hasLocalDir = null; Time = DateTime.Now; }
 
+        internal static ClipItem DerivedText(string text, IEnumerable<ClipItem> sources)
+        {
+            var result = new ClipItem { Text = text };
+            foreach (var source in sources)
+                if (source.Sensitive && (!result.Sensitive || source.Expires < result.Expires))
+                    result.ProtectUntil(source.Expires);
+            return result;
+        }
+
+        internal bool CanCopy(DateTime now) { return !Sensitive || Expires > now; }
+
         internal void ProtectUntil(DateTime expiry)
         {
             Sensitive = true;
@@ -1478,9 +1489,12 @@ namespace ClclModerno
             }
         }
 
+        internal event Action<ClipItem> ProtectedItem;
+
         internal void ProtectDuplicates(ClipItem item)
         {
             if (!item.Sensitive) return;
+            if (ProtectedItem != null) ProtectedItem(item);
             foreach (var other in History)
                 if (other.Key == item.Key) other.ProtectUntil(item.Expires);
         }
@@ -1489,11 +1503,11 @@ namespace ClclModerno
         {
             string key = item.Key;
             int idx = History.FindIndex(h => h.Key == key);
+            if (idx >= 0 && !item.Sensitive && History[idx].Sensitive) item.ProtectUntil(History[idx].Expires);
+            ProtectDuplicates(item);
             if (idx >= 0)
             {
                 var existing = History[idx];
-                if (!item.Sensitive && existing.Sensitive) item.ProtectUntil(existing.Expires);
-                ProtectDuplicates(item);
                 if (idx == 0 && (!item.Sensitive || existing.Text == item.Text))
                 {
                     existing.Time = DateTime.Now;

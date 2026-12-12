@@ -707,7 +707,7 @@ namespace ClclModerno
 
         void OnPasteClip(ClipItem item, PasteMode mode)
         {
-            if (item.Sensitive && item.Expires <= DateTime.Now) return;
+            if (!item.CanCopy(DateTime.Now)) return;
             try
             {
                 SetClipboardItem(item);
@@ -722,13 +722,46 @@ namespace ClclModerno
         void SetClipboardItem(ClipItem item)
         {
             Image ownedImage = null;
-            try { SetClipboard(DataFor(item, out ownedImage), item.Key); }
+            try { SetClipboard(DataFor(item, out ownedImage), item.Key, item); }
             finally { if (ownedImage != null) ownedImage.Dispose(); }
         }
 
-        internal static bool MatchesExpired(IEnumerable<ClipItem> expired, string text)
+        // The clipboard may outlive a history entry or contain a transformed selection.
+        ProtectedCopy _protectedCopy;
+        internal sealed class ProtectedCopy
         {
-            return expired.Any(g => g.Kind == ClipKind.Text && g.Text == text);
+            internal readonly uint Sequence;
+            internal readonly DateTime Expires;
+            readonly byte[] _hash;
+
+            static byte[] Hash(string text)
+            {
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                    return sha.ComputeHash(System.Text.Encoding.Unicode.GetBytes(text));
+            }
+
+            internal ProtectedCopy(uint sequence, ClipItem item)
+            {
+                Sequence = sequence;
+                Expires = item.Expires;
+                _hash = Hash(item.Text);
+            }
+
+            internal bool Matches(uint sequence, string text)
+            {
+                return sequence != 0 && sequence == Sequence && _hash.SequenceEqual(Hash(text));
+            }
+
+            internal bool Due(uint sequence, string text, DateTime now)
+            {
+                return now >= Expires && Matches(sequence, text);
+            }
+        }
+
+        void TrackCopy(uint sequence, ClipItem item)
+        {
+            _protectedCopy = item != null && item.Sensitive && item.Kind == ClipKind.Text
+                ? new ProtectedCopy(sequence, item) : null;
         }
 
         internal static DataObject DataFor(ClipItem item, out Image ownedImage)
@@ -757,9 +790,22 @@ namespace ClclModerno
         void PasteTransient(string text, int cursorBack = 0)
         {
             DataObject saved = null; string savedKey = null; Image savedImage = null;
+            ClipItem savedSecret = null;
+            uint transientSequence;
             try
             {
-                if (Clipboard.ContainsText()) { var t = Clipboard.GetText(); saved = new DataObject(); saved.SetText(t, TextDataFormat.UnicodeText); savedKey = ClipItem.TextKey(t); }
+                if (Clipboard.ContainsText())
+                {
+                    var t = Clipboard.GetText();
+                    saved = new DataObject();
+                    saved.SetText(t, TextDataFormat.UnicodeText);
+                    savedKey = ClipItem.TextKey(t);
+                    if (_protectedCopy != null && _protectedCopy.Matches(Native.GetClipboardSequenceNumber(), t))
+                    {
+                        savedSecret = new ClipItem { Text = t };
+                        savedSecret.ProtectUntil(_protectedCopy.Expires);
+                    }
+                }
                 else if (Clipboard.ContainsFileDropList()) { saved = new DataObject(); var f = Clipboard.GetFileDropList(); saved.SetFileDropList(f); savedKey = "files"; }
                 else if (Clipboard.ContainsImage()) { savedImage = Clipboard.GetImage(); if (savedImage != null) { saved = new DataObject(); saved.SetImage(savedImage); savedKey = "I:"; } }
             }
@@ -769,6 +815,7 @@ namespace ClclModerno
                 var data = new DataObject();
                 data.SetText(text, TextDataFormat.UnicodeText);
                 SetClipboard(data, ClipItem.TextKey(text));
+                transientSequence = Native.GetClipboardSequenceNumber();
             }
             catch { if (savedImage != null) savedImage.Dispose(); return; }
             Delay(40, () =>
@@ -780,15 +827,20 @@ namespace ClclModerno
                     {
                         try
                         {
-                            _ignoreKey = savedKey == "files" ? null : savedKey; _ignoreUntil = DateTime.Now.AddSeconds(2);
+                            if (!CanRestore(transientSequence, Native.GetClipboardSequenceNumber(), savedSecret, DateTime.Now)) return;
                             _restoring = true;
-                            Clipboard.SetDataObject(saved, true, 8, 60);
+                            SetClipboard(saved, savedKey == "files" ? null : savedKey, savedSecret);
                         }
                         catch { }
                         finally { if (savedImage != null) savedImage.Dispose(); Delay(300, () => _restoring = false); }
                     });
             });
         }
+        internal static bool CanRestore(uint transient, uint current, ClipItem savedSecret, DateTime now)
+        {
+            return transient != 0 && transient == current && (savedSecret == null || savedSecret.CanCopy(now));
+        }
+
         bool _restoring;
 
         void OnExpand(Template tp, int erase)
@@ -843,6 +895,7 @@ namespace ClclModerno
             else _prevIdx = 1;
             if (_prevIdx >= list.Count) _prevIdx = 1;
             var item = list[_prevIdx];
+            if (!item.CanCopy(DateTime.Now)) return;
             try { SetClipboardItem(item); } catch { return; }
             Delay(cycling ? 90 : 40, Native.SendCtrlV);
             Toast.Show(_prevIdx == 1 ? I18n.T("Colado o item anterior") : I18n.F("Colado o {0}º item", _prevIdx + 1), I18n.F("{0}   ·   aperte de novo para voltar mais um", item.Preview));
@@ -858,6 +911,7 @@ namespace ClclModerno
             if (_store.History.Count > 0)
             {
                 var top = _store.History[0];
+                if (!top.CanCopy(DateTime.Now)) return;
                 try { SetClipboardItem(top); } catch { }
             }
         }
@@ -874,11 +928,32 @@ namespace ClclModerno
             AfterCopy(mode, preferredTarget, cursorBack);
         }
 
-        void SetClipboard(DataObject data, string key)
+        bool ContainsCurrentSecret(string text, uint sequence)
         {
+            string current = SafeClipboardText();
+            return current.Length > 0 && _protectedCopy != null && _protectedCopy.Matches(sequence, current)
+                && text.Contains(current);
+        }
+
+        void SetClipboard(DataObject data, string key, ClipItem source = null)
+        {
+            if (source == null && _protectedCopy != null && data.ContainsText())
+            {
+                string text = data.GetText();
+                uint sequence = Native.GetClipboardSequenceNumber();
+                // Plain-text paste and templates using {area} may copy the active secret again.
+                if (_protectedCopy.Matches(sequence, text) ||
+                    (sequence == _protectedCopy.Sequence && ContainsCurrentSecret(text, sequence)))
+                {
+                    source = new ClipItem { Text = text };
+                    source.ProtectUntil(_protectedCopy.Expires);
+                }
+            }
+            if (source != null && !source.CanCopy(DateTime.Now)) throw new InvalidOperationException(I18n.T("Conteúdo oculto"));
             _ignoreKey = key;
             _ignoreUntil = DateTime.Now.AddSeconds(2);
             Clipboard.SetDataObject(data, true, 8, 60);
+            TrackCopy(Native.GetClipboardSequenceNumber(), source);
         }
 
         // ---------------- Último programa usado (destino da colagem) ----------------
@@ -937,6 +1012,7 @@ namespace ClclModerno
         void TryCaptureClipboard(int seq, int attempt, IntPtr owner, IntPtr fgw)
         {
             if (seq != _clipSeq || _store.Settings.Paused || _restoring) return;
+            uint sequence = Native.GetClipboardSequenceNumber();
             ClipItem item = null;
             string fullSource = null;
             try { item = ReadClipboard(owner, fgw, out fullSource); }
@@ -947,11 +1023,17 @@ namespace ClclModerno
             }
             catch { return; }
             if (item == null) return;
+            if (sequence != Native.GetClipboardSequenceNumber())
+            {
+                if (attempt < 5) Delay(45, () => TryCaptureClipboard(seq, attempt + 1, owner, fgw));
+                return;
+            }
             if (_ignoreKey != null && DateTime.Now < _ignoreUntil &&
                 (item.Key == _ignoreKey || (item.Kind == ClipKind.Image && _ignoreKey.StartsWith("I:")))) return;
             _ignoreKey = null;
             if (item.IsEmojiOrSymbol) return;
 
+            var original = item;
             // Links: tira parâmetros de rastreamento (utm_, fbclid…) também do que será colado
             if (item.Kind == ClipKind.Text && _store.Settings.CleanLinks)
             {
@@ -959,12 +1041,14 @@ namespace ClclModerno
                 if (clean != null)
                 {
                     item = new ClipItem { Kind = ClipKind.Text, Text = clean, Source = item.Source };
-                    ReplaceClipboardText(clean);
+                    ReplaceClipboardText(item, sequence);
                 }
             }
 
             // Senhas, tokens e códigos: ficam ocultos e somem sozinhos
             _store.ProtectText(item, fullSource ?? item.Source);
+            if (original != item && item.Sensitive) original.ProtectUntil(item.Expires);
+            TrackCopy(sequence, original);
 
             // Modo acumular: soma o texto ao item anterior (nunca mistura segredos)
             if (_accumulate && item.Kind == ClipKind.Text && !item.Sensitive)
@@ -975,7 +1059,7 @@ namespace ClclModerno
                     _store.ProtectText(_accum, _accum.Source);
                     _store.ProtectDuplicates(_accum);
                     _store.MoveToTop(_accum);
-                    ReplaceClipboardText(_accum.Text);
+                    ReplaceClipboardText(_accum, sequence);
                     ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory();
                     return;
                 }
@@ -989,34 +1073,44 @@ namespace ClclModerno
         {
             _popup.ExpireUndoSecrets();
             var gone = _store.ExpireSecrets();
-            if (gone.Count == 0) return;
-            // se o segredo ainda estiver copiado, limpa a área de transferência
+            if (gone.Count > 0)
+            {
+                _popup.RefreshData();
+                _quick.RefreshHistory();
+            }
+            var pending = _protectedCopy;
+            if (pending == null || DateTime.Now < pending.Expires) return;
             try
             {
                 uint sequence = Native.GetClipboardSequenceNumber();
-                if (sequence != 0 && Clipboard.ContainsText() && MatchesExpired(gone, Clipboard.GetText())
+                if (sequence != pending.Sequence) { _protectedCopy = null; return; }
+                if (Clipboard.ContainsText() && pending.Due(sequence, Clipboard.GetText(), DateTime.Now)
                     && Native.OpenClipboard(IntPtr.Zero))
                 {
                     // No other writer can change the clipboard between comparison and clear.
-                    try { if (sequence == Native.GetClipboardSequenceNumber()) Native.EmptyClipboard(); }
+                    try
+                    {
+                        if (sequence == Native.GetClipboardSequenceNumber() && Native.EmptyClipboard())
+                            _protectedCopy = null;
+                    }
                     finally { Native.CloseClipboard(); }
                 }
             }
-            catch { }
-            _popup.RefreshData();
-            _quick.RefreshHistory();
+            catch { } // Retry on the next timer tick if the clipboard is busy.
         }
 
-        void ReplaceClipboardText(string text)
+        void ReplaceClipboardText(ClipItem item, uint sequence)
         {
+            string text = item.Text;
             // feito logo depois, fora do aviso atual; o próximo aviso (o nosso) é ignorado pela chave
             Delay(30, () =>
             {
                 try
                 {
+                    if (sequence != Native.GetClipboardSequenceNumber() || item.Text != text || !item.CanCopy(DateTime.Now)) return;
                     var d = new DataObject();
                     d.SetText(text, TextDataFormat.UnicodeText);
-                    SetClipboard(d, ClipItem.TextKey(text));
+                    SetClipboard(d, ClipItem.TextKey(text), item);
                 }
                 catch { }
             });
