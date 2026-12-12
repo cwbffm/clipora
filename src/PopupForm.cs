@@ -130,7 +130,7 @@ namespace ClclModerno
             _sidebar.Controls.Add(_side);
             Controls.Add(_sidebar);
 
-            _history.ItemHeight = Theme.S(Theme.Compact ? 36 : 54);
+            _history.ItemHeight = Theme.S(Theme.Compact ? 42 : 60);
             _history.EmptyTitle = I18n.T("Nada copiado ainda");
             _history.EmptyText = I18n.T("Tudo o que você copiar (Ctrl+C) aparece aqui.");
             _history.DrawItem = DrawHistoryItem;
@@ -167,7 +167,7 @@ namespace ClclModerno
             _histPanel.Controls.Add(_histCrumb);
             _histPanel.Controls.Add(_chips);
 
-            _templates.ItemHeight = Theme.S(Theme.Compact ? 40 : 58);
+            _templates.ItemHeight = Theme.S(Theme.Compact ? 42 : 60);
             _templates.DrawItem = DrawTemplateItem;
             _templates.Activated += i => Choose(PasteMode.Auto);
             _templates.Clicked += i => EnsurePreview();
@@ -403,8 +403,8 @@ namespace ClclModerno
         /// <summary>Reaplica tamanhos e fontes depois de mudar a escala (DPI) ou o tamanho do texto.</summary>
         public void Rescale()
         {
-            _history.ItemHeight = Theme.S(Theme.Compact ? 36 : 54);
-            _templates.ItemHeight = Theme.S(Theme.Compact ? 40 : 58);
+            _history.ItemHeight = Theme.S(Theme.Compact ? 42 : 60);
+            _templates.ItemHeight = Theme.S(Theme.Compact ? 42 : 60);
             _columns.Visible = Theme.Compact;
             _header.Height = Theme.S(54); _status.Height = Theme.S(34); _heading.Height = Theme.S(58); _tabs.Height = Theme.S(40); _search.Height = Theme.S(SearchBox.PanelHeight);
             _search.Box.Font = Theme.Ui;
@@ -1021,8 +1021,10 @@ namespace ClclModerno
         /// </summary>
         void LayoutWorkspace()
         {
-            int pad = Theme.S(10), gap = Theme.S(10);
             int w = ClientSize.Width, h = ClientSize.Height, lw = ListWidth, navWidth = NavWidth;
+            // Keep workspace rhythm steady while allowing more breathing room on wide windows.
+            int density = Math.Max(0, Math.Min(4, (w - Theme.S(900)) / Theme.S(240)));
+            int pad = Theme.S(10 + density), gap = Theme.S(10 + density);
             _cardSide = new Rectangle(pad, pad, Math.Max(Theme.S(40), navWidth - pad - gap / 2), Math.Max(0, h - pad * 2));
             int mainX = _cardSide.Right + gap, mainW = Math.Max(Theme.S(60), w - pad - mainX);
             _cardTool = new Rectangle(mainX, pad, mainW, Theme.S(54));
@@ -1066,9 +1068,9 @@ namespace ClclModerno
             _heading.Invalidate();
             int fh = _tabs.Selected == TabHistory || topActions ? 0 : Theme.S(42);
             _footer.SetBounds(inner.X, inner.Bottom - fh, inner.Width, fh);
-            int searchInset = Theme.S(12);
+            int searchInset = Theme.S(10);
             _search.SetBounds(inner.X + searchInset, _heading.Bottom, Math.Max(1, inner.Width - searchInset * 2), Theme.S(38));
-            int ct = _search.Bottom + Theme.S(10);
+            int ct = _search.Bottom + gap;
             var content = new Rectangle(inner.X, ct, inner.Width, Math.Max(0, _footer.Top - ct));
             _histPanel.Bounds = content; _tplPanel.Bounds = content; _emojiPanel.Bounds = content;
 

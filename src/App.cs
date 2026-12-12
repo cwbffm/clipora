@@ -362,7 +362,11 @@ namespace ClclModerno
             Theme.AccentChoice = st.AccentChoice;
             Theme.CustomAccent = Color.FromArgb(st.CustomAccent);
             Theme.Preset = st.ThemePreset;
-            Theme.TextSize = 1;      // tamanho normal (fixo)
+            if (Theme.TextSize != st.TextSize)
+            {
+                Theme.TextSize = st.TextSize;
+                Theme.ResetFonts();
+            }
             Theme.Compact = st.Compact;
             Theme.Animations = st.Animations;
             Theme.AcrylicLevel = st.Acrylic;

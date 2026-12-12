@@ -73,7 +73,7 @@ namespace ClclModerno
 
         static int SettingsSpacing(int width)
         {
-            return Theme.S(width >= Theme.S(1000) ? 20 : width >= Theme.S(700) ? 16 : 12);
+            return Theme.S(width >= Theme.S(1000) ? 16 : width >= Theme.S(700) ? 14 : 10);
         }
 
         static void PaintSettingsScene(Graphics g, Rectangle bounds, Action<Graphics, Rectangle> foreground)
@@ -181,7 +181,7 @@ namespace ClclModerno
 
         int Row(Panel page, int y, string title, string desc, Control control, int controlWidth)
         {
-            int pad = Theme.S(14), padY = Theme.S(8);
+            int pad = Theme.S(16), padY = Theme.S(10);
             if (controlWidth > 0) control.Width = controlWidth;
             int preferredWidth = control.Width;
             int height = control is NumericUpDown ? Theme.S(34) : control.Height;
@@ -212,7 +212,7 @@ namespace ClclModerno
 
         int Block(Panel page, int y, string title, string desc, Control control)
         {
-            int pad = Theme.S(14), padY = Theme.S(8);
+            int pad = Theme.S(16), padY = Theme.S(10);
             int controlHeight = control.Height;
             int preferredWidth = control.Width;
             Func<int, int> descFor = cw => DescHeight(I18n.T(desc), cw - pad * 2);

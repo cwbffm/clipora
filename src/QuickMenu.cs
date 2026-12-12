@@ -60,7 +60,7 @@ namespace ClclModerno
                 float dpi = Native.ScaleAt(_at);
                 float logicalHeight = screen.Bounds.Height / Math.Max(1f, dpi);
                 float proportion = Math.Max(0.98f, Math.Min(1.10f, logicalHeight / 1080f));
-                return (int)Math.Round(15 * dpi * proportion);
+                return (int)Math.Round(15 * dpi * proportion * Theme.FontScale);
             }
         }
         int MenuW
@@ -333,7 +333,7 @@ namespace ClclModerno
             if (it != null) { _menu.Focus(); it.Select(); it.ShowDropDown(); }
         }
 
-        int RowHeight { get { return Math.Max(Theme.S(34), Math.Max(_font.Height, Px(18)) + Theme.S(10)); } }
+        int RowHeight { get { return Math.Max(Theme.S(36), Math.Max(_font.Height, Px(18)) + Theme.S(12)); } }
 
         sealed class MenuRow : ToolStripMenuItem
         {

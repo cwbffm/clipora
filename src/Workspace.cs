@@ -19,11 +19,11 @@ namespace ClclModerno
         /// <summary>Fonte da interface em pixels (como no design), na escala atual.</summary>
         public static Font Font(float px, bool bold)
         {
-            if (Math.Abs(_fontScale - Theme.Scale) > 0.001f)
+            if (Math.Abs(_fontScale - Theme.Scale * Theme.FontScale) > 0.001f)
             {
                 foreach (var f in Fonts.Values) f.Dispose();
                 Fonts.Clear();
-                _fontScale = Theme.Scale;
+                _fontScale = Theme.Scale * Theme.FontScale;
             }
             string key = px.ToString(System.Globalization.CultureInfo.InvariantCulture) + (bold ? "b" : "");
             Font font;
@@ -860,12 +860,12 @@ namespace ClclModerno
             int textX;
             if (h.Kind == Kind.Nav || h.Kind == Kind.Page)
             {
-                int icon = Theme.S(18);
+                int icon = Theme.S(20);
                 var ir = new Rectangle(r.X + Theme.S(10), r.Y + (r.Height - icon) / 2, icon, icon);
                 var icons = h.Kind == Kind.Nav ? Glyphs : SettingsGlyphs;
                 Color background = sel ? Theme.Blend(Theme.Surface, Theme.Accent, WStyle.AccentSoft.A / 255f) : Theme.Surface;
                 if (h.Index < icons.Length) WIcons.DrawDuotone(g, icons[h.Index], ir, fg, WIcons.DetailInk(fg, background));
-                textX = r.X + Theme.S(36);
+                textX = r.X + Theme.S(40);
                 label = h.Kind == Kind.Nav ? Items[h.Index] : SettingsPages[h.Index];
                 if (h.Kind == Kind.Nav && h.Index < Counts.Length && Counts[h.Index] >= 0) count = Counts[h.Index].ToString("N0");
             }

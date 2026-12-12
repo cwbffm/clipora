@@ -72,7 +72,7 @@ namespace ClclModerno
             int panelH = Math.Max(Theme.S(360), Math.Min(px(475), (int)(workingSize.Height * 0.68)));
             Size = new Size(panelW, panelH);
 
-            _grid.CellLogical = panelW < Theme.S(410) ? 38 : 42;
+            _grid.CellLogical = panelW < Theme.S(410) ? 40 : 44;
             _grid.PickerStyle = true;
             _grid.ShowHeaders = true;
             _grid.BackColor = Theme.Surface;

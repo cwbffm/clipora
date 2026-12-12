@@ -435,7 +435,7 @@ namespace ClclModerno
                 float radius = Math.Min(Theme.Sf(9), row.Height / 2f);
                 bool danger = item != null && item.IsDanger;
 
-                Color fill = danger ? Color.FromArgb(Theme.IsDark ? 48 : 26, Theme.Danger) : Color.FromArgb(Theme.IsDark ? 48 : 36, Theme.Accent);
+                Color fill = danger ? Color.FromArgb(Theme.IsDark ? 48 : 26, Theme.Danger) : Color.FromArgb(Theme.IsDark ? 62 : 45, Theme.Accent);
                 Color border = danger ? Color.FromArgb(145, Theme.Danger) : Color.FromArgb(hovered ? 170 : 150, Theme.Accent);
                 Theme.FillAndDrawRound(e.Graphics, fill, border, row, radius);
                 e.Graphics.Restore(state);

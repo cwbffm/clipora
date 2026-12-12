@@ -33,6 +33,7 @@ namespace ClclModerno
         readonly PresetPicker _presets = new PresetPicker();
         readonly Segmented _acrylic = new Segmented();
         readonly Segmented _density = new Segmented();
+        readonly Segmented _textScale = new Segmented();
         readonly ToggleSwitch _autoUpdate = new ToggleSwitch();
         public Func<AutomaticUpdate.Package, bool, string> InstallUpdate;
         readonly ToggleSwitch _anims = new ToggleSwitch();
@@ -339,6 +340,7 @@ namespace ClclModerno
             s.Language = _lang.SelectedIndex >= 0 && _lang.SelectedIndex < I18n.Codes.Length ? I18n.Codes[_lang.SelectedIndex] : "auto";
             s.ThemePreset = _presets.Selected;
             s.Compact = _density.Selected == 1;
+            s.TextSize = _textScale.Selected;
             s.Acrylic = _acrylic.Selected;
             if (_autoUpdate.Enabled) s.AutoUpdate = _autoUpdate.Checked;
             s.Animations = _anims.Checked;

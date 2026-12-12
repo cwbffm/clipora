@@ -1,6 +1,12 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.144
+--------------
+• Ajuste o tamanho do texto em Aparência. A escala acompanha o monitor.
+• Melhorias de espaçamento e contraste no histórico, modelos, Alt+C, captura e configurações.
+• Emojis e símbolos mostram o foco do teclado na seleção.
+
 Versão 1.0.143
 --------------
 • As ações da barra do Print Screen agora expõem nomes, foco e comandos para leitores de tela.

@@ -21,6 +21,12 @@ namespace ClclModerno
             pg.Controls.Add(body);
             var accentCard = SettingsCard(body, 0, Theme.S(300));
             var historyCard = SettingsCard(body, 0, Theme.S(300));
+            var textCard = SettingsCard(body, 0, Theme.S(88));
+            textCard.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            CardLabel(textCard, "Tamanho do texto", 10);
+            _textScale.Options = new[] { "92%", "100%", "112%" };
+            _textScale.Selected = Math.Max(0, Math.Min(2, s.TextSize));
+            textCard.Controls.Add(_textScale);
             var materialCard = SettingsCard(body, 0, Theme.S(300));
             materialCard.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             IllustratedHeading(accentCard, "Tema", 12);
@@ -161,7 +167,9 @@ namespace ClclModerno
                 toneDivider.SetBounds(split ? pad + group * 2 : pad, Theme.S(split ? 18 : 205), split ? 1 : footerWidth, split ? Theme.S(110) : 1);
                 toneTitle.SetBounds(toneX, Theme.S(split ? 44 : 219), Math.Max(1, pad + footerWidth - toneX), Theme.S(22));
                 _tone.SetBounds(toneX, Theme.S(split ? 78 : 252), Math.Min(Theme.S(216), Math.Max(1, pad + footerWidth - toneX)), Theme.S(30));
-                return historyCard.Bottom;
+                textCard.SetBounds(0, historyCard.Bottom + gap, width, Theme.S(88));
+                _textScale.SetBounds(pad, Theme.S(38), Math.Max(1, Math.Min(Theme.S(360), width - pad * 2)), Theme.S(36));
+                return textCard.Bottom;
             };
             body.SizeChanged += (sender, e) => arrangeBody(body.Width);
             _autoHeight[body] = arrangeBody;

@@ -540,12 +540,12 @@ namespace ClclModerno
             Theme.FillRound(g, bg, r, Theme.Sf(8));
             if (!Primary) Theme.DrawRound(g, AccentOutline && Enabled ? Theme.Accent : _hover && Enabled
                 ? Color.FromArgb(145, Danger ? Theme.Danger : Theme.Accent) : Theme.Border, r, Theme.Sf(8));
-            Color ink = !Enabled ? Theme.Disabled : Danger ? Theme.Danger : (Primary ? Theme.OnAccent : Theme.Text);
+            Color ink = !Enabled ? Theme.Disabled : Danger ? Theme.Danger : (Primary ? Theme.InkFor(bg) : Theme.Text);
             if (string.IsNullOrEmpty(Glyph)) TextRenderer.DrawText(g, Text, Font, Rectangle.Inflate(ClientRectangle, -Theme.S(4), 0), ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
             else if (string.IsNullOrEmpty(Text) || Width < Theme.S(64)) Theme.Glyph(g, Glyph, ClientRectangle, ink);
             else
             {
-                int icon = Theme.S(19), gap = Theme.S(5);
+                int icon = Theme.S(20), gap = Theme.S(7);
                 int text = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPadding).Width;
                 int x = Math.Max(Theme.S(4), (Width - icon - gap - text) / 2);
                 Theme.Glyph(g, Glyph, new Rectangle(x, 0, icon, Height), ink);

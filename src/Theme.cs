@@ -252,7 +252,11 @@ namespace ClclModerno
         }
 
         /// <summary>Cor do texto sobre a cor de destaque (escuro em destaques claros/vibrantes como Verde Menta, amarelo e cinza claro).</summary>
-        public static Color OnAccent { get { var c = AccentDim; double l = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255; return l > 0.56 ? Color.FromArgb(0x0F, 0x12, 0x11) : Color.White; } }
+        public static Color OnAccent { get { return InkFor(AccentDim); } }
+        public static Color InkFor(Color fill)
+        {
+            return Contrast(fill, Color.Black) > Contrast(fill, Color.White) ? Color.Black : Color.White;
+        }
 
 
         /// <summary>Visual "vidro": painéis flutuantes sobre um fundo com manchas de cor (Grafite Âmbar escuro).</summary>

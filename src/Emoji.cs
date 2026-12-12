@@ -956,10 +956,15 @@ namespace ClclModerno
                 if (_wide[i]) bg = new RectangleF(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4);
                 else
                 {
-                    float sq = Math.Min(r.Width - 4, r.Height - 4);
+                    float sq = Math.Max(1, Math.Min(r.Width, r.Height) - Theme.S(6));
                     bg = new RectangleF(r.X + (r.Width - sq) / 2f, r.Y + (r.Height - sq) / 2f, sq, sq);
                 }
-                if (i == _sel || i == _hover) Theme.DrawNavigationSelection(g, bg, i == _sel, i == _hover);
+                if (i == _sel || i == _hover)
+                {
+                    Theme.DrawNavigationSelection(g, bg, i == _sel, i == _hover);
+                    if (i == _sel && Focused && ShowFocusCues)
+                        Theme.DrawRound(g, Theme.AccentText, bg, Theme.Sf(8), Theme.Sf(1.5f));
+                }
                 else if (WorkspaceStyle && _items[i].IsText)
                     Theme.FillAndDrawRound(g, Theme.Surface, Theme.Border, bg, Theme.Sf(8));
                 else if (_wide[i]) Theme.FillRound(g, Theme.Surface, bg, Theme.Sf(8));

@@ -906,7 +906,7 @@ namespace ClclModerno
                 bool primary = acts[i][0] == "copy";
                 _btns.Add(new KeyValuePair<Rectangle, string>(r, acts[i][0]));
                 bool hov = r.Contains(_cur);
-                float br = Px(7);
+                float br = Math.Min(Px(9), r.Height / 2f);
                 if (primary)
                 {
                     Theme.FillRound(g, hov ? Theme.Accent : Theme.AccentDim, r, br);
@@ -916,10 +916,10 @@ namespace ClclModerno
                 {
                     bool isClose = acts[i][0] == "close";
                     Theme.FillRound(g, isClose ? Theme.Danger : Theme.Hover, r, br);
-                    if (!isClose) Theme.DrawRound(g, Theme.Border, r, br);
+                    if (!isClose) Theme.DrawRound(g, Theme.Blend(Theme.Border, Theme.Accent, .52f), r, br);
                 }
                 bool close = acts[i][0] == "close";
-                Color ink = primary ? Theme.OnAccent : close && hov ? Color.White : Theme.Text;
+                Color ink = primary ? Theme.InkFor(hov ? Theme.Accent : Theme.AccentDim) : close && hov ? Theme.InkFor(Theme.Danger) : Theme.Text;
                 string glyph = close ? "\uE711" : acts[i][0] == "copy" ? "\uE8C8" :
                     acts[i][0] == "ocr" ? "\uE8C1" : acts[i][0] == "pin" ? Theme.GPin : "\uE74E";
                 Theme.Glyph(g, glyph, iconsOnly || close ? r : new Rectangle(r.X + Px(7), r.Y, Px(20), r.Height), ink);
