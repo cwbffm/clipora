@@ -50,9 +50,40 @@ namespace ClclModerno
         bool _exiting, _trayOpenPosted;
         int _thumbRefreshPosted;
 
+        // Exercise the real shutdown barrier without registering hotkeys or listening to the clipboard.
+        App(Store isolated) { _store = isolated; }
+
+        internal static bool CheckPendingSave(string directory)
+        {
+            var store = new Store(directory);
+            store.AddClipboardItem(new ClipItem { Text = "first synthetic copy" });
+            var first = store.PrepareHistorySave();
+            using (var app = new App(store))
+            using (var entered = new ManualResetEventSlim())
+            {
+                var pending = System.Threading.Tasks.Task.Run(() =>
+                {
+                    entered.Set();
+                    Thread.Sleep(100);
+                    first();
+                });
+                app._historyWrite = pending;
+                entered.Wait();
+                store.AddClipboardItem(new ClipItem { Text = "last synthetic copy" });
+                var error = app.SaveAll();
+                pending.Wait();
+                app._tray.Dispose();
+                var reopened = new Store(directory);
+                reopened.Load();
+                return error == null && !app._historySaveFailed && reopened.History.Count == 2
+                    && reopened.History[0].Text == "last synthetic copy";
+            }
+        }
+
         public App()
         {
             _store = new Store();
+            PerfProbe.Monitor(_store.Dir);
             CrashLog.BeginSession(_store.Dir);
             _store.Load();
             _store.Trim();
@@ -1205,13 +1236,17 @@ namespace ClclModerno
         async void SaveInBackground()
         {
             if (_historyWrite != null && !_historyWrite.IsCompleted) { ScheduleSave(); return; }
+            var preparation = PerfProbe.Start();
             var write = _store.PrepareHistorySave();
             var writeTemplates = _store.PrepareTemplatesSave();
+            if (preparation != null) PerfProbe.Record("prepare", preparation.ElapsedMilliseconds);
             Exception historyFailure = null;
             long syncStamp = 0;
             var task = System.Threading.Tasks.Task.Run(() =>
             {
+                var writing = PerfProbe.Start();
                 try { write(); } catch (Exception ex) { historyFailure = ex; }
+                finally { if (writing != null) PerfProbe.Record("history", writing.ElapsedMilliseconds); }
                 lock (_prefLock) return SavePreferenceSnapshot(() => { syncStamp = writeTemplates(); });
             });
             _historyWrite = task;
@@ -1262,7 +1297,9 @@ namespace ClclModerno
         {
             bool templatesFailed = false, settingsFailed = false;
             try { saveTemplates(); } catch (Exception ex) { templatesFailed = true; LogPreferenceFailure("SaveTemplates", ex); }
+            var writing = PerfProbe.Start();
             try { _store.SaveSettings(); } catch (Exception ex) { settingsFailed = true; LogPreferenceFailure("SaveSettings", ex); }
+            finally { if (writing != null) PerfProbe.Record("settings", writing.ElapsedMilliseconds); }
             if (templatesFailed && settingsFailed) return I18n.T("Não foi possível salvar os modelos e as configurações.");
             if (templatesFailed) return I18n.T("Não foi possível salvar os modelos.");
             if (settingsFailed) return I18n.T("Não foi possível salvar as configurações.");

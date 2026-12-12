@@ -979,6 +979,7 @@ namespace ClclModerno
 
         long WriteTemplatesSnapshot(List<string> folders, List<Template> templates, string syncFolder)
         {
+            var writing = PerfProbe.Start();
             using (var ms = new MemoryStream())
             {
                 using (var w = new BinaryWriter(ms, Encoding.UTF8, true))
@@ -995,7 +996,11 @@ namespace ClclModerno
                 }
                 SafeWrite(P("modelos.dat"), ms.ToArray());
             }
-            return WriteSync(folders, templates, syncFolder);
+            if (writing != null) PerfProbe.Record("templates", writing.ElapsedMilliseconds);
+            if (string.IsNullOrEmpty(syncFolder)) return 0;
+            var syncing = PerfProbe.Start();
+            try { return WriteSync(folders, templates, syncFolder); }
+            finally { if (syncing != null) PerfProbe.Record("sync", syncing.ElapsedMilliseconds); }
         }
 
         // ---------- Sincronização dos modelos (pasta do OneDrive/Drive) ----------
@@ -1020,6 +1025,13 @@ namespace ClclModerno
 
         /// <summary>Se outro PC atualizou o arquivo da pasta de sincronização, carrega os modelos de lá.</summary>
         public bool PullSync()
+        {
+            var pulling = PerfProbe.Start();
+            try { return PullSyncCore(); }
+            finally { if (pulling != null) PerfProbe.Record("pull", pulling.ElapsedMilliseconds); }
+        }
+
+        bool PullSyncCore()
         {
             var f = SyncFile;
             if (f == null) return false;

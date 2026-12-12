@@ -86,6 +86,8 @@ namespace ClclModerno
             try
             {
                 Directory.CreateDirectory(tempDir);
+                check("Fechar aguarda escrita e preserva a segunda cópia", App.CheckPendingSave(Path.Combine(tempDir, "pending")));
+                check("Desempenho exclui conteúdo e caminhos", PerfProbe.CheckPrivacy(tempDir));
                 using (var pixels = new Bitmap(80, 40))
                 {
                     using (var g = Graphics.FromImage(pixels)) g.Clear(Color.OrangeRed);
