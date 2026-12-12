@@ -177,7 +177,55 @@ namespace ClclModerno
             second.Templates.Add(new Template { Name = "local", Text = "second" });
             second.StartSync();
             // A pull before the delayed queue runs must not replace the merged list.
-            return !second.PullSync() && second.Templates.Count == 2;
+            if (second.PullSync() || second.Templates.Count != 2) return false;
+            var third = new Store(Path.Combine(store.Dir, "remote"));
+            third.Templates.Add(new Template { Name = "local", Text = "second", Abbrev = ";updated" });
+            third.ExportTemplates(file);
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(1));
+            if (!second.PullSync() || second.Templates.Count != 3) return false;
+            Console.WriteLine("pending_merge=ok");
+            second.SaveTemplates();
+
+            second.Templates.Add(new Template { Name = "fourth", Text = "pending" });
+            var write = second.PrepareTemplatesSave();
+            var stamp = File.GetLastWriteTimeUtc(file);
+            using (var held = File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                var conflict = Task.Run(() => {
+                    try { write(); return false; }
+                    catch (IOException) { return true; }
+                });
+                if (conflict.Wait(180)) return false;
+                byte[] remote = System.Text.Encoding.UTF8.GetBytes("<clipora versao='1'><modelo nome='new'>changed</modelo></clipora>");
+                held.SetLength(0);
+                held.Write(remote, 0, remote.Length);
+                held.Dispose();
+                File.SetLastWriteTimeUtc(file, stamp);
+                if (!conflict.GetAwaiter().GetResult()) return false;
+            }
+            xml.Load(file);
+            if (xml.DocumentElement.InnerText != "changed") return false;
+            var recovered = new Store(second.Dir);
+            recovered.Load();
+            recovered.Settings.SyncFolder = second.Settings.SyncFolder;
+            recovered.Settings.SyncStamp = stamp.Ticks;
+            if (!recovered.PullSync() || recovered.Templates.Count != 5) return false;
+            recovered.SaveTemplates();
+            Console.WriteLine("lock_conflict_recovered=ok");
+
+            const string invalid = "<clipora";
+            File.WriteAllText(file, invalid);
+            recovered.StartSync();
+            using (var queue = new App(recovered, true))
+                if (!queue.CheckPreferenceFailure() || File.ReadAllText(file) != invalid) return false;
+            Console.WriteLine("invalid_xml_preserved=ok");
+            third.ExportTemplates(file);
+            if (!recovered.PullSync()) return false;
+            recovered.SaveTemplates();
+            third.Templates.Clear();
+            third.ExportTemplates(file);
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(2));
+            return recovered.PullSync() && recovered.Templates.Count == 0;
         }
 
         [STAThread]

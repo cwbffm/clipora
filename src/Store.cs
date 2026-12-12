@@ -470,6 +470,7 @@ namespace ClclModerno
                 catch (Exception moveError) { HistoryReadFailed = true; CrashLog.Write("Quarentena do histórico", moveError); } // não deu para renomear: não sobrescreve o original
             }
             try { RemoveDuplicates(); } catch (Exception ex) { CrashLog.Write("RemoveDuplicates", ex); }
+            _syncConflict = File.Exists(SyncPendingFile);
             try { LoadTemplates(); } catch (Exception ex) { CrashLog.Write("LoadTemplates", ex); }
             if (!File.Exists(P("modelos.dat")) && Templates.Count == 0)
             {
@@ -994,10 +995,12 @@ namespace ClclModerno
                 HotKey = t.HotKey
             }).ToList();
             string syncFolder = Settings.SyncFolder;
-            return () => WriteTemplatesSnapshot(folders, templates, syncFolder);
+            var revision = _syncRevision;
+            long stamp = Settings.SyncStamp;
+            return () => WriteTemplatesSnapshot(folders, templates, syncFolder, revision, stamp);
         }
 
-        long WriteTemplatesSnapshot(List<string> folders, List<Template> templates, string syncFolder)
+        long WriteTemplatesSnapshot(List<string> folders, List<Template> templates, string syncFolder, byte[] revision, long stamp)
         {
             var writing = PerfProbe.Start();
             using (var ms = new MemoryStream())
@@ -1019,7 +1022,14 @@ namespace ClclModerno
             if (writing != null) PerfProbe.Record("templates", writing.ElapsedMilliseconds);
             if (string.IsNullOrEmpty(syncFolder)) return 0;
             var syncing = PerfProbe.Start();
-            try { return WriteSync(folders, templates, syncFolder); }
+            try { return WriteSync(folders, templates, syncFolder, revision, stamp); }
+            catch
+            {
+                // modelos.dat is durable. Keep it when the next pull sees a conflicting remote version.
+                _syncConflict = true;
+                File.WriteAllBytes(SyncPendingFile, revision ?? new byte[0]);
+                throw;
+            }
             finally { if (syncing != null) PerfProbe.Record("sync", syncing.ElapsedMilliseconds); }
         }
 
@@ -1027,17 +1037,52 @@ namespace ClclModerno
         public const string SyncFileName = "Clipora-modelos.xml";
         public string SyncFile { get { return string.IsNullOrEmpty(Settings.SyncFolder) ? null : Path.Combine(Settings.SyncFolder, SyncFileName); } }
 
-        long WriteSync(List<string> folders, List<Template> templates, string syncFolder)
+        volatile byte[] _syncRevision;
+        volatile bool _syncConflict, _syncMerging;
+        string SyncPendingFile { get { return P("modelos.sync-pendente"); } }
+
+        static byte[] SyncHash(byte[] data)
         {
-            if (string.IsNullOrEmpty(syncFolder)) return 0;
+            using (var sha = System.Security.Cryptography.SHA256.Create()) return sha.ComputeHash(data);
+        }
+
+        static System.Xml.XmlDocument SyncDocument(byte[] data)
+        {
+            var doc = new System.Xml.XmlDocument { XmlResolver = null };
+            using (var input = new MemoryStream(data))
+            using (var reader = System.Xml.XmlReader.Create(input, SafeXmlSettings())) doc.Load(reader);
+            var root = doc.DocumentElement;
+            if (root == null || (root.Name != "clipora" && root.Name != "clcl-moderno")
+                || root.ChildNodes.OfType<System.Xml.XmlElement>().Any(e => e.Name != "pasta" && e.Name != "modelo"))
+                throw new InvalidDataException("XML de sincronização inválido.");
+            return doc;
+        }
+
+        long WriteSync(List<string> folders, List<Template> templates, string syncFolder, byte[] revision, long stamp)
+        {
             var f = Path.Combine(syncFolder, SyncFileName);
             Directory.CreateDirectory(syncFolder);
+            byte[] output;
             using (var xml = new MemoryStream())
             {
                 BuildTemplatesXml(folders, templates).Save(xml);
-                // Keep read-only cloud files intact. A failed sync must reach SavePreferenceSnapshot.
-                SafeWrite(f, xml.ToArray(), true);
+                output = xml.ToArray();
             }
+            // Recheck on every retry, including in-place edits with an unchanged timestamp.
+            SafeWrite(f, output, () =>
+            {
+                var remote = ReadBounded(f, MaxTemplatesFile);
+                if (revision != null ? revision.SequenceEqual(SyncHash(remote)) :
+                    !_syncConflict && !_syncMerging && stamp == File.GetLastWriteTimeUtc(f).Ticks)
+                {
+                    if (revision == null) SyncDocument(remote);
+                    return;
+                }
+                throw new IOException("Os modelos remotos mudaram durante a gravação.");
+            });
+            _syncRevision = SyncHash(output);
+            if (_syncConflict || _syncMerging) File.Delete(SyncPendingFile);
+            _syncConflict = _syncMerging = false;
             return File.GetLastWriteTimeUtc(f).Ticks;
         }
 
@@ -1062,11 +1107,20 @@ namespace ClclModerno
             try
             {
                 long stamp = File.GetLastWriteTimeUtc(f).Ticks;
-                if (stamp <= Settings.SyncStamp) return false;
-                var old = Templates; var oldF = Folders;
-                Templates = new List<Template>(); Folders = new List<string>();
-                try { ImportTemplates(f); }
-                catch { Templates = old; Folders = oldF; return false; }
+                if (!_syncConflict && stamp <= Settings.SyncStamp) return false;
+                byte[] remote = ReadBounded(f, MaxTemplatesFile);
+                var revision = SyncHash(remote);
+                var doc = SyncDocument(remote);
+                // Merge only while local changes await publication. Normal pulls must propagate deletions.
+                if (!_syncConflict && !_syncMerging)
+                {
+                    Templates = new List<Template>();
+                    Folders = new List<string>();
+                }
+                if (!_syncConflict || !File.Exists(SyncPendingFile)
+                    || !ReadBounded(SyncPendingFile, 32).SequenceEqual(revision))
+                    LoadTemplatesFromDoc(doc, true);
+                _syncRevision = revision;
                 Settings.SyncStamp = stamp;
                 return true;
             }
@@ -1076,13 +1130,17 @@ namespace ClclModerno
         /// <summary>Mescla os modelos. O fechamento das configurações agenda a gravação na fila normal.</summary>
         public void StartSync()
         {
+            _syncRevision = null;
+            _syncMerging = true;
             var f = SyncFile;
             if (f == null) return;
             try
             {
                 if (!File.Exists(f)) return;
                 long stamp = File.GetLastWriteTimeUtc(f).Ticks;
-                ImportTemplates(f);
+                byte[] remote = ReadBounded(f, MaxTemplatesFile);
+                LoadTemplatesFromDoc(SyncDocument(remote), true);
+                _syncRevision = SyncHash(remote);
                 // Não recarregar o mesmo XML enquanto a mesclagem aguarda a fila.
                 Settings.SyncStamp = stamp;
             }
@@ -1356,7 +1414,7 @@ namespace ClclModerno
             return LoadTemplatesFromDoc(doc);
         }
 
-        int LoadTemplatesFromDoc(System.Xml.XmlDocument doc)
+        int LoadTemplatesFromDoc(System.Xml.XmlDocument doc, bool preserveShortcuts = false)
         {
             if (doc.DocumentElement == null) return 0;
             int n = 0;
@@ -1368,7 +1426,8 @@ namespace ClclModerno
                     var t = new Template { Name = e.GetAttribute("nome"), Folder = CleanPath(e.GetAttribute("pasta")), Text = e.InnerText, Abbrev = e.GetAttribute("abreviacao") };
                     int hm, hk;
                     if (int.TryParse(e.GetAttribute("atalhoMods"), out hm) && int.TryParse(e.GetAttribute("atalhoTecla"), out hk)) { t.HotMods = hm; t.HotKey = hk; }
-                    if (Templates.Any(x => x.Name == t.Name && x.Folder == t.Folder && x.Text == t.Text)) continue;
+                    if (Templates.Any(x => x.Name == t.Name && x.Folder == t.Folder && x.Text == t.Text &&
+                        (!preserveShortcuts || (x.Abbrev == t.Abbrev && x.HotKey == t.HotKey && x.HotMods == t.HotMods)))) continue;
                     EnsureFolder(t.Folder);
                     Templates.Add(t); n++;
                 }
@@ -1410,7 +1469,7 @@ namespace ClclModerno
         /// Grava num arquivo temporário e troca pelo definitivo. Se outro programa (antivírus, indexação do
         /// Windows, OneDrive, backup) estiver lendo o arquivo naquele instante, espera um pouco e tenta de novo.
         /// </summary>
-        static void SafeWrite(string path, byte[] data, bool preserveReadOnly = false)
+        static void SafeWrite(string path, byte[] data, Action verifySync = null)
         {
             var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             int[] waits = { 50, 100, 200, 300, 500, 700, 1000 }; // até ~3 s no total
@@ -1426,7 +1485,11 @@ namespace ClclModerno
                     try
                     {
                         if (!File.Exists(path)) File.Move(tmp, path);
-                        else if (preserveReadOnly) File.Replace(tmp, path, null);
+                        else if (verifySync != null)
+                        {
+                            verifySync();
+                            File.Replace(tmp, path, null);
+                        }
                         else ReplaceSavedFile(tmp, path);
                         return;
                     }
