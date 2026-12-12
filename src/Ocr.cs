@@ -78,38 +78,60 @@ namespace ClclModerno
             return m != null && m.ReturnType.IsGenericType ? m.ReturnType.GetGenericArguments()[0] : null;
         }
 
-        static byte[] PreparePngBytes(Bitmap bmp)
+        static byte[] PreparePngBytes(Bitmap bmp, bool enhance)
         {
-            // Imagens pequenas de UI ganham muita precisão de OCR com upscale 2x
-            bool up = bmp.Width < 500 || bmp.Height < 140;
-            Bitmap work = bmp;
-            if (up)
+            // Uma única escala preserva as proporções, inclusive em linhas muito largas.
+            int longest = Math.Max(bmp.Width, bmp.Height);
+            int wanted = enhance ? (bmp.Height <= 32 ? 6 : 5) :
+                bmp.Height <= 64 || bmp.Width <= 96 ? 4 :
+                bmp.Width < 500 || bmp.Height < 140 ? 2 : 1;
+            int limit = 4096;
+            var max = _tEngine.GetProperty("MaxImageDimension", BindingFlags.Public | BindingFlags.Static);
+            if (max != null) limit = Math.Min(limit, Convert.ToInt32(max.GetValue(null, null)));
+            int pad = wanted > 1 ? 40 : 0;
+            double scale = Math.Min(wanted, (limit - pad * 2.0) / longest);
+            if (scale > 1) scale = Math.Min(scale, Math.Max(1, Math.Sqrt(4000000.0 / bmp.Width / bmp.Height)));
+            int w = Math.Max(1, (int)Math.Round(bmp.Width * scale));
+            int h = Math.Max(1, (int)Math.Round(bmp.Height * scale));
+            using (var ms = new MemoryStream())
             {
-                int nw = Math.Min(2400, bmp.Width * 2);
-                int nh = Math.Min(2400, bmp.Height * 2);
-                var scaled = new Bitmap(nw, nh, PixelFormat.Format32bppArgb);
-                using (var g = Graphics.FromImage(scaled))
+                if (pad == 0 && scale == 1) bmp.Save(ms, ImageFormat.Png);
+                else
+                using (var work = new Bitmap(w + pad * 2, h + pad * 2, PixelFormat.Format32bppArgb))
                 {
-                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                    g.DrawImage(bmp, 0, 0, nw, nh);
-                }
-                work = scaled;
-            }
-            try
-            {
-                using (var ms = new MemoryStream())
-                {
+                    Color corner = bmp.GetPixel(0, 0);
+                    bool invert = enhance && corner.A > 127 && corner.GetBrightness() < .5f;
+                    using (var g = Graphics.FromImage(work))
+                    using (var attr = new ImageAttributes())
+                    {
+                        g.Clear(enhance || corner.A < 128 ? Color.White : corner);
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                        attr.SetWrapMode(WrapMode.TileFlipXY);
+if (enhance)
+                        {
+                            // Centraliza o contraste na cor de fundo e remove franjas coloridas.
+                            float gain = invert ? -2.4f : 2.4f;
+                            float baseGray = (.299f * corner.R + .587f * corner.G + .114f * corner.B) / 255f;
+                            float offset = 1f - gain * (corner.A < 128 ? 1f : baseGray);
+                            var matrix = new ColorMatrix();
+                            for (int c = 0; c < 3; c++)
+                            {
+                                matrix[0,c] = .299f * gain;
+                                matrix[1,c] = .587f * gain;
+                                matrix[2,c] = .114f * gain;
+                                matrix[4,c] = offset;
+                            }
+                            attr.SetColorMatrix(matrix);
+                        }
+                        if (!enhance) g.DrawImage(bmp, pad, pad, w, h);
+                        else g.DrawImage(bmp, new Rectangle(pad, pad, w, h), 0, 0, bmp.Width, bmp.Height, GraphicsUnit.Pixel, attr);
+                    }
                     work.Save(ms, ImageFormat.Png);
-                    return ms.ToArray();
                 }
-            }
-            finally
-            {
-                if (up && !ReferenceEquals(work, bmp)) work.Dispose();
+                return ms.ToArray();
             }
         }
-
         public static async void CopyRecognizedText(Func<string> recognize)
         {
             await CopyRecognizedTextAsync(recognize);
@@ -134,8 +156,13 @@ namespace ClclModerno
         {
             if (bmp == null) return "";
             if (!IsAvailable) return null;
-            byte[] png = PreparePngBytes(bmp);
-            return ExtractFromPng(png);
+            string exact = TinyLabel.Read(bmp);
+            if (exact != null) return exact;
+            string text = ExtractFromPng(PreparePngBytes(bmp, false));
+            if (text == null || (bmp.Height > 32 && !string.IsNullOrWhiteSpace(text))) return text;
+            // Recortes de uma linha podem perder palavras mesmo quando a primeira leitura retorna texto.
+            string alternative = ExtractFromPng(PreparePngBytes(bmp, true));
+            return !string.IsNullOrWhiteSpace(alternative) && alternative.Length > text.Length ? alternative : text;
         }
 
         /// <summary>Extrai texto de bytes PNG (retorna string vazia se nada reconhecido, ou null se OCR indisponível).</summary>

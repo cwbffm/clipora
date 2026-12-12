@@ -339,7 +339,17 @@ namespace ClclModerno
         {
             readonly int _rowHeight;
             public int MaxWidth;
-            public string ClipLabel, ClipKey;
+            public string ClipKey;
+            private string _clipLabel;
+            public string ClipLabel
+            {
+                get
+                {
+                    var item = Tag as ClipItem;
+                    return item != null && item.Sensitive ? QuickLabel(item.Preview) : _clipLabel;
+                }
+                set { _clipLabel = value; }
+            }
             public ClipType ClipType;
             public bool ClipPinned, IsDanger;
             /// <summary>Número discreto à direita (ex.: quantos itens a mais no histórico).</summary>

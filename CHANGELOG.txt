@@ -1,6 +1,11 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.145
+--------------
+• O OCR do Print Screen amplia textos pequenos, preserva as proporções e tenta outra leitura com contraste reforçado.
+• O histórico e o Alt+C mostram o aviso de conteúdo oculto no idioma do aplicativo.
+
 Versão 1.0.144
 --------------
 • Ajuste o tamanho do texto em Aparência. A escala acompanha o monitor.

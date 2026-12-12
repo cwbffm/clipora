@@ -163,7 +163,7 @@ namespace ClclModerno
         {
             get
             {
-                if (Sensitive && !Reveal) return new string('•', Math.Min(12, Math.Max(6, (Text ?? "").Length))) + "   " + I18n.T("(oculto)");
+                if (Sensitive && !Reveal) return new string('•', Math.Min(12, Math.Max(6, (Text ?? "").Length))) + "   " + I18n.T("Conteúdo oculto");
                 if (_previewCache != null) return _previewCache;
                 if (Kind == ClipKind.Image) return _previewCache = I18n.T("Imagem") + " " + ImageW + " × " + ImageH;
                 if (Kind == ClipKind.Files)

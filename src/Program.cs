@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.144.0")]
-[assembly: AssemblyFileVersion("1.0.144.0")]
+[assembly: AssemblyVersion("1.0.145.0")]
+[assembly: AssemblyFileVersion("1.0.145.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -439,6 +439,10 @@ namespace ClclModerno
             foreach (string language in I18n.Codes.Skip(1))
             {
                 I18n.SetLang(language);
+                var masked = new ClipItem { Sensitive = true, Text = "demo-only" };
+                check("Conteúdo protegido " + language, !masked.Preview.Contains(masked.Text) &&
+                    masked.Preview.EndsWith(I18n.T("Conteúdo oculto")) &&
+                    (language.StartsWith("pt") || I18n.T("Conteúdo oculto") != "Conteúdo oculto"));
                 string name = EmojiData.DisplayName(emoji);
                 localizedEmojiNames.Add(name);
                 var entries = ChangelogDialog.Entries();
