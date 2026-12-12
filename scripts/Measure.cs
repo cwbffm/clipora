@@ -11,6 +11,25 @@ using System.Windows.Forms;
 
 namespace ClclModerno
 {
+    internal partial class App
+    {
+        internal App(Store isolated, bool measurement)
+        {
+            _store = isolated;
+            _saveTimer.Tick += (s, e) => { _saveTimer.Stop(); SaveInBackground(); };
+        }
+
+        internal void QueueSnapshot() { SaveInBackground(); }
+        internal bool Saved { get { return !_saveTimer.Enabled && _historyWrite != null && _historyWrite.IsCompleted; } }
+        internal void FinishMeasurement()
+        {
+            _saveTimer.Dispose();
+            _tray.Dispose();
+            if (_historySaveFailed || _lastPreferenceError != null || _historyWrite.IsFaulted)
+                throw new IOException("Save failed");
+        }
+    }
+
     internal static class Measure
     {
         [DllImport("user32.dll")] static extern int GetGuiResources(IntPtr process, int flag);
@@ -45,9 +64,33 @@ namespace ClclModerno
             return (T)typeof(PopupForm).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(form);
         }
 
+        static bool Windows;
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr CreateDesktop(string name, IntPtr device, IntPtr mode, uint flags, uint access, IntPtr attributes);
+        [DllImport("user32.dll", SetLastError = true)] static extern bool SetThreadDesktop(IntPtr desktop);
+        [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr desktop);
+
+        static void PumpUntil(Func<bool> ready)
+        {
+            var timeout = Stopwatch.StartNew();
+            do
+            {
+                Application.DoEvents();
+                if (ready()) return;
+                if (timeout.ElapsedMilliseconds > 30000) throw new TimeoutException("Window or worker timed out");
+                System.Threading.Thread.Sleep(1);
+            } while (true);
+        }
+
         static void Render(Control view)
         {
             Application.DoEvents();
+            if (Windows)
+            {
+                if (!view.Visible) throw new InvalidOperationException("Window hidden");
+                view.Update();
+                return;
+            }
             using (var image = new Bitmap(view.Width, view.Height))
                 view.DrawToBitmap(image, view.ClientRectangle);
         }
@@ -55,10 +98,11 @@ namespace ClclModerno
         static void Tab(PopupForm form, int tab)
         {
             Field<TabStrip>(form, "_tabs").Selected = tab;
-            if (tab >= 2 && !EmojiData.Loaded)
+            if (Windows && tab >= 2) PumpUntil(() => Field<EmojiGrid>(form, "_grid").SelectedEmoji != null);
+            else if (tab >= 2 && !EmojiData.Loaded)
             {
                 var load = EmojiData.PrepareIndexAsync();
-                while (!load.IsCompleted) { Application.DoEvents(); System.Threading.Thread.Sleep(1); }
+                PumpUntil(() => load.IsCompleted);
                 load.GetAwaiter().GetResult();
                 typeof(PopupForm).GetMethod("Refilter", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(form, new object[] { false });
             }
@@ -79,6 +123,34 @@ namespace ClclModerno
         [STAThread]
         static void Main(string[] args)
         {
+            Windows = args[2] == "1";
+            if (!Windows) { Run(args); return; }
+            // Never switch the interactive desktop. Fail closed if isolation isn't available.
+            var desktop = CreateDesktop("CliporaMeasure" + Guid.NewGuid().ToString("N"), IntPtr.Zero,
+                IntPtr.Zero, 0, 0x0001 | 0x0002 | 0x0004 | 0x0080, IntPtr.Zero);
+            if (desktop == IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
+            try
+            {
+                Exception failure = null;
+                var thread = new System.Threading.Thread(() => {
+                    try
+                    {
+                        if (!SetThreadDesktop(desktop)) throw new System.ComponentModel.Win32Exception();
+                        Run(args);
+                    }
+                    catch (Exception ex) { failure = ex; }
+                });
+                thread.SetApartmentState(System.Threading.ApartmentState.STA);
+                thread.Start();
+                thread.Join();
+                if (failure != null) throw failure;
+            }
+            finally { CloseDesktop(desktop); }
+        }
+
+        static void Run(string[] args)
+        {
+            Console.WriteLine(Windows ? "mode=private_desktop" : "mode=render_microbenchmark");
             CrashLog.Muted = true;
             Native.EnableDpiAwareness();
             Theme.Init();
@@ -91,6 +163,8 @@ namespace ClclModerno
             store.Settings.MaxItems = 500;
             store.Settings.SyncFolder = Path.Combine(store.Dir, "sync");
             int iterations = int.Parse(args[0]), seconds = int.Parse(args[1]);
+            var anchor = new Point(Screen.PrimaryScreen.WorkingArea.Left + 80, Screen.PrimaryScreen.WorkingArea.Top + 80);
+            using (var queue = new App(store, true))
             using (var shot = new Bitmap(800, 450))
             using (var pop = new PopupForm(store))
             using (var quick = new QuickMenu(store))
@@ -110,16 +184,19 @@ namespace ClclModerno
                 Resources("start");
                 var elapsed = Stopwatch.StartNew();
                 var heartbeat = Stopwatch.StartNew();
-                long worstDelay = 0;
+                long worstDelay = 0, warmDelay = 0;
+                int n = 0;
                 using (var timer = new System.Windows.Forms.Timer { Interval = 25 })
                 {
                     timer.Tick += (sender, e) => {
-                        worstDelay = Math.Max(worstDelay, heartbeat.ElapsedMilliseconds - timer.Interval);
+                        long delay = heartbeat.ElapsedMilliseconds - timer.Interval;
+                        worstDelay = Math.Max(worstDelay, delay);
+                        if (n > 0) warmDelay = Math.Max(warmDelay, delay);
                         heartbeat.Restart();
                     };
                     timer.Start();
                     Task pending = null;
-                    int n = 0;
+
                     do
                     {
                         if (seconds > 0)
@@ -129,7 +206,17 @@ namespace ClclModerno
                                 store.AddClipboardItem(ImageItem(shot, n + 1000));
                             });
                         }
-                        Time("popup_render", () => {
+                        if (Windows)
+                        {
+                            store.Settings.LastTab = 0;
+                            Time("popup_show", () => {
+                                pop.ShowAt(anchor, true, false, false);
+                                var list = Field<ItemList>(pop, "_history");
+                                PumpUntil(() => pop.Visible && list.Visible && list.Items.Count > 0);
+                                list.Update();
+                            });
+                        }
+                        else Time("popup_render", () => {
                             if (Field<TabStrip>(pop, "_tabs").Selected == 0)
                                 typeof(PopupForm).GetMethod("ShowTab", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(pop, null);
                             else Field<TabStrip>(pop, "_tabs").Selected = 0;
@@ -137,29 +224,57 @@ namespace ClclModerno
                         });
                         if (seconds == 0)
                         {
-                            Time("quick_render", () => { quick.BuildForTest(); Render(quick.MenuForTest); });
+                            if (!Windows) Time("quick_render", () => { quick.BuildForTest(); Render(quick.MenuForTest); });
                             Time("search", () => {
                                 search.Text = "sample 123";
                                 Render(pop);
                                 if (Field<ItemList>(pop, "_history").Items.Count != 1) throw new InvalidOperationException("Search");
                             });
                             search.Clear();
-                            Time("overlay_render", () => { using (var overlay = new SnipOverlay(shot, new Rectangle(Point.Empty, shot.Size), store)) Render(overlay); });
+                            if (!Windows) Time("overlay_render", () => { using (var overlay = new SnipOverlay(shot, new Rectangle(Point.Empty, shot.Size), store)) Render(overlay); });
                             if (OcrService.IsAvailable) Time("ocr", () => {
-                                if (!(OcrService.ExtractText(shot) ?? "").Contains("2026")) throw new InvalidOperationException("OCR");
+                                var ocr = Task.Run(() => OcrService.ExtractText(shot));
+                                PumpUntil(() => ocr.IsCompleted);
+                                if (!(ocr.GetAwaiter().GetResult() ?? "").Contains("2026")) throw new InvalidOperationException("OCR");
                             });
                             else if (n == 0) Console.WriteLine("ocr=unavailable");
                         }
-                        if (pending != null) pending.Wait();
-                        Action history = null;
-                        Func<long> templates = null;
-                        Time("prepare", () => { history = store.PrepareHistorySave(); templates = store.PrepareTemplatesSave(); });
-                        pending = Task.Run(() => {
-                            Time("history_write", history);
-                            Time("templates_sync", () => { if (templates() == 0) throw new IOException("Sync failed"); });
-                        });
+                        if (seconds > 0) Time("queue_submit", queue.QueueSnapshot);
+                        else
+                        {
+                            if (pending != null) { PumpUntil(() => pending.IsCompleted); pending.GetAwaiter().GetResult(); }
+                            Action history = null;
+                            Func<long> templates = null;
+                            Time("prepare", () => { history = store.PrepareHistorySave(); templates = store.PrepareTemplatesSave(); });
+                            pending = Task.Run(() => {
+                                Time("history_write", history);
+                                Time("templates_sync", () => { if (templates() == 0) throw new IOException("Sync failed"); });
+                            });
+                        }
                         Time("emoji", () => Tab(pop, 2));
                         Time("symbols", () => Tab(pop, 3));
+                        if (Windows)
+                        {
+                            pop.HidePopup();
+                            if (seconds == 0)
+                            {
+                                Time("quick_show", () => {
+                                    quick.Show(anchor, true);
+                                    PumpUntil(() => quick.IsOpen && quick.MenuForTest.Items.Count > 0);
+                                    quick.MenuForTest.Update();
+                                });
+                                quick.Close();
+                                Time("overlay_show", () => {
+                                    using (var overlay = new SnipOverlay(shot, new Rectangle(anchor, shot.Size), store))
+                                    {
+                                        overlay.Show();
+                                        Render(overlay);
+                                        overlay.Hide();
+                                    }
+                                });
+                            }
+                        }
+                        Application.DoEvents();
                         Resources(null);
                         n++;
                         if (seconds > 0)
@@ -167,9 +282,20 @@ namespace ClclModerno
                             for (int i = 0; i < 10; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(10); }
                         }
                     } while (seconds > 0 ? elapsed.Elapsed.TotalSeconds < seconds : n <= iterations);
-                    pending.Wait();
+                    if (seconds > 0)
+                    {
+                        PumpUntil(() => queue.Saved);
+                        Application.DoEvents();
+                        queue.FinishMeasurement();
+                        var reopened = new Store(store.Dir);
+                        reopened.Load();
+                        if (reopened.History.Count != store.History.Count || reopened.History[1].Text != store.History[1].Text)
+                            throw new IOException("Last copy did not persist");
+                        Console.WriteLine("queue_reopen=ok");
+                    }
+                    else { PumpUntil(() => pending.IsCompleted); pending.GetAwaiter().GetResult(); }
                     Application.DoEvents();
-                    Console.WriteLine("worst_message_delay_ms={0}", worstDelay);
+                    Console.WriteLine("worst_message_delay_ms={0} warm_message_delay_ms={1}", worstDelay, warmDelay);
                     Resources("end");
                     Console.WriteLine("elapsed_ms={0} peak_private_bytes={1} peak_gdi={2} cycles={3}", elapsed.ElapsedMilliseconds, peakBytes, peakGdi, n);
                     foreach (var pair in Samples)
