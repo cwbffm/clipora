@@ -19,12 +19,28 @@ namespace ClclModerno
             _saveTimer.Tick += (s, e) => { _saveTimer.Stop(); SaveInBackground(); };
         }
 
+        int syncAttempts, syncFailures;
+        long ObserveSync(Func<long> write)
+        {
+            System.Threading.Interlocked.Increment(ref syncAttempts);
+            long stamp = 0;
+            try { stamp = write(); return stamp; }
+            finally { if (stamp <= 0) System.Threading.Interlocked.Increment(ref syncFailures); }
+        }
+
+        internal bool CheckPreferenceFailure()
+        {
+            return SavePreferenceSnapshot(_store.SaveTemplates) != null;
+        }
+
         internal void QueueSnapshot() { SaveInBackground(); }
         internal bool Saved { get { return !_saveTimer.Enabled && _historyWrite != null && _historyWrite.IsCompleted; } }
         internal void FinishMeasurement()
         {
             _saveTimer.Dispose();
             _tray.Dispose();
+            Console.WriteLine("sync_attempts={0} sync_failures={1}", syncAttempts, syncFailures);
+            if (syncAttempts == 0 || syncFailures > 0) throw new IOException("Sync failed");
             if (_historySaveFailed || _lastPreferenceError != null || _historyWrite.IsFaulted)
                 throw new IOException("Save failed");
         }
@@ -120,9 +136,60 @@ namespace ClclModerno
             }
         }
 
+        static bool TestSync()
+        {
+            CrashLog.Muted = true;
+            var store = new Store(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "locks"));
+            if (store.PrepareTemplatesSave()() != 0) return false;
+            store.Settings.SyncFolder = Path.Combine(store.Dir, "sync");
+            store.Templates.Add(new Template { Name = "sample", Text = "original" });
+            if (store.PrepareTemplatesSave()() <= 0) return false;
+            string file = store.SyncFile;
+            store.Templates[0].Text = "updated";
+            var snapshot = store.PrepareTemplatesSave();
+            using (var held = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var save = Task.Run(snapshot);
+                bool blocked = !save.Wait(180);
+                held.Dispose();
+                long result = save.GetAwaiter().GetResult();
+                Console.WriteLine("retry_blocked={0} published={1}", blocked, result > 0);
+                if (!blocked || result <= 0) return false;
+            }
+            var xml = new System.Xml.XmlDocument();
+            xml.Load(file);
+            if (xml.DocumentElement.InnerText != "updated") return false;
+            store.Templates[0].Text = "newer";
+            using (var queue = new App(store, true))
+            using (var held = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                bool reported = queue.CheckPreferenceFailure();
+                Console.WriteLine("persistent_lock_reported={0}", reported);
+                if (!reported) return false;
+            }
+            xml.Load(file);
+            if (xml.DocumentElement.InnerText != "updated" || Directory.GetFiles(store.Settings.SyncFolder, "*.tmp").Length != 0) return false;
+            store.SaveTemplates();
+            xml.Load(file);
+            if (xml.DocumentElement.InnerText != "newer") return false;
+            var second = new Store(Path.Combine(store.Dir, "other"));
+            second.Settings.SyncFolder = store.Settings.SyncFolder;
+            second.Templates.Add(new Template { Name = "local", Text = "second" });
+            second.StartSync();
+            // A pull before the delayed queue runs must not replace the merged list.
+            return !second.PullSync() && second.Templates.Count == 2;
+        }
+
         [STAThread]
         static void Main(string[] args)
         {
+            if (args[3] == "1")
+            {
+                bool ok = TestSync();
+                Console.WriteLine("sync_test={0}", ok ? "ok" : "failed");
+                Environment.ExitCode = ok ? 0 : 1;
+                return;
+            }
             Windows = args[2] == "1";
             if (!Windows) { Run(args); return; }
             // Never switch the interactive desktop. Fail closed if isolation isn't available.

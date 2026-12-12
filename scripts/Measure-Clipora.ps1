@@ -2,7 +2,8 @@ param(
     [string]$Source = (Split-Path $PSScriptRoot),
     [ValidateRange(1,1000)][int]$Iterations = 30,
     [ValidateRange(0,86400)][int]$StressSeconds = 0,
-    [switch]$Windows
+    [switch]$Windows,
+    [switch]$TestSync
 )
 # Compile the same STA driver with either checkout. No running Clipora instance,
 # global shortcuts, desktop pixels, personal profiles or clipboard required.
@@ -21,6 +22,9 @@ try {
         if ($file.Name -eq 'App.cs') {
             $copy = Join-Path $temp 'App.cs'
             $sourceText = [IO.File]::ReadAllText($file.FullName)
+            # Observe every attempted sync, including failures followed by a successful retry.
+            if (!$sourceText.Contains('syncStamp = writeTemplates();')) { throw 'Unsupported snapshot callback' }
+            $sourceText = $sourceText.Replace('syncStamp = writeTemplates();', 'syncStamp = ObserveSync(writeTemplates);')
             [IO.File]::WriteAllText($copy, $sourceText.Replace('internal class App : ApplicationContext','internal partial class App : ApplicationContext'))
             $copy
         } elseif ($file.Name -eq 'QuickMenu.cs') {
@@ -36,7 +40,7 @@ try {
     $exe = Join-Path $temp Measure.exe
     & $csc /nologo /optimize+ /codepage:65001 /main:ClclModerno.Measure "/out:$exe" /r:System.Web.Extensions.dll /r:System.Security.dll $resources $files "$PSScriptRoot\Measure.cs"
     if ($LASTEXITCODE) { throw 'Compilation failed' }
-    & $exe $Iterations $StressSeconds ([int]$Windows.IsPresent)
+    & $exe $Iterations $StressSeconds ([int]$Windows.IsPresent) ([int]$TestSync.IsPresent)
     if ($LASTEXITCODE) { throw 'Measurement failed' }
 } finally {
     $env:CLIPORA_PERF = $previous

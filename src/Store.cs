@@ -1020,16 +1020,14 @@ namespace ClclModerno
         {
             if (string.IsNullOrEmpty(syncFolder)) return 0;
             var f = Path.Combine(syncFolder, SyncFileName);
-            try
+            Directory.CreateDirectory(syncFolder);
+            using (var xml = new MemoryStream())
             {
-                Directory.CreateDirectory(syncFolder);
-                var tmp = f + ".tmp";
-                BuildTemplatesXml(folders, templates).Save(tmp);
-                if (File.Exists(f)) File.Replace(tmp, f, null);
-                else File.Move(tmp, f);
-                return File.GetLastWriteTimeUtc(f).Ticks;
+                BuildTemplatesXml(folders, templates).Save(xml);
+                // Keep read-only cloud files intact. A failed sync must reach SavePreferenceSnapshot.
+                SafeWrite(f, xml.ToArray(), true);
             }
-            catch (Exception ex) { CrashLog.Write("Sincronização de modelos (gravar)", ex); return 0; }
+            return File.GetLastWriteTimeUtc(f).Ticks;
         }
 
         /// <summary>Se outro PC atualizou o arquivo da pasta de sincronização, carrega os modelos de lá.</summary>
@@ -1064,13 +1062,20 @@ namespace ClclModerno
             catch { return false; }
         }
 
-        /// <summary>Ao ligar a sincronização: junta os modelos da pasta com os deste PC e grava.</summary>
+        /// <summary>Mescla os modelos. O fechamento das configurações agenda a gravação na fila normal.</summary>
         public void StartSync()
         {
             var f = SyncFile;
             if (f == null) return;
-            try { if (File.Exists(f)) ImportTemplates(f); } catch (Exception ex) { CrashLog.Write("Sincronização de modelos (importar)", ex); }
-            SaveTemplates();
+            try
+            {
+                if (!File.Exists(f)) return;
+                long stamp = File.GetLastWriteTimeUtc(f).Ticks;
+                ImportTemplates(f);
+                // Não recarregar o mesmo XML enquanto a mesclagem aguarda a fila.
+                Settings.SyncStamp = stamp;
+            }
+            catch (Exception ex) { CrashLog.Write("Sincronização de modelos (importar)", ex); }
         }
 
         /// <summary>Exporta um arquivo único de backup completo (todas as configurações, temas, atalhos, favoritos, pastas e modelos).</summary>
@@ -1394,7 +1399,7 @@ namespace ClclModerno
         /// Grava num arquivo temporário e troca pelo definitivo. Se outro programa (antivírus, indexação do
         /// Windows, OneDrive, backup) estiver lendo o arquivo naquele instante, espera um pouco e tenta de novo.
         /// </summary>
-        static void SafeWrite(string path, byte[] data)
+        static void SafeWrite(string path, byte[] data, bool preserveReadOnly = false)
         {
             var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             int[] waits = { 50, 100, 200, 300, 500, 700, 1000 }; // até ~3 s no total
@@ -1409,8 +1414,9 @@ namespace ClclModerno
                 {
                     try
                     {
-                        if (File.Exists(path)) ReplaceSavedFile(tmp, path);
-                        else File.Move(tmp, path);
+                        if (!File.Exists(path)) File.Move(tmp, path);
+                        else if (preserveReadOnly) File.Replace(tmp, path, null);
+                        else ReplaceSavedFile(tmp, path);
                         return;
                     }
                     catch (Exception ex)
