@@ -421,7 +421,7 @@ namespace ClclModerno
             if (q.Length > 0 && !q.StartsWith(":"))
             {
                 var words = EmojiData.Normalize(q).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                clips = allHistory.Where(h => !(h.Sensitive && !h.Reveal) && words.All(w => h.SearchText.Contains(w)))
+                clips = allHistory.Where(h => !h.Sensitive && words.All(w => h.SearchText.Contains(w)))
                     .Take(Math.Max(n, 15)).ToList();
                 tps = _store.Templates.Where(t => words.All(w => t.SearchText.Contains(w))).Take(8).ToList();
                 if (_lastClips != null && _lastQuery == q && clips.SequenceEqual(_lastClips) && tps.SequenceEqual(_lastTemplates)) return;
@@ -575,7 +575,8 @@ namespace ClclModerno
         {
             var t = it.Type;
             string num = number <= 9 ? "&" + number : number == 10 ? "&0" : number.ToString();
-            string label = QuickLabel(it.Preview);
+            // Never cache revealed text in the native menu or its accessibility label.
+            string label = it.Sensitive ? I18n.T("Conteúdo oculto") : QuickLabel(it.Preview);
             var paths = it.Kind == ClipKind.Files
                 ? (it.Text ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 : null;
@@ -921,7 +922,7 @@ namespace ClclModerno
             if (it.Kind != ClipKind.Image && !it.Sensitive && SaveAsTemplate != null)
                 m.Items.Add(Cmd(I18n.T("Salvar em Modelos…"), Theme.GDoc, "", () => SaveAsTemplate(it)));
             var txt = (it.Text ?? "").Trim();
-            if (it.Kind == ClipKind.Text && (txt.StartsWith("http://") || txt.StartsWith("https://") || txt.StartsWith("www.")) && !txt.Contains("\n"))
+            if (!it.Sensitive && it.Kind == ClipKind.Text && (txt.StartsWith("http://") || txt.StartsWith("https://") || txt.StartsWith("www.")) && !txt.Contains("\n"))
                 m.Items.Add(Cmd(I18n.T("Abrir link no navegador"), Theme.GLink, "", () =>
                 {
                     try

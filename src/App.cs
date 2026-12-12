@@ -707,6 +707,7 @@ namespace ClclModerno
 
         void OnPasteClip(ClipItem item, PasteMode mode)
         {
+            if (item.Sensitive && item.Expires <= DateTime.Now) return;
             try
             {
                 SetClipboardItem(item);
@@ -725,7 +726,12 @@ namespace ClclModerno
             finally { if (ownedImage != null) ownedImage.Dispose(); }
         }
 
-        static DataObject DataFor(ClipItem item, out Image ownedImage)
+        internal static bool MatchesExpired(IEnumerable<ClipItem> expired, string text)
+        {
+            return expired.Any(g => g.Kind == ClipKind.Text && g.Text == text);
+        }
+
+        internal static DataObject DataFor(ClipItem item, out Image ownedImage)
         {
             ownedImage = null;
             var data = new DataObject();
@@ -958,18 +964,16 @@ namespace ClclModerno
             }
 
             // Senhas, tokens e códigos: ficam ocultos e somem sozinhos
-            if (item.Kind == ClipKind.Text && _store.Settings.ProtectSecrets && Secrets.IsSecret(item.Text, fullSource ?? item.Source))
-            {
-                item.Sensitive = true;
-                item.Expires = DateTime.Now.AddMinutes(Math.Max(1, _store.Settings.SecretMinutes));
-            }
+            _store.ProtectText(item, fullSource ?? item.Source);
 
             // Modo acumular: soma o texto ao item anterior (nunca mistura segredos)
             if (_accumulate && item.Kind == ClipKind.Text && !item.Sensitive)
             {
-                if (_accum != null && _store.History.Contains(_accum))
+                if (_accum != null && !_accum.Sensitive && _store.History.Contains(_accum))
                 {
                     _accum.SetText(_accum.Text.TrimEnd('\r', '\n') + "\r\n" + item.Text);
+                    _store.ProtectText(_accum, _accum.Source);
+                    _store.ProtectDuplicates(_accum);
                     _store.MoveToTop(_accum);
                     ReplaceClipboardText(_accum.Text);
                     ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory();
@@ -983,19 +987,24 @@ namespace ClclModerno
 
         void ExpireSecrets()
         {
+            _popup.ExpireUndoSecrets();
             var gone = _store.ExpireSecrets();
             if (gone.Count == 0) return;
             // se o segredo ainda estiver copiado, limpa a área de transferência
             try
             {
-                if (Clipboard.ContainsText())
+                uint sequence = Native.GetClipboardSequenceNumber();
+                if (sequence != 0 && Clipboard.ContainsText() && MatchesExpired(gone, Clipboard.GetText())
+                    && Native.OpenClipboard(IntPtr.Zero))
                 {
-                    var cur = ClipItem.TextKey(Clipboard.GetText());
-                    if (gone.Any(g => g.Key == cur)) Clipboard.Clear();
+                    // No other writer can change the clipboard between comparison and clear.
+                    try { if (sequence == Native.GetClipboardSequenceNumber()) Native.EmptyClipboard(); }
+                    finally { Native.CloseClipboard(); }
                 }
             }
             catch { }
             _popup.RefreshData();
+            _quick.RefreshHistory();
         }
 
         void ReplaceClipboardText(string text)

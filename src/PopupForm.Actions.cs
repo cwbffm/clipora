@@ -414,18 +414,33 @@ namespace ClclModerno
         void PushUndoDelete(List<KeyValuePair<int, ClipItem>> removed)
         {
             if (removed == null || removed.Count == 0) return;
+            foreach (var entry in removed)
+                if (entry.Value.Sensitive) entry.Value.Reveal = false;
             _deleteUndo.Add(removed);
             if (_deleteUndo.Count > 20) _deleteUndo.RemoveAt(0);
         }
 
+        internal void ExpireUndoSecrets()
+        {
+            var now = DateTime.Now;
+            foreach (var batch in _deleteUndo)
+                batch.RemoveAll(entry => entry.Value.Sensitive && entry.Value.Expires <= now);
+            _deleteUndo.RemoveAll(batch => batch.Count == 0);
+        }
+
         void UndoDelete()
         {
+            ExpireUndoSecrets();
             if (_deleteUndo.Count == 0) return;
             var batch = _deleteUndo[_deleteUndo.Count - 1];
             _deleteUndo.RemoveAt(_deleteUndo.Count - 1);
             foreach (var kv in batch.OrderBy(x => x.Key))
             {
                 if (_store.History.Contains(kv.Value)) continue;
+                if (kv.Value.Sensitive)
+                    foreach (var item in _store.History)
+                        if (item.Key == kv.Value.Key && !item.Sensitive) item.ProtectUntil(kv.Value.Expires);
+                if (_store.History.Any(h => h.Sensitive && h.Key == kv.Value.Key)) continue;
                 int pos = Math.Max(0, Math.Min(kv.Key, _store.History.Count));
                 _store.History.Insert(pos, kv.Value);
             }
@@ -555,12 +570,8 @@ namespace ClclModerno
             if (edited != it.Text)
             {
                 it.SetText(edited);
-                if (_store.Settings.ProtectSecrets && Secrets.IsSecret(edited, it.Source))
-                {
-                    it.Sensitive = true;
-                    it.Pinned = false;
-                    it.Expires = DateTime.Now.AddMinutes(Math.Max(1, _store.Settings.SecretMinutes));
-                }
+                _store.ProtectText(it, it.Source);
+                _store.ProtectDuplicates(it);
                 Changed();
                 _history.SelectedIndex = _history.Items.IndexOf(it);
             }

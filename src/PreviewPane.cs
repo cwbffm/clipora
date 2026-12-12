@@ -556,7 +556,7 @@ namespace ClclModerno
         {
             int imgs = ms.Items.Count(i => i.Kind == ClipKind.Image);
             int y = Heading(g, I18n.F("{0} itens selecionados", ms.Items.Count), I18n.T("Juntos, na ordem em que você selecionou"), a);
-            string joined = _store.Join(ms.Items);
+            string joined = _store.Join(ms.Items, true);
             Body(g, joined.Length > 6000 ? joined.Substring(0, 6000) : joined, new Rectangle(a.X, y, a.Width, a.Bottom - Theme.S(30) - y), false);
             Meta(g, (imgs > 0 ? imgs + " img · " : "") + I18n.T("Ctrl/Shift+clique ajusta a seleção"), a);
             if (_sep.Visible) Theme.Text1(g, I18n.T("SEPARADOR"), Theme.Small, Theme.SubText, new Rectangle(_sep.Left, _sep.Top - Theme.S(22), Width, Theme.S(20)));

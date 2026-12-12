@@ -21,6 +21,84 @@ namespace ClclModerno
 {
     internal static class Program
     {
+        static void TestProtectedHistory(string dir, Action<string, bool> check)
+        {
+            const string marker = "privatecanary146";
+            var store = new Store(dir);
+            var secret = new ClipItem { Text = marker, Sensitive = true, Expires = DateTime.Now.AddMinutes(2) };
+            store.Add(new ClipItem { Text = marker, Pinned = true });
+            store.Add(secret);
+            check("Duplicata no topo recebe proteção e perde fixação", store.History[0].Sensitive && !store.History[0].Pinned);
+            var normal = new ClipItem { Text = "public-control" };
+            store.Add(normal);
+            store.Add(new ClipItem { Text = marker });
+            var current = store.History[0];
+            check("Recópia fora do topo mantém proteção e validade", current.Sensitive && current.Expires == secret.Expires);
+            current.Reveal = true;
+            check("Revelar não indexa conteúdo", current.Preview.Contains(marker) && !current.SearchText.Contains(marker));
+            current.Reveal = false;
+            check("Ocultar remove prévia e mantém busca protegida", !current.Preview.Contains(marker) && !current.SearchText.Contains(marker));
+            var pair = new[] { current, normal };
+            check("Prévia múltipla oculta segredo", !store.Join(pair, true).Contains(marker));
+            Image owned;
+            check("Colagem explícita simples e múltipla mantém conteúdo", App.DataFor(current, out owned).GetText() == marker && store.Join(pair).Contains(marker));
+            current.Reveal = true;
+            var recopy = new ClipItem { Text = marker };
+            store.ProtectText(recopy, "editor");
+            check("Acumular reconhece recópia de outra origem", recopy.Sensitive && recopy.Expires == current.Expires);
+            var edited = new ClipItem { Text = "control", Pinned = true };
+            edited.SetText(marker);
+            store.ProtectText(edited, "editor");
+            check("Edição para texto protegido remove fixação", edited.Sensitive && !edited.Pinned && !edited.SearchText.Contains(marker));
+            store.Settings.SyncFolder = Path.Combine(dir, "sync");
+            Directory.CreateDirectory(store.Settings.SyncFolder);
+            store.Templates.Add(new Template { Name = "control", Text = normal.Text });
+            store.SaveTemplates();
+            store.ExportTemplates(Path.Combine(dir, "export.xml"));
+            var backup = Path.Combine(dir, "test.clipora");
+            store.ExportBackup(backup, "test-only-passphrase");
+            string xml = Store.ReadBackup(backup, "test-only-passphrase").OuterXml;
+            check("Backup decifrado e sincronização sem segredo", xml.Contains(normal.Text) && !xml.Contains(marker)
+                && File.ReadAllText(store.SyncFile).Contains(normal.Text) && Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
+                    .All(path => !System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(path)).Contains(marker)));
+            store.PrepareHistorySave()();
+            var manifest = Path.Combine(dir, "historico.dat");
+            var original = File.ReadAllBytes(manifest);
+            File.WriteAllBytes(manifest + ".interrupted.tmp", original.Take(8).ToArray());
+            var reopened = new Store(dir);
+            reopened.Load();
+            check("Histórico recupera última gravação íntegra sem segredo revelado", reopened.History.Count == 1
+                && reopened.History[0].Text == normal.Text && File.ReadAllBytes(manifest).SequenceEqual(original));
+            original[original.Length - 1] ^= 1;
+            File.WriteAllBytes(manifest, original);
+            var damaged = new Store(dir);
+            CrashLog.BeginSession(dir);
+            try
+            {
+                CrashLog.Muted = false;
+                damaged.Load();
+            }
+            finally { CrashLog.Muted = true; CrashLog.EndSession(); }
+            check("Falha gera log isolado sem conteúdo protegido", File.ReadAllText(Path.Combine(dir, "erros.log")).Contains("LoadHistory")
+                && Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Where(p => p.EndsWith(".tmp") || p.EndsWith(".log"))
+                    .All(p => !System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(p)).Contains(marker)));
+            damaged.PrepareHistorySave()();
+            check("DPAPI corrompida preserva bytes em quarentena", damaged.HistoryQuarantine != null
+                && File.ReadAllBytes(damaged.HistoryQuarantine).SequenceEqual(original));
+            current.Expires = DateTime.Now.AddSeconds(-1);
+            var expired = store.ExpireSecrets();
+            check("Expiração respeita cópia diferente até com espaço adicional", App.MatchesExpired(expired, marker)
+                && !App.MatchesExpired(expired, marker + " ") && !App.MatchesExpired(expired, normal.Text));
+            store.History.Clear();
+            store.History.Add(new ClipItem { Text = marker, Pinned = true });
+            store.History.Add(new ClipItem { Text = marker });
+            store.Add(secret);
+            check("Proteção alcança todas as duplicatas após edições", store.History.All(h => h.Sensitive && !h.Pinned));
+            store.History.Insert(0, new ClipItem { Text = marker, Pinned = true });
+            store.RemoveDuplicates();
+            check("Deduplicação manual mantém proteção", store.History.Count == 1 && store.History[0].Sensitive && !store.History[0].Pinned);
+        }
+
         static int SelfTest()
         {
             CrashLog.Muted = true;
@@ -144,6 +222,7 @@ namespace ClclModerno
                         full != null && full.Width == 80 && full.Height == 40 &&
                         new ClipItem { ImagePng = new byte[] { 1, 2, 3 } }.FullImage() == null);
 
+                TestProtectedHistory(Path.Combine(tempDir, "protected"), check);
                 var st = new Store(tempDir);
                 st.EnsureFolder("A/B"); st.EnsureFolder("C");
                 st.Templates.Add(new Template { Name = "t", Text = "x", Folder = "A/B", Abbrev = ";ass", HotMods = 3, HotKey = 0x31 });

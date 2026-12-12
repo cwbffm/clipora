@@ -7,6 +7,15 @@ namespace ClclModerno
     {
         public static readonly bool IsWindows = Environment.OSVersion.Platform == PlatformID.Win32NT;
 
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static extern uint GetClipboardSequenceNumber();
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static extern bool OpenClipboard(IntPtr owner);
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static extern bool EmptyClipboard();
+        [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static extern bool CloseClipboard();
+
         public const int WM_CLOSE = 0x0010;
         public const int WM_QUERYENDSESSION = 0x0011;
         public const int WM_ENDSESSION = 0x0016;

@@ -208,6 +208,15 @@ namespace ClclModerno
 
         public void SetText(string t) { Text = t; _key = null; _type = null; _previewCache = null; _lineCount = -1; _searchCache = null; _hasLocalDir = null; Time = DateTime.Now; }
 
+        internal void ProtectUntil(DateTime expiry)
+        {
+            Sensitive = true;
+            Reveal = Pinned = false;
+            Expires = expiry;
+            _type = null;
+            _searchCache = _previewCache = null;
+        }
+
         private ClipType _type;
         private string _typeLang;
         public ClipType Type
@@ -1450,17 +1459,43 @@ namespace ClclModerno
             return changed;
         }
 
+        // Check before accumulation and after edits, even if the source app changed.
+        internal void ProtectText(ClipItem item, string source)
+        {
+            if (item.Kind != ClipKind.Text) return;
+            if (Settings.ProtectSecrets && Secrets.IsSecret(item.Text, source))
+                item.ProtectUntil(DateTime.Now.AddMinutes(Math.Max(1, Settings.SecretMinutes)));
+            else
+            {
+                var prior = History.FirstOrDefault(h => h.Sensitive && h.Key == item.Key);
+                if (prior != null) item.ProtectUntil(prior.Expires);
+            }
+        }
+
+        internal void ProtectDuplicates(ClipItem item)
+        {
+            if (!item.Sensitive) return;
+            foreach (var other in History)
+                if (other.Key == item.Key) other.ProtectUntil(item.Expires);
+        }
+
         bool AddToHistory(ClipItem item)
         {
             string key = item.Key;
             int idx = History.FindIndex(h => h.Key == key);
-            if (idx == 0) { History[0].Time = DateTime.Now; return true; }
-            if (idx > 0)
+            if (idx >= 0)
             {
-                var old = History[idx];
+                var existing = History[idx];
+                if (!item.Sensitive && existing.Sensitive) item.ProtectUntil(existing.Expires);
+                ProtectDuplicates(item);
+                if (idx == 0 && (!item.Sensitive || existing.Text == item.Text))
+                {
+                    existing.Time = DateTime.Now;
+                    return true;
+                }
                 History.RemoveAt(idx);
-                item.Pinned = !item.Sensitive && old.Pinned;
-                if (item.ThumbPng == null) item.ThumbPng = old.ThumbPng;
+                item.Pinned = !item.Sensitive && existing.Pinned;
+                if (item.ThumbPng == null) item.ThumbPng = existing.ThumbPng;
             }
             if (item.Kind == ClipKind.Image && item.ThumbPng == null && item.ImagePng != null)
                 ThumbQueue.Request(item);
@@ -1485,7 +1520,12 @@ namespace ClclModerno
             foreach (var h in History)
             {
                 ClipItem first;
-                if (seen.TryGetValue(h.Key, out first)) { if (h.Pinned && !first.Sensitive) first.Pinned = true; continue; }
+                if (seen.TryGetValue(h.Key, out first))
+                {
+                    if (h.Sensitive && !first.Sensitive) first.ProtectUntil(h.Expires);
+                    if (h.Pinned && !first.Sensitive) first.Pinned = true;
+                    continue;
+                }
                 seen[h.Key] = h; keep.Add(h);
             }
             int removed = History.Count - keep.Count;
@@ -1516,10 +1556,11 @@ namespace ClclModerno
         public static readonly string[] JoinSeparators = { "\r\n", "\r\n\r\n", " ", ", ", "; " };
         public static readonly string[] JoinNames = { "Linha", "Linha em branco", "Espaço", "Vírgula", "Ponto e vírgula" };
 
-        public string Join(IEnumerable<ClipItem> items)
+        public string Join(IEnumerable<ClipItem> items, bool preview = false)
         {
             var sep = JoinSeparators[Math.Max(0, Math.Min(4, Settings.JoinSep))];
-            return string.Join(sep, items.Where(i => i.Kind != ClipKind.Image).Select(i => (i.Text ?? "").Replace("\n", i.Kind == ClipKind.Files ? "\r\n" : "\n").TrimEnd('\r', '\n')));
+            return string.Join(sep, items.Where(i => i.Kind != ClipKind.Image).Select(i =>
+                preview && i.Sensitive && !i.Reveal ? i.Preview : (i.Text ?? "").Replace("\n", i.Kind == ClipKind.Files ? "\r\n" : "\n").TrimEnd('\r', '\n')));
         }
 
         public static string ExpandTemplate(string text, string clipboardText = "")
