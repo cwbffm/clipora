@@ -17,3 +17,8 @@ A intervenção essencial priorizaria falhas evidentes e deixaria pausas raras s
 ## Aceite proposto
 
 Investigar pausas acima de 200 ms na interface. Para gargalos reproduzidos, demonstrar melhora além da variação entre execuções. Repetir medições se o p95 piorar mais de 10% e 20 ms. Bloquear a recomendação de publicação se restarem regressões confirmadas, perda de dados, exposição de segredos, falhas críticas ou testes essenciais pendentes. Entregar tabela comparativa, achados por risco com evidência, correções, pendências e prévia local para validação. Instrumentação, ferramentas e ordem das correções ficam a cargo da implementação. Aprovação da proposta autoriza planejar, sem publicar.
+
+## Decisões aprovadas
+
+1A. Permitir revelar e colar intencionalmente itens protegidos. Excluir seu conteúdo de buscas, armazenamento, backup, exportação e sincronização, inclusive quando revelados.
+2B. Adotar gradualmente assinatura própria do manifesto de atualização. Não exigir certificado comercial. Manter a primeira distribuição compatível com a base instalada e testar a transição localmente. Publicação separada da validação.
