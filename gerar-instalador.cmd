@@ -5,7 +5,7 @@ for /f "tokens=3" %%v in ('findstr /r /c:"^#define MyAppVersion" Clipora.iss') d
 if not defined VER ( echo ERRO: versao nao encontrada em Clipora.iss. & pause & exit /b 1 )
 set LOG=%~dp0gerar-instalador.log
 echo Gerando o instalador de teste do Clipora... > "%LOG%"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" >> "%LOG%" 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" -Development >> "%LOG%" 2>&1
 if errorlevel 1 ( echo ERRO na compilacao. >> "%LOG%" & echo Falhou a compilacao. Veja gerar-instalador.log & pause & exit /b 1 )
 echo Compilado: Clipora.exe >> "%LOG%"
 set ISCC=
