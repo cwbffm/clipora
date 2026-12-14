@@ -81,9 +81,10 @@ namespace ClclModerno
             _doExportBackup = async () =>
             {
                 if (_backupBusy) return;
-                string password = DarkDialog.Prompt(DlgOwner, I18n.T("Exportar backup…"), I18n.T("Senha do backup (opcional)"), "", true);
+                string password = DarkDialog.Prompt(DlgOwner, I18n.T("Exportar backup…"), I18n.T("Senha do backup"), "", true);
                 if (password == null) return;
-                if (password.Length == 0 && !DarkDialog.Confirm(DlgOwner, I18n.T("O backup inclui configurações e modelos em um arquivo sem criptografia. O histórico da área de transferência fica fora do arquivo. Deseja exportar?"))) return;
+                if (string.IsNullOrWhiteSpace(password)) { DarkDialog.Confirm(DlgOwner, I18n.T("Senha obrigatória."), true); return; }
+
                 if (password.Length > 0)
                 {
                     string confirm = DarkDialog.Prompt(DlgOwner, I18n.T("Exportar backup…"), I18n.T("Confirme a senha do backup"), "", true);

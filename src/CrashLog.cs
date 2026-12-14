@@ -96,7 +96,7 @@ namespace ClclModerno
         {
             if (Muted) return;
             // o mesmo erro repetido (por exemplo a cada pintura) entra uma vez a cada 30 segundos
-            string signature = kind + "|" + (error == null ? "" : error.GetType().FullName + "|" + error.Message + "|" + error.StackTrace);
+            string signature = kind + "|" + (error == null ? "" : error.GetType().FullName + "|" + error.HResult.ToString());
             lock (Gate)
             {
                 if (signature == _lastSignature && (DateTime.Now - _lastAt).TotalSeconds < 30 && kind != "FATAL") return;
@@ -108,7 +108,7 @@ namespace ClclModerno
               .Append(System.Threading.Thread.CurrentThread.IsThreadPoolThread ? " (pool)" : "")
               .Append(" · sessão desde ").Append(_sessionStart.ToString("HH:mm:ss"))
               .AppendLine();
-            sb.Append(error != null ? error.ToString() : "(sem detalhes)");
+            sb.Append(error != null ? error.GetType().Name + " HRESULT " + error.HResult.ToString("X8") : "(sem detalhes)");
             Append(sb.ToString());
         }
 

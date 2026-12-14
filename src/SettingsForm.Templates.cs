@@ -68,6 +68,7 @@ namespace ClclModerno
             arrangeTransfer();
             _abbr.Checked = s.Abbreviations;
             _syncFolder = s.SyncFolder ?? "";
+            _syncPassword = s.SyncPassword;
             int syncStart = transfer.Bottom + Theme.S(8);
             var sync = SettingsCard(pg, syncStart, Theme.S(352));
             IllustratedHeading(sync, "Sincronização", 12);
@@ -85,16 +86,34 @@ namespace ClclModerno
             pickSync.Click += (o, e) =>
             {
                 using (var d = new FolderBrowserDialog { Description = I18n.T("Sincronizar modelos com uma pasta"), SelectedPath = _syncFolder })
-                    if (d.ShowDialog(DlgOwner) == DialogResult.OK &&
-                        !string.Equals(d.SelectedPath, _syncFolder, StringComparison.OrdinalIgnoreCase) &&
-                        DarkDialog.Confirm(DlgOwner, I18n.T("Os modelos são gravados sem criptografia. Pessoas com acesso à pasta poderão ler o conteúdo. Ativar sincronização?")))
+                    if (d.ShowDialog(DlgOwner) == DialogResult.OK)
                     {
+                        string key = DarkDialog.Prompt(DlgOwner, I18n.T("Sincronizar modelos com uma pasta"), I18n.T("Senha de sincronização (opcional)"), "", true);
+                        if (key == null) return;
+                        if (key.Length == 0)
+                        {
+                            if (!DarkDialog.Confirm(DlgOwner, I18n.T("Os modelos são gravados sem criptografia. Pessoas com acesso à pasta poderão ler o conteúdo. Ativar sincronização?"))) return;
+                        }
+                        else
+                        {
+                            if (string.IsNullOrWhiteSpace(key) || key != DarkDialog.Prompt(DlgOwner, I18n.T("Sincronizar modelos com uma pasta"), I18n.T("Confirme a senha"), "", true))
+                            { DarkDialog.Confirm(DlgOwner, I18n.T("As senhas não coincidem."), true); return; }
+                            string encrypted = System.IO.Path.Combine(d.SelectedPath, Store.SyncName(key));
+                            if (System.IO.File.Exists(encrypted))
+                            {
+                                try { BackupProtection.Decrypt(Store.ReadBounded(encrypted, BackupProtection.MaxBytes), key); }
+                                catch { DarkDialog.Confirm(DlgOwner, I18n.T("Senha incorreta ou arquivo inválido."), true); return; }
+                            }
+                            if (System.IO.File.Exists(System.IO.Path.Combine(d.SelectedPath, Store.SyncFileName)) &&
+                                !DarkDialog.Confirm(DlgOwner, I18n.T("O XML antigo continuará sem criptografia. Continuar?"))) return;
+                        }
+                        _syncPassword = key;
                         _syncFolder = d.SelectedPath;
                         syncL.Text = _syncFolder;
                         SyncChanged = true;
                     }
             };
-            offSync.Click += (o, e) => { _syncFolder = ""; syncL.Text = I18n.T("(desligado)"); SyncChanged = true; };
+            offSync.Click += (o, e) => { _syncPassword = ""; _syncFolder = ""; syncL.Text = I18n.T("(desligado)"); SyncChanged = true; };
             backup.Click += (o, e) => _doExportBackup();
             pickSync.AccentOutline = true;
             sync.Controls.AddRange(new Control[] { syncL, pickSync, offSync });

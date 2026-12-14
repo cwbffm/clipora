@@ -86,7 +86,7 @@ namespace ClclModerno
         readonly NumericUpDown _mFont = new NumericUpDown(), _mW = new NumericUpDown(), _mH = new NumericUpDown(), _mItems = new NumericUpDown();
         readonly ToggleSwitch _secrets = new ToggleSwitch(), _abbr = new ToggleSwitch();
         readonly NumericUpDown _secretMin = new NumericUpDown();
-        string _syncFolder;
+        string _syncFolder, _syncPassword;
         readonly ToggleSwitch _cleanLinks = new ToggleSwitch(), _onTop = new ToggleSwitch(), _winC = new ToggleSwitch();
         readonly HotkeyBox _plainKey = new HotkeyBox();
         readonly List<Action> _rebindLang = new List<Action>();
@@ -362,7 +362,7 @@ namespace ClclModerno
             if (_snipKey.Key != 0) { s.SnipMods = _snipKey.Mods; s.SnipKey = _snipKey.Key; }
             s.SnipAutoSave = _snipSave.Checked;
             s.CaptureFolder = _snipFolder == SnipService.DefaultFolder ? "" : _snipFolder;
-            if (SyncChanged) { s.SyncFolder = _syncFolder; s.SyncStamp = 0; }
+            if (SyncChanged) { s.SyncFolder = _syncFolder; s.SyncPassword = _syncPassword; s.SyncStamp = 0; }
             if (_plainKey.Key != 0) { s.PlainMods = _plainKey.Mods; s.PlainKey = _plainKey.Key; }
             s.IgnoreApps = string.Join(";", _ignore.Lines.Select(l => l.Trim().Replace(".exe", "")).Where(l => l.Length > 0));
         }

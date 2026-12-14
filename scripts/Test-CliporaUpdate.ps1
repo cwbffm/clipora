@@ -34,7 +34,7 @@ try {
     Assert-Rejected { .\build.ps1 -UpdatePublicKey '' } 'UpdatePublicKey'
     [IO.File]::WriteAllText("$work\public.xml",$key.ToXmlString($false))
     .\build.ps1 -Development -UpdatePublicKey ''
-    $old = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$work\Clipora.exe")).GetType('ClclModerno.AutomaticUpdate')
+    $old = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$work\Clipora-Development.exe")).GetType('ClclModerno.AutomaticUpdate')
     .\build.ps1 -UpdatePublicKey .\public.xml
     if ($SelfTest) {
         $process = Start-Process -FilePath "$work\Clipora.exe" -ArgumentList "--selftest" -PassThru -WindowStyle Hidden -Wait

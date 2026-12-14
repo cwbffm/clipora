@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.146.0")]
-[assembly: AssemblyFileVersion("1.0.146.0")]
+[assembly: AssemblyVersion("1.0.147.0")]
+[assembly: AssemblyFileVersion("1.0.147.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -253,6 +253,37 @@ namespace ClclModerno
                         new ClipItem { ImagePng = new byte[] { 1, 2, 3 } }.FullImage() == null);
 
                 TestProtectedHistory(Path.Combine(tempDir, "protected"), check);
+                var privateDir = Path.Combine(tempDir, "private-test");
+                var secure = new Store(privateDir);
+                var modelFile = Path.Combine(privateDir, "modelos.dat");
+                var iniFile = Path.Combine(privateDir, "config.ini");
+                const string demo = "fixture-private-147";
+                using (var w = new BinaryWriter(File.Create(modelFile))) { w.Write(1); w.Write("demo"); w.Write(demo); }
+                File.WriteAllText(iniFile, "IgnoreApps=" + demo);
+                secure.Load();
+                check("Migração de modelos e preferências", secure.Templates.Single().Text == demo && secure.Settings.IgnoreApps == demo);
+                secure.Settings.SyncPassword = "fixture-key";
+                secure.Settings.SyncFolder = Path.Combine(privateDir, "remote");
+                secure.SaveTemplates(); secure.SaveSettings();
+                check("DPAPI e sincronização protegida", new[] { modelFile, iniFile, secure.SyncFile }.All(f => !File.ReadAllText(f).Contains(demo))
+                    && !File.ReadAllText(iniFile).Contains("fixture-key") && BackupProtection.IsEncryptedFile(secure.SyncFile));
+                var reopenedSecure = new Store(privateDir); reopenedSecure.Load();
+                check("Reabertura protegida", reopenedSecure.Templates.Single().Text == demo && reopenedSecure.Settings.SyncPassword == "fixture-key");
+                var peer = new Store(Path.Combine(privateDir, "peer"));
+                peer.Settings.SyncFolder = secure.Settings.SyncFolder;
+                peer.Settings.SyncPassword = "wrong";
+                var originalSync = File.ReadAllBytes(secure.SyncFile);
+                peer.StartSync();
+                bool rejected = false;
+                try { peer.SaveTemplates(); } catch (InvalidDataException) { rejected = true; } catch (IOException) { rejected = true; } catch (System.Security.Cryptography.CryptographicException) { rejected = true; }
+                check("Senha errada preserva sincronização", rejected && peer.Templates.Count == 0 && originalSync.SequenceEqual(File.ReadAllBytes(secure.SyncFile)));
+                peer.Settings.SyncPassword = "fixture-key"; peer.StartSync();
+                check("Outro perfil importa com senha", peer.Templates.Any(t => t.Text == demo));
+                var damaged = File.ReadAllBytes(modelFile); damaged[damaged.Length-1] ^= 1; File.WriteAllBytes(modelFile, damaged);
+                var lockedStore = new Store(privateDir); lockedStore.Load();
+                try { lockedStore.SaveTemplates(); } catch (InvalidDataException) {}
+                check("Falha de leitura preserva modelos", damaged.SequenceEqual(File.ReadAllBytes(modelFile)));
+
                 var st = new Store(tempDir);
                 st.EnsureFolder("A/B"); st.EnsureFolder("C");
                 st.Templates.Add(new Template { Name = "t", Text = "x", Folder = "A/B", Abbrev = ";ass", HotMods = 3, HotKey = 0x31 });
@@ -983,7 +1014,7 @@ namespace ClclModerno
                         s2.Settings.MenuPosition.HasValue && s2.Settings.MenuPosition.Value == new Point(123, 456) &&
                         s2.Settings.SideTypes == "texto,link");
 
-                    File.AppendAllText(Path.Combine(stEdgeDir, "config.ini"), "\r\nMaxItems=nao_numero\r\nMenuPosition=invalido\r\n");
+                    File.WriteAllText(Path.Combine(stEdgeDir, "config.ini"), s2.SettingsText() + "\r\nMaxItems=nao_numero\r\nMenuPosition=invalido\r\n");
                     var s3 = new Store(stEdgeDir);
                     s3.Load();
                     check("INI tolera valores inválidos sem falhar", s3.Settings.MaxItems == 12);

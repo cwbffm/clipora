@@ -358,6 +358,7 @@ namespace ClclModerno
         public bool ProtectSecrets = true;
         public int SecretMinutes = 5;
         public string SyncFolder = "";
+        internal string SyncPassword = "";
         public long SyncStamp = 0;
         public int JoinSep = 0; // 0 quebra de linha, 1 linha em branco, 2 espaço, 3 vírgula, 4 ponto e vírgula // largura do painel lateral (0 = automática)
         public int SettingsW = 0, SettingsH = 0;
@@ -448,7 +449,7 @@ namespace ClclModerno
 
         public void Load()
         {
-            try { LoadSettings(); } catch (Exception ex) { CrashLog.Write("LoadSettings", ex); }
+            try { LoadSettings(); } catch (Exception ex) { _configBlocked = true; CrashLog.Write("LoadSettings", ex); }
             try { LoadHistory(); }
             catch (HistoryImageReadException ex)
             {
@@ -481,7 +482,7 @@ namespace ClclModerno
                     _checkFirstPull = true;
                 }
             }
-            catch (Exception ex) { CrashLog.Write("LoadTemplates", ex); }
+            catch (Exception ex) { _templatesBlocked = true; CrashLog.Write("LoadTemplates", ex); }
             if (!File.Exists(P("modelos.dat")) && Templates.Count == 0)
             {
                 EnsureFolder("Exemplos");
@@ -498,7 +499,7 @@ namespace ClclModerno
             if (!File.Exists(P("config.ini"))) return;
             var s = Settings;
             bool layoutSaved = false, menuScaleSaved = false, redesignSaved = false, themes4Saved = false, menuVisibleSaved = false;
-            string ini = Encoding.UTF8.GetString(ReadBounded(P("config.ini"), MaxConfigBytes)).TrimStart('\uFEFF');
+            string ini = Encoding.UTF8.GetString(Unprotect(ReadBounded(P("config.ini"), MaxConfigBytes + 4096))).TrimStart('\uFEFF');
             foreach (var line in ini.Split('\n'))
             {
                 int eq = line.IndexOf('=');
@@ -578,6 +579,7 @@ namespace ClclModerno
                     case "PrevKey": s.PrevKey = iv; break;
                     case "ProtectSecrets": s.ProtectSecrets = v == "1"; break;
                     case "SecretMinutes": s.SecretMinutes = Math.Max(1, iv); break;
+                    case "LocalSyncKey": s.SyncPassword = Encoding.UTF8.GetString(Convert.FromBase64String(v)); break;
                     case "SyncFolder": s.SyncFolder = SafeLocalDir(v); break;
                     case "SyncStamp": long ls; if (long.TryParse(v, out ls)) s.SyncStamp = ls; break;
                     case "SettingsW": s.SettingsW = Math.Max(0, iv); break;
@@ -596,7 +598,9 @@ namespace ClclModerno
 
         public void SaveSettings()
         {
-            SafeWrite(P("config.ini"), Encoding.UTF8.GetBytes(SettingsText()));
+            if (_configBlocked) throw new InvalidDataException("config.ini");
+            string local = SettingsText() + "LocalSyncKey=" + Convert.ToBase64String(Encoding.UTF8.GetBytes(Settings.SyncPassword ?? "")) + Environment.NewLine;
+            SafeWrite(P("config.ini"), ProtectBounded(Encoding.UTF8.GetBytes(local), MaxConfigBytes + 4096));
         }
 
         /// <summary>As configurações no formato do config.ini (também usado para saber se algo mudou).</summary>
@@ -955,11 +959,12 @@ namespace ClclModerno
         const int MagicTemplates = 0x544C434D; // "MCLT"
         const int MaxTemplatesFile = 32 * 1024 * 1024;
 
+        bool _templatesBlocked, _configBlocked;
         void LoadTemplates()
         {
             var path = P("modelos.dat");
             if (!File.Exists(path)) return;
-            byte[] raw = ReadBounded(path, MaxTemplatesFile);
+            byte[] raw = Unprotect(ReadBounded(path, MaxTemplatesFile + 4096));
             using (var r = new BinaryReader(new MemoryStream(raw), Encoding.UTF8))
             {
                 int first = r.ReadInt32();
@@ -1006,10 +1011,11 @@ namespace ClclModerno
             }).ToList();
             string syncFolder = Settings.SyncFolder;
             var revision = _syncRevision;
-            return () => WriteTemplatesSnapshot(folders, templates, syncFolder, revision);
+            string password = Settings.SyncPassword;
+            return () => WriteTemplatesSnapshot(folders, templates, syncFolder, revision, password);
         }
 
-        long WriteTemplatesSnapshot(List<string> folders, List<Template> templates, string syncFolder, byte[] revision)
+        long WriteTemplatesSnapshot(List<string> folders, List<Template> templates, string syncFolder, byte[] revision, string password)
         {
             var writing = PerfProbe.Start();
             using (var ms = new MemoryStream())
@@ -1026,12 +1032,13 @@ namespace ClclModerno
                         w.Write(t.Abbrev); w.Write(t.HotMods); w.Write(t.HotKey);
                     }
                 }
-                SafeWrite(P("modelos.dat"), ms.ToArray());
+                if (_templatesBlocked) throw new InvalidDataException("modelos.dat");
+                SafeWrite(P("modelos.dat"), ProtectBounded(ms.ToArray(), MaxTemplatesFile + 4096));
             }
             if (writing != null) PerfProbe.Record("templates", writing.ElapsedMilliseconds);
             if (string.IsNullOrEmpty(syncFolder)) return 0;
             var syncing = PerfProbe.Start();
-            try { return WriteSync(folders, templates, syncFolder, revision); }
+            try { return WriteSync(folders, templates, syncFolder, revision, password); }
             catch
             {
                 // modelos.dat is durable. Keep it when the next pull sees a conflicting remote version.
@@ -1044,9 +1051,31 @@ namespace ClclModerno
 
         // ---------- Sincronização dos modelos (pasta do OneDrive/Drive) ----------
         public const string SyncFileName = "Clipora-modelos.xml";
-        public string SyncFile { get { return string.IsNullOrEmpty(Settings.SyncFolder) ? null : Path.Combine(Settings.SyncFolder, SyncFileName); } }
+        public string SyncFile { get { return string.IsNullOrEmpty(Settings.SyncFolder) ? null : Path.Combine(Settings.SyncFolder, SyncName(Settings.SyncPassword)); } }
 
         volatile byte[] _syncRevision;
+        internal static string SyncName(string password)
+        {
+            return string.IsNullOrEmpty(password) ? SyncFileName : "Clipora-modelos.enc";
+        }
+
+        // Avoid repeating password derivation on every history save.
+        sealed class SyncCache
+        {
+            internal string Password;
+            internal byte[] Cipher, Plain;
+        }
+        volatile SyncCache _syncCache;
+        byte[] ReadSync(string path, string password)
+        {
+            var raw = ReadBounded(path, MaxTemplatesFile + 4096);
+            if (string.IsNullOrEmpty(password)) return raw;
+            var cache = _syncCache;
+            if (cache != null && cache.Password == password && raw.SequenceEqual(cache.Cipher)) return cache.Plain;
+            var plain = BackupProtection.Decrypt(raw, password);
+            _syncCache = new SyncCache { Password = password, Cipher = raw, Plain = plain };
+            return plain;
+        }
         volatile bool _syncConflict, _syncMerging, _checkFirstPull;
         string SyncPendingFile { get { return P("modelos.sync-pendente"); } }
 
@@ -1076,18 +1105,28 @@ namespace ClclModerno
             }
         }
 
-        long WriteSync(List<string> folders, List<Template> templates, string syncFolder, byte[] revision)
+        long WriteSync(List<string> folders, List<Template> templates, string syncFolder, byte[] revision, string password)
         {
-            var f = Path.Combine(syncFolder, SyncFileName);
+            var f = Path.Combine(syncFolder, SyncName(password));
             Directory.CreateDirectory(syncFolder);
             byte[] output = SyncBytes(folders, templates);
             // Recheck on every retry, including in-place edits with an unchanged timestamp.
-            SafeWrite(f, output, () =>
+            if (output.Length > MaxTemplatesFile) throw new InvalidDataException("Sync");
+            var payload = output;
+            if (!string.IsNullOrEmpty(password))
             {
-                var remote = ReadBounded(f, MaxTemplatesFile);
+                var cached = _syncCache;
+                if (cached != null && cached.Password == password && cached.Plain.SequenceEqual(output))
+                    payload = cached.Cipher;
+                else payload = BackupProtection.Encrypt(output, password);
+            }
+            SafeWrite(f, payload, () =>
+            {
+                var remote = ReadSync(f, password);
                 if (revision != null && revision.SequenceEqual(SyncHash(remote))) return;
                 throw new IOException("Os modelos remotos mudaram durante a gravação.");
             });
+            _syncCache = payload == output ? null : new SyncCache { Password = password, Plain = output, Cipher = payload };
             _syncRevision = SyncHash(output);
             if (_syncConflict || _syncMerging) File.Delete(SyncPendingFile);
             _syncConflict = _syncMerging = false;
@@ -1108,6 +1147,7 @@ namespace ClclModerno
             if (f == null) return false;
             if (!File.Exists(f))
             {
+                if (!string.IsNullOrEmpty(Settings.SyncPassword)) return false;
                 var oldF = Path.Combine(Settings.SyncFolder, "CLCL-Moderno-modelos.xml"); // nome antigo
                 try { if (File.Exists(oldF)) File.Copy(oldF, f); } catch { }
                 if (!File.Exists(f)) return false;
@@ -1116,7 +1156,7 @@ namespace ClclModerno
             {
                 long stamp = File.GetLastWriteTimeUtc(f).Ticks;
                 if (!_checkFirstPull && !_syncConflict && _syncRevision != null && stamp <= Settings.SyncStamp) return false;
-                byte[] remote = ReadBounded(f, MaxTemplatesFile);
+                byte[] remote = ReadSync(f, Settings.SyncPassword);
                 var revision = SyncHash(remote);
                 if (!_syncConflict && _syncRevision != null && _syncRevision.SequenceEqual(revision))
                 {
@@ -1145,6 +1185,7 @@ namespace ClclModerno
         /// <summary>Mescla os modelos. O fechamento das configurações agenda a gravação na fila normal.</summary>
         public void StartSync()
         {
+            _syncCache = null;
             _syncRevision = null;
             _checkFirstPull = false;
             _syncMerging = true;
@@ -1154,7 +1195,7 @@ namespace ClclModerno
             {
                 if (!File.Exists(f)) return;
                 long stamp = File.GetLastWriteTimeUtc(f).Ticks;
-                byte[] remote = ReadBounded(f, MaxTemplatesFile);
+                byte[] remote = ReadSync(f, Settings.SyncPassword);
                 LoadTemplatesFromDoc(SyncDocument(remote), true);
                 _syncRevision = SyncHash(remote);
                 // Não recarregar o mesmo XML enquanto a mesclagem aguarda a fila.
@@ -1171,7 +1212,9 @@ namespace ClclModerno
 
         internal Action PrepareBackupExport(string file, string password, Settings settings = null)
         {
-            string cfgText = SettingsText(settings);
+            var exportSettings = (settings ?? Settings).Copy();
+            if (!string.IsNullOrEmpty(exportSettings.SyncPassword)) exportSettings.SyncFolder = "";
+            string cfgText = SettingsText(exportSettings);
             string tplText;
             using (var sw = new StringWriter())
             {
@@ -1280,7 +1323,8 @@ namespace ClclModerno
             if (cfgNode != null && !string.IsNullOrWhiteSpace(cfgNode.InnerText))
             {
                 Directory.CreateDirectory(Dir);
-                SafeWrite(P("config.ini"), Encoding.UTF8.GetBytes(cfgNode.InnerText));
+                SafeWrite(P("config.ini"), ProtectBounded(Encoding.UTF8.GetBytes(cfgNode.InnerText), MaxConfigBytes + 4096));
+                Settings.SyncPassword = "";
                 LoadSettings();
             }
 
