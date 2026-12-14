@@ -1,6 +1,11 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.148
+--------------
+• Proteção adicional para cópias sensíveis, avisos de privacidade nas capturas e recuperação de modelos locais.
+• Validação de pastas de rede, restauração de backups e verificação independente do instalador.
+
 Versão 1.0.147
 --------------
 • Proteção local de modelos e configurações pela conta do Windows. Backup com senha obrigatória e sincronização com senha opcional.
