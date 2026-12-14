@@ -1165,6 +1165,9 @@ namespace ClclModerno
                     return false;
                 }
                 var doc = SyncDocument(remote);
+                // Keep one encrypted recovery copy before applying a remote change.
+                if (Templates.Count != 0 || Folders.Count != 0)
+                    SafeWrite(P("modelos-antes-sync.dat"), ProtectBounded(SyncBytes(Folders, Templates), MaxTemplatesFile + 4096));
                 _checkFirstPull = false;
                 // Merge only while local changes await publication. Normal pulls must propagate deletions.
                 if (!_syncConflict && !_syncMerging)
@@ -1180,6 +1183,14 @@ namespace ClclModerno
                 return true;
             }
             catch { return false; }
+        }
+
+        internal void RestoreBeforeSync()
+        {
+            var protectedXml = ReadBounded(P("modelos-antes-sync.dat"), MaxTemplatesFile + 4096);
+            if (protectedXml.Length < 4 || BitConverter.ToInt32(protectedXml, 0) != MagicEncrypted) throw new InvalidDataException();
+            var doc = SyncDocument(Unprotect(protectedXml));
+            LoadTemplatesFromDoc(doc, true);
         }
 
         /// <summary>Mescla os modelos. O fechamento das configurações agenda a gravação na fila normal.</summary>
@@ -1292,6 +1303,16 @@ namespace ClclModerno
             return doc;
         }
 
+        // Imported preferences must never choose a new output destination or a local key.
+        internal static string RestoredPreferences(string ini)
+        {
+            var blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+                "LocalSyncKey", "SyncFolder", "SyncStamp", "CaptureFolder", "SnipAutoSave", "ProtectSecrets"
+            };
+            var safe = ini.Split('\n').Where(line => !blocked.Contains(line.Split('=')[0].Trim())).ToArray();
+            return string.Join("\n", safe) + "\r\nSyncFolder=\r\nCaptureFolder=\r\nSyncStamp=0\r\nSnipAutoSave=0\r\nProtectSecrets=1\r\n";
+        }
+
         internal int ImportBackup(System.Xml.XmlDocument doc)
         {
             var cfgNode = doc.SelectSingleNode("/clipora-backup/config");
@@ -1323,8 +1344,11 @@ namespace ClclModerno
             if (cfgNode != null && !string.IsNullOrWhiteSpace(cfgNode.InnerText))
             {
                 Directory.CreateDirectory(Dir);
-                SafeWrite(P("config.ini"), ProtectBounded(Encoding.UTF8.GetBytes(cfgNode.InnerText), MaxConfigBytes + 4096));
+                SafeWrite(P("config.ini"), ProtectBounded(Encoding.UTF8.GetBytes(RestoredPreferences(cfgNode.InnerText)), MaxConfigBytes + 4096));
                 Settings.SyncPassword = "";
+                Settings.SyncFolder = Settings.CaptureFolder = "";
+                Settings.SnipAutoSave = false;
+                Settings.ProtectSecrets = true;
                 LoadSettings();
             }
 

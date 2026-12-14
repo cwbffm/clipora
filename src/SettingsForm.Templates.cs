@@ -6,6 +6,19 @@ namespace ClclModerno
 {
     internal partial class SettingsForm
     {
+        bool CheckDestination(string path)
+        {
+            if (Store.SafeLocalDir(path).Length > 0 && System.IO.Directory.Exists(path)) return true;
+            DarkDialog.Confirm(DlgOwner, I18n.T("Pasta indisponível. Para rede, use uma unidade mapeada."), true);
+            return false;
+        }
+
+        bool ConfirmCaptureFolder(string path)
+        {
+            return CheckDestination(path) && DarkDialog.Confirm(DlgOwner,
+                I18n.T("Imagens sem criptografia. Quem acessa esta pasta poderá vê-las. Continuar?") + Environment.NewLine + path);
+        }
+
         void BuildTemplatesPage(Settings s)
         {
             var pg = _pages[4];
@@ -42,6 +55,8 @@ namespace ClclModerno
                     {
                         try
                         {
+                            if (!DarkDialog.Confirm(DlgOwner, I18n.T("Importar modelos…") + Environment.NewLine +
+                                System.IO.Path.GetFileName(d.FileName) + " · " + new System.IO.FileInfo(d.FileName).Length + " bytes")) return;
                             bool clcl = string.Equals(System.IO.Path.GetExtension(d.FileName), ".dat", StringComparison.OrdinalIgnoreCase);
                             int skipped = 0;
                             int n = clcl ? _store.ImportClclTemplates(d.FileName, out skipped) : _store.ImportTemplates(d.FileName);
@@ -70,12 +85,32 @@ namespace ClclModerno
             _syncFolder = s.SyncFolder ?? "";
             _syncPassword = s.SyncPassword;
             int syncStart = transfer.Bottom + Theme.S(8);
-            var sync = SettingsCard(pg, syncStart, Theme.S(352));
+            var sync = SettingsCard(pg, syncStart, Theme.S(370));
             IllustratedHeading(sync, "Sincronização", 12);
             sync.Paint += (sender, e) => PaintTemplateSample(e.Graphics, sync.Width, true);
             var syncTitle = CardLabel(sync, "Pasta de sincronização", 203);
             var syncL = MakeLabel(_syncFolder.Length > 0 ? _syncFolder : I18n.T("(desligado)"), Theme.Small, "desktopCardSub");
             syncL.AutoEllipsis = true;
+            Func<string> folderStatus = () => {
+                if (string.IsNullOrEmpty(_syncFolder)) return I18n.T("(desligado)");
+                string status = string.IsNullOrEmpty(_syncPassword) ? "XML" : "AES";
+                if (!string.IsNullOrEmpty(_syncPassword) && System.IO.File.Exists(System.IO.Path.Combine(_syncFolder, Store.SyncFileName)))
+                    status += " + XML";
+                return status + " · " + _syncFolder;
+            };
+            syncL.Text = folderStatus();
+            var recover = new DarkButton { Text = I18n.T("Recuperar modelos locais") };
+            recover.Enabled = System.IO.File.Exists(System.IO.Path.Combine(_store.Dir, "modelos-antes-sync.dat"));
+            recover.Click += (o, e) => {
+                if (!DarkDialog.Confirm(DlgOwner, I18n.T("Mesclar modelos anteriores sem apagar os atuais?"))) return;
+                try {
+                    _store.RestoreBeforeSync();
+                    TemplatesImported = true;
+                    refreshTemplateCount();
+                    DarkDialog.Confirm(DlgOwner, I18n.T("Modelos recuperados."), true);
+                } catch { DarkDialog.Confirm(DlgOwner, I18n.T("Senha incorreta ou arquivo inválido."), true); }
+            };
+            _rebindLang.Add(() => { recover.Text = I18n.T("Recuperar modelos locais"); syncL.Text = folderStatus(); });
             var pickSync = new DarkButton { Text = I18n.T("Escolher pasta…"), Glyph = Theme.GFolder };
             var offSync = new DarkButton { Text = I18n.T("Desligar") };
             var backup = new DarkButton { Text = I18n.T("Exportar backup…") };
@@ -88,8 +123,11 @@ namespace ClclModerno
                 using (var d = new FolderBrowserDialog { Description = I18n.T("Sincronizar modelos com uma pasta"), SelectedPath = _syncFolder })
                     if (d.ShowDialog(DlgOwner) == DialogResult.OK)
                     {
-                        string key = DarkDialog.Prompt(DlgOwner, I18n.T("Sincronizar modelos com uma pasta"), I18n.T("Senha de sincronização (opcional)"), "", true);
+                        if (!CheckDestination(d.SelectedPath)) return;
+                        string key = DarkDialog.Prompt(DlgOwner, I18n.T("Sincronizar modelos com uma pasta"), I18n.T("Senha de sincronização (recomendado)"), "", true);
                         if (key == null) return;
+                        if (key.Length == 0 && System.IO.File.Exists(System.IO.Path.Combine(d.SelectedPath, Store.SyncName("encrypted"))))
+                        { DarkDialog.Confirm(DlgOwner, I18n.T("Senha obrigatória."), true); return; }
                         if (key.Length == 0)
                         {
                             if (!DarkDialog.Confirm(DlgOwner, I18n.T("Os modelos são gravados sem criptografia. Pessoas com acesso à pasta poderão ler o conteúdo. Ativar sincronização?"))) return;
@@ -109,20 +147,21 @@ namespace ClclModerno
                         }
                         _syncPassword = key;
                         _syncFolder = d.SelectedPath;
-                        syncL.Text = _syncFolder;
+                        syncL.Text = folderStatus();
                         SyncChanged = true;
                     }
             };
             offSync.Click += (o, e) => { _syncPassword = ""; _syncFolder = ""; syncL.Text = I18n.T("(desligado)"); SyncChanged = true; };
             backup.Click += (o, e) => _doExportBackup();
             pickSync.AccentOutline = true;
-            sync.Controls.AddRange(new Control[] { syncL, pickSync, offSync });
+            sync.Controls.AddRange(new Control[] { syncL, pickSync, offSync, recover });
             Action arrangeSync = () =>
             {
                 int pad = Theme.S(14), gap = Theme.S(9), width = Math.Max(1, sync.Width - pad * 2);
                 int offWidth = Math.Min(Theme.S(108), width / 3);
                 syncL.SetBounds(pad, syncTitle.Bottom + Theme.S(4), width, Theme.S(27));
                 pickSync.SetBounds(pad, Theme.S(271), Math.Max(1, width - offWidth - gap), Theme.S(38));
+                recover.SetBounds(pad, Theme.S(316), width, Theme.S(38));
                 offSync.SetBounds(pickSync.Right + gap, Theme.S(271), offWidth, Theme.S(38));
             };
             sync.SizeChanged += (sender, e) => arrangeSync();

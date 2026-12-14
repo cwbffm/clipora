@@ -113,7 +113,7 @@ namespace ClclModerno
                 using (var d = new OpenFileDialog { Filter = I18n.T("Backup do Clipora") + "|*.clipora;*.xml|" + I18n.T("Todos os arquivos") + "|*.*" })
                     if (d.ShowDialog(DlgOwner) == DialogResult.OK)
                     {
-                        if (!DarkDialog.Confirm(DlgOwner, I18n.T("Restaurar este backup? Suas configurações e modelos atuais serão substituídos."))) return;
+
                         try
                         {
                             string password = null;
@@ -125,6 +125,10 @@ namespace ClclModerno
                             backupBusy(true);
                             var document = await System.Threading.Tasks.Task.Run(() => Store.ReadBackup(d.FileName, password));
                             if (IsDisposed) return;
+                            backupBusy(false);
+                            if (!DarkDialog.Confirm(DlgOwner, I18n.T("Restaurar este backup? Suas configurações e modelos atuais serão substituídos.") +
+                                Environment.NewLine + System.IO.Path.GetFileName(d.FileName) + Environment.NewLine +
+                                I18n.T("Sincronização e captura automática serão desligadas."))) return;
                             int n = _store.ImportBackup(document);
                             TemplatesImported = true;
                             BackupRestored = true;

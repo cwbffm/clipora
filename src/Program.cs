@@ -253,6 +253,25 @@ namespace ClclModerno
                         new ClipItem { ImagePng = new byte[] { 1, 2, 3 } }.FullImage() == null);
 
                 TestProtectedHistory(Path.Combine(tempDir, "protected"), check);
+                var protectedData = new System.Windows.Forms.DataObject();
+                App.ExcludeProtectedCopy(protectedData);
+                check("Cópia protegida sem nuvem e histórico do Windows",
+                    protectedData.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing") &&
+                    new[] { "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard" }.All(k =>
+                        BitConverter.ToInt32(((MemoryStream)protectedData.GetData(k)).ToArray(), 0) == 0));
+                string safeIni = Store.RestoredPreferences("SyncFolder=Z:\\remote\nCaptureFolder=C:\\remote\nLocalSyncKey=marker\nSnipAutoSave=1\nProtectSecrets=0\nMaxItems=20");
+                check("Restauração não ativa destinos ou desliga proteção", !safeIni.Contains("remote") && !safeIni.Contains("marker") &&
+                    !safeIni.Contains("SnipAutoSave=1") && !safeIni.Contains("ProtectSecrets=0") && safeIni.Contains("MaxItems=20"));
+                check("Pasta de rede requer caminho mapeado", Store.SafeLocalDir(@"\\server\share") == "" && Store.SafeLocalDir(@"Z:\models") != "");
+                var prev = new Store(Path.Combine(tempDir,"previous"));
+                prev.Settings.SyncFolder = Path.Combine(prev.Dir,"remote");
+                Directory.CreateDirectory(prev.Settings.SyncFolder);
+                prev.Templates.Add(new Template { Name = "old", Text = "private-old" });
+                File.WriteAllText(prev.SyncFile, "<clipora><modelo nome=\"new\">new</modelo></clipora>");
+                check("Atualização da pasta", prev.PullSync() && prev.Templates.Count == 1 && prev.Templates[0].Text == "new");
+                prev.RestoreBeforeSync();
+                check("Recuperação cifrada de modelos", prev.Templates.Count == 2 && prev.Templates.Any(t => t.Text == "private-old")
+                    && !File.ReadAllText(Path.Combine(prev.Dir,"modelos-antes-sync.dat")).Contains("private-old"));
                 var privateDir = Path.Combine(tempDir, "private-test");
                 var secure = new Store(privateDir);
                 var modelFile = Path.Combine(privateDir, "modelos.dat");

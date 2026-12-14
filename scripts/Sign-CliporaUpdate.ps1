@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Installer,
-    [Parameter(Mandatory)][Security.Cryptography.RSA]$SigningKey
+    [Parameter(Mandatory)][Security.Cryptography.RSA]$SigningKey,
+    [string]$PublicKey
 )
 $ErrorActionPreference = 'Stop'
 $file = Get-Item -LiteralPath $Installer
@@ -19,7 +20,13 @@ try {
     $manifest = [Text.Encoding]::ASCII.GetBytes("Clipora update v1`n$version`n$hash`n")
     $signature = $SigningKey.SignData($manifest, [Security.Cryptography.HashAlgorithmName]::SHA256,
         [Security.Cryptography.RSASignaturePadding]::Pkcs1)
-    [IO.File]::WriteAllBytes($file.FullName + '.sig', $signature)
+    if (!$PublicKey) { $PublicKey = Join-Path $PSScriptRoot 'update-public.xml' }
+    $pending = [IO.Path]::GetTempFileName()
+    try {
+        [IO.File]::WriteAllBytes($pending, $signature)
+        & "$PSScriptRoot\Verify-CliporaInstaller.ps1" -Installer $file.FullName -Signature $pending -PublicKey $PublicKey
+        [IO.File]::WriteAllBytes($file.FullName + '.sig', $signature)
+    } finally { [IO.File]::Delete($pending) }
 } finally {
     $stream.Dispose()
 }

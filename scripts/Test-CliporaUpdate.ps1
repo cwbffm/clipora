@@ -54,9 +54,10 @@ try {
     $check = $new.GetMethod('VerifyPackageSignature',[Reflection.BindingFlags]'NonPublic,Static')
     Assert-Rejected { $check.Invoke($null,$argsForCheck) } 'ausente'
     $sign = "$PSScriptRoot\Sign-CliporaUpdate.ps1"
-    & $sign -Installer $installer -SigningKey $other
+    Assert-Rejected { & $sign -Installer $installer -SigningKey $other -PublicKey .\public.xml } 'Invalid signature'
+    [IO.File]::WriteAllBytes($sig,$other.SignData($new.GetMethod('ReleaseManifest',[Reflection.BindingFlags]'NonPublic,Static').Invoke($null,@([version]'1.0.147',$hash)),'SHA256'))
     Assert-Rejected { $check.Invoke($null,$argsForCheck) } 'inv'
-    & $sign -Installer $installer -SigningKey $key
+    & $sign -Installer $installer -SigningKey $key -PublicKey .\public.xml
     $check.Invoke($null,$argsForCheck)
     Assert-Rejected { $check.Invoke($null,@($sig,[version]'1.0.148',$hash)) } 'inv'
     [IO.File]::AppendAllText($installer,'x')

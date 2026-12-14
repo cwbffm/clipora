@@ -1,5 +1,6 @@
 # Binários compilados e saídas de instalador (publicados na aba Releases)
 Clipora.exe
+/Clipora-Development.exe
 Output/
 dist/
 publish/

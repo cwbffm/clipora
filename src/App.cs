@@ -935,6 +935,13 @@ namespace ClclModerno
                 && text.Contains(current);
         }
 
+        internal static void ExcludeProtectedCopy(DataObject data)
+        {
+            data.SetData("CanIncludeInClipboardHistory", false, new MemoryStream(new byte[4]));
+            data.SetData("CanUploadToCloudClipboard", false, new MemoryStream(new byte[4]));
+            data.SetData("ExcludeClipboardContentFromMonitorProcessing", false, new MemoryStream(new byte[4]));
+        }
+
         void SetClipboard(DataObject data, string key, ClipItem source = null)
         {
             if (source == null && _protectedCopy != null && data.ContainsText())
@@ -952,6 +959,7 @@ namespace ClclModerno
             if (source != null && !source.CanCopy(DateTime.Now)) throw new InvalidOperationException(I18n.T("Conteúdo oculto"));
             _ignoreKey = key;
             _ignoreUntil = DateTime.Now.AddSeconds(2);
+            if (source != null && source.Sensitive) ExcludeProtectedCopy(data);
             Clipboard.SetDataObject(data, true, 8, 60);
             TrackCopy(Native.GetClipboardSequenceNumber(), source);
         }

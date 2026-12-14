@@ -55,7 +55,10 @@ namespace ClclModerno
             _snipSave.Checked = s.SnipAutoSave;
             Action summarize = () => heroSnip.Set(I18n.F("Atalho: {0}", Settings.HotkeyToText(_snipKey.Mods, _snipKey.Key)),
                 heroSnip.DescText, I18n.F("Salvamento automático: {0}", I18n.T(_snipSave.Checked ? "Ligado" : "Desligado")));
-            _snipSave.CheckedChanged += (sender, e) => summarize();
+            _snipSave.CheckedChanged += (sender, e) => {
+                if (_snipSave.Checked && !ConfirmCaptureFolder(_snipFolder)) _snipSave.Checked = false;
+                summarize();
+            };
             _snipKey.ValueChanged += (sender, e) => summarize();
             _rebindLang.Add(summarize);
             summarize();
@@ -69,7 +72,7 @@ namespace ClclModerno
             sfb.Click += (o, e) =>
             {
                 using (var d = new FolderBrowserDialog { SelectedPath = _snipFolder, Description = I18n.T("Captura de tela") })
-                    if (d.ShowDialog(DlgOwner) == DialogResult.OK) { _snipFolder = d.SelectedPath; sfl.Text = _snipFolder; }
+                    if (d.ShowDialog(DlgOwner) == DialogResult.OK && CheckDestination(d.SelectedPath) && (!_snipSave.Checked || ConfirmCaptureFolder(d.SelectedPath))) { _snipFolder = d.SelectedPath; sfl.Text = _snipFolder; }
             };
             captureFolder.Controls.AddRange(new Control[] { sfl, sfb });
             Action placeFolder = () =>
