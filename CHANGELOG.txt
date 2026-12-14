@@ -1,6 +1,12 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.146
+--------------
+• Prévia local com chave de teste. Não distribuir.
+• O conteúdo protegido fica fora da busca mesmo quando visível.
+• A sincronização preserva alterações locais e remotas nos modelos.
+
 Versão 1.0.145
 --------------
 • O OCR do Print Screen amplia textos pequenos, preserva as proporções e tenta outra leitura com contraste reforçado.
