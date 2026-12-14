@@ -165,14 +165,14 @@ namespace ClclModerno
                 uint pid; Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out pid);
                 return pid != myPid; // não expande dentro do próprio CLCL
             };
-            if (_store.PullSync()) ScheduleSave();
+            Delay(100, RequestSync);
             RefreshTemplateFeatures();
             _popup.DataChanged += RefreshTemplateFeatures;
             if (_store.Settings.StartWithWindows) ApplyStartup(); // atualiza a entrada (nome novo / caminho)
             _prevRestore.Tick += (s, e) => EndPreviousCycle();
             _secretTimer.Tick += (s, e) => ExpireSecrets();
             _secretTimer.Start();
-            _syncTimer.Tick += (s, e) => { if (_store.PullSync()) { RefreshTemplateFeatures(); _popup.RefreshData(); ScheduleSave(); } };
+            _syncTimer.Tick += (s, e) => RequestSync();
             _syncTimer.Start();
             _updateTimer.Tick += (sender, args) => CheckAutomaticUpdate();
             _updateTimer.Start();
@@ -649,7 +649,7 @@ namespace ClclModerno
         {
             var fg = Native.GetForegroundWindow();
             if (fromHotkey && !forceWindow && _store.Settings.QuickMenu) { OpenQuickMenu(fg); return; }
-            if (!_popup.Visible && _store.PullSync()) { RefreshTemplateFeatures(); ScheduleSave(); }
+            if (!_popup.Visible) RequestSync();
             if (forceWindow && !fromHotkey)
             {
                 // veio do menu compacto: abre a janela completa sem perder o programa de destino
@@ -1330,6 +1330,25 @@ namespace ClclModerno
         void Warn(string text) { _tray.ShowBalloonTip(5000, "Clipora", text, ToolTipIcon.Warning); }
 
         // ---------------- Salvar / sair ----------------
+        bool _pulling;
+        async void RequestSync()
+        {
+            if (_pulling || _exiting || _settingsOpen || _store.SyncFile == null ||
+                _saveTimer.Enabled || (_historyWrite != null && !_historyWrite.IsCompleted)) return;
+            _pulling = true;
+            try
+            {
+                var read = _store.PreparePull();
+                var apply = await System.Threading.Tasks.Task.Run(() => { lock (_prefLock) return read(); });
+                if (_exiting || _settingsOpen || apply == null || _saveTimer.Enabled ||
+                    (_historyWrite != null && !_historyWrite.IsCompleted) || !apply()) return;
+                RefreshTemplateFeatures();
+                _popup.RefreshData();
+                ScheduleSave();
+            }
+            finally { _pulling = false; }
+        }
+
         void ScheduleSave() { _saveTimer.Stop(); _saveTimer.Start(); }
 
         System.Threading.Tasks.Task _historyWrite;

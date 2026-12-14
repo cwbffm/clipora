@@ -997,10 +997,9 @@ namespace ClclModerno
             if (stamp > 0) Settings.SyncStamp = stamp;
         }
 
-        public Func<long> PrepareTemplatesSave()
+        List<Template> CopyTemplates()
         {
-            var folders = new List<string>(Folders);
-            var templates = Templates.Select(t => new Template
+            return Templates.Select(t => new Template
             {
                 Name = t.Name ?? "",
                 Text = t.Text ?? "",
@@ -1009,6 +1008,12 @@ namespace ClclModerno
                 HotMods = t.HotMods,
                 HotKey = t.HotKey
             }).ToList();
+        }
+
+        public Func<long> PrepareTemplatesSave()
+        {
+            var folders = new List<string>(Folders);
+            var templates = CopyTemplates();
             string syncFolder = Settings.SyncFolder;
             var revision = _syncRevision;
             string password = Settings.SyncPassword;
@@ -1136,53 +1141,72 @@ namespace ClclModerno
         /// <summary>Se outro PC atualizou o arquivo da pasta de sincronização, carrega os modelos de lá.</summary>
         public bool PullSync()
         {
-            var pulling = PerfProbe.Start();
-            try { return PullSyncCore(); }
-            finally { if (pulling != null) PerfProbe.Record("pull", pulling.ElapsedMilliseconds); }
+            var apply = PreparePull()();
+            return apply != null && apply();
         }
 
-        bool PullSyncCore()
+        // Snapshot on the UI thread. The worker only reads the snapshot and files.
+        internal Func<Func<bool>> PreparePull()
         {
             var f = SyncFile;
-            if (f == null) return false;
-            if (!File.Exists(f))
+            if (f == null) return () => null;
+            var folder = Settings.SyncFolder;
+            var password = Settings.SyncPassword;
+            var stampBefore = Settings.SyncStamp;
+            var baseline = _syncRevision;
+            bool first = _checkFirstPull, conflict = _syncConflict, merging = _syncMerging;
+            var folders = new List<string>(Folders);
+            var templates = CopyTemplates();
+            Func<bool> unchanged = () => Settings.SyncFolder == folder && Settings.SyncPassword == password &&
+                Settings.SyncStamp == stampBefore && _syncRevision == baseline && _checkFirstPull == first &&
+                _syncConflict == conflict && _syncMerging == merging && folders.SequenceEqual(Folders) &&
+                templates.Count == Templates.Count && templates.Zip(Templates, (x, y) =>
+                    x.Name == (y.Name ?? "") && x.Folder == (y.Folder ?? "") && x.Text == (y.Text ?? "") &&
+                    x.Abbrev == (y.Abbrev ?? "") && x.HotMods == y.HotMods && x.HotKey == y.HotKey).All(same => same);
+            return () =>
             {
-                if (!string.IsNullOrEmpty(Settings.SyncPassword)) return false;
-                var oldF = Path.Combine(Settings.SyncFolder, "CLCL-Moderno-modelos.xml"); // nome antigo
-                try { if (File.Exists(oldF)) File.Copy(oldF, f); } catch { }
-                if (!File.Exists(f)) return false;
-            }
-            try
-            {
-                long stamp = File.GetLastWriteTimeUtc(f).Ticks;
-                if (!_checkFirstPull && !_syncConflict && _syncRevision != null && stamp <= Settings.SyncStamp) return false;
-                byte[] remote = ReadSync(f, Settings.SyncPassword);
-                var revision = SyncHash(remote);
-                if (!_syncConflict && _syncRevision != null && _syncRevision.SequenceEqual(revision))
+                var pulling = PerfProbe.Start();
+                try
                 {
-                    _checkFirstPull = false;
-                    Settings.SyncStamp = stamp;
-                    return false;
+                    if (!File.Exists(f))
+                    {
+                        if (!string.IsNullOrEmpty(password)) return null;
+                        var legacy = Path.Combine(folder, "CLCL-Moderno-modelos.xml");
+                        if (!File.Exists(legacy)) return null;
+                        File.Copy(legacy, f);
+                    }
+                    long stamp = File.GetLastWriteTimeUtc(f).Ticks;
+                    if (!first && !conflict && baseline != null && stamp <= stampBefore) return null;
+                    var remote = ReadSync(f, password);
+                    var revision = SyncHash(remote);
+                    if (!conflict && baseline != null && baseline.SequenceEqual(revision))
+                        return () => {
+                            if (unchanged()) { _checkFirstPull = false; Settings.SyncStamp = stamp; }
+                            return false;
+                        };
+                    var doc = SyncDocument(remote);
+                    bool import = !conflict || !File.Exists(SyncPendingFile) ||
+                        !ReadBounded(SyncPendingFile, 32).SequenceEqual(revision);
+                    if (templates.Count != 0 || folders.Count != 0)
+                        SafeWrite(P("modelos-antes-sync.dat"), ProtectBounded(SyncBytes(folders, templates), MaxTemplatesFile + 4096));
+                    return () =>
+                    {
+                        if (!unchanged()) return false;
+                        _checkFirstPull = false;
+                        if (!conflict && !merging)
+                        {
+                            Templates = new List<Template>();
+                            Folders = new List<string>();
+                        }
+                        if (import) LoadTemplatesFromDoc(doc, true);
+                        _syncRevision = revision;
+                        Settings.SyncStamp = stamp;
+                        return true;
+                    };
                 }
-                var doc = SyncDocument(remote);
-                // Keep one encrypted recovery copy before applying a remote change.
-                if (Templates.Count != 0 || Folders.Count != 0)
-                    SafeWrite(P("modelos-antes-sync.dat"), ProtectBounded(SyncBytes(Folders, Templates), MaxTemplatesFile + 4096));
-                _checkFirstPull = false;
-                // Merge only while local changes await publication. Normal pulls must propagate deletions.
-                if (!_syncConflict && !_syncMerging)
-                {
-                    Templates = new List<Template>();
-                    Folders = new List<string>();
-                }
-                if (!_syncConflict || !File.Exists(SyncPendingFile)
-                    || !ReadBounded(SyncPendingFile, 32).SequenceEqual(revision))
-                    LoadTemplatesFromDoc(doc, true);
-                _syncRevision = revision;
-                Settings.SyncStamp = stamp;
-                return true;
-            }
-            catch { return false; }
+                catch { return null; }
+                finally { if (pulling != null) PerfProbe.Record("pull", pulling.ElapsedMilliseconds); }
+            };
         }
 
         internal void RestoreBeforeSync()

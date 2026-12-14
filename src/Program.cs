@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.148.0")]
-[assembly: AssemblyFileVersion("1.0.148.0")]
+[assembly: AssemblyVersion("1.0.149.0")]
+[assembly: AssemblyFileVersion("1.0.149.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -263,11 +263,24 @@ namespace ClclModerno
                 check("Restauração não ativa destinos ou desliga proteção", !safeIni.Contains("remote") && !safeIni.Contains("marker") &&
                     !safeIni.Contains("SnipAutoSave=1") && !safeIni.Contains("ProtectSecrets=0") && safeIni.Contains("MaxItems=20"));
                 check("Pasta de rede requer caminho mapeado", Store.SafeLocalDir(@"\\server\share") == "" && Store.SafeLocalDir(@"Z:\models") != "");
+                var captures = Path.Combine(tempDir, "new-captures");
+                check("Criar pasta de capturas", SettingsForm.EnsureCaptureFolder(captures) &&
+                    Directory.Exists(captures) && SettingsForm.EnsureCaptureFolder(captures));
+                check("Recusar destino inválido", !SettingsForm.EnsureCaptureFolder("") &&
+                    !SettingsForm.EnsureCaptureFolder(Path.Combine(captures, "..", "bad")));
                 var prev = new Store(Path.Combine(tempDir,"previous"));
                 prev.Settings.SyncFolder = Path.Combine(prev.Dir,"remote");
                 Directory.CreateDirectory(prev.Settings.SyncFolder);
                 prev.Templates.Add(new Template { Name = "old", Text = "private-old" });
                 File.WriteAllText(prev.SyncFile, "<clipora><modelo nome=\"new\">new</modelo></clipora>");
+                var pendingPull = System.Threading.Tasks.Task.Run(prev.PreparePull()).Result;
+                prev.Templates[0].Text = "edit";
+                check("Preservar edição durante sincronização", pendingPull != null && !pendingPull() && prev.Templates[0].Text == "edit");
+                prev.Templates[0].Text = "private-old";
+                var stalePull = prev.PreparePull()();
+                prev.Settings.SyncFolder = "";
+                check("Descartar leitura de outra pasta", stalePull != null && !stalePull());
+                prev.Settings.SyncFolder = Path.Combine(prev.Dir,"remote");
                 check("Atualização da pasta", prev.PullSync() && prev.Templates.Count == 1 && prev.Templates[0].Text == "new");
                 prev.RestoreBeforeSync();
                 check("Recuperação cifrada de modelos", prev.Templates.Count == 2 && prev.Templates.Any(t => t.Text == "private-old")

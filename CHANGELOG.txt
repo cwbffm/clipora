@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.149
+--------------
+• Capturas criam a pasta padrão após confirmação. A leitura de modelos sincronizados ocorre em segundo plano.
+
 Versão 1.0.148
 --------------
 • Proteção adicional para cópias sensíveis, avisos de privacidade nas capturas e recuperação de modelos locais.

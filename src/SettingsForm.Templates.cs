@@ -15,8 +15,20 @@ namespace ClclModerno
 
         bool ConfirmCaptureFolder(string path)
         {
-            return CheckDestination(path) && DarkDialog.Confirm(DlgOwner,
-                I18n.T("Imagens sem criptografia. Quem acessa esta pasta poderá vê-las. Continuar?") + Environment.NewLine + path);
+            bool isDefault = path == SnipService.DefaultFolder && Store.SafeLocalDir(path).Length > 0;
+            if (!isDefault && !CheckDestination(path)) return false;
+            if (!DarkDialog.Confirm(DlgOwner,
+                I18n.T("Imagens sem criptografia. Quem acessa esta pasta poderá vê-las. Continuar?") + Environment.NewLine + path)) return false;
+            if (isDefault && !EnsureCaptureFolder(path)) return CheckDestination(path);
+            return true;
+        }
+
+        internal static bool EnsureCaptureFolder(string path)
+        {
+            if (Store.SafeLocalDir(path).Length == 0) return false;
+            try { System.IO.Directory.CreateDirectory(path); return true; }
+            catch (System.IO.IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
         }
 
         void BuildTemplatesPage(Settings s)
