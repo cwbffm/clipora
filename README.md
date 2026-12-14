@@ -1,10 +1,34 @@
-# Clipora
+<p align="center">
+  <img src="docs/imagens/clipora.png" width="108" height="108" alt="Ícone do Clipora">
+</p>
 
-Gerenciador de área de transferência moderno + captura de tela com anotações e **OCR 100% offline** para **Windows 10 e 11** (.NET Framework 4.8, zero dependências externas, sem telemetria).
+<h1 align="center">Clipora</h1>
 
-## Baixar para Windows
+<p align="center">
+  <strong>Copie uma vez. Reutilize quando quiser.</strong><br>
+  Histórico da área de transferência, capturas de tela com anotações e OCR offline para Windows 10 e 11.
+</p>
 
-[Baixar o instalador do Clipora 1.0.143](https://github.com/cwbffm/clipora/releases/download/v1.0.143/Clipora-1.0.143-Setup.exe) · [Notas da versão](https://github.com/cwbffm/clipora/releases/tag/v1.0.143)
+<p align="center">
+  <a href="https://github.com/cwbffm/clipora/releases/latest"><img alt="Última versão" src="https://img.shields.io/github/v/release/cwbffm/clipora?label=vers%C3%A3o&amp;color=7957ff&amp;style=flat-square"></a>
+  <a href="https://github.com/cwbffm/clipora/releases"><img alt="Downloads no GitHub" src="https://img.shields.io/github/downloads/cwbffm/clipora/total?color=38a8ed&amp;style=flat-square"></a>
+  <img alt="OCR offline" src="https://img.shields.io/badge/OCR-offline-22a767?style=flat-square">
+  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-24b89a?style=flat-square"></a>
+  <img alt="Windows 10 e 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square">
+</p>
+
+<p align="center">
+  <strong><a href="https://github.com/cwbffm/clipora/releases/latest">⬇️ Baixar para Windows</a></strong> ·
+  <a href="#instalação">Instalação</a> ·
+  <a href="#recursos-principais">Recursos</a> ·
+  <a href="#clipora-em-uso">Ver imagens</a> ·
+  <a href="https://github.com/cwbffm/clipora/releases">Notas das versões</a> ·
+  <a href="https://github.com/cwbffm/clipora/issues">Relatar problema</a>
+</p>
+
+## Instalação
+
+Na [versão mais recente](https://github.com/cwbffm/clipora/releases/latest), baixe e execute o instalador cujo nome termina em **-Setup.exe**. O aplicativo requer o .NET Framework 4.8.
 
 O assistente permite escolher entre instalação no Windows e modo portátil. Após abrir o Clipora, pressione **Alt+C** para acessar o histórico ou **Print Screen** para iniciar uma captura.
 
