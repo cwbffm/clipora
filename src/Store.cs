@@ -471,7 +471,17 @@ namespace ClclModerno
             }
             try { RemoveDuplicates(); } catch (Exception ex) { CrashLog.Write("RemoveDuplicates", ex); }
             _syncConflict = File.Exists(SyncPendingFile);
-            try { LoadTemplates(); } catch (Exception ex) { CrashLog.Write("LoadTemplates", ex); }
+            try
+            {
+                LoadTemplates();
+                // Reconstruct the last local XML before edits. A timestamp alone cannot authorize replacement.
+                if (SyncFile != null && !_syncConflict && File.Exists(P("modelos.dat")))
+                {
+                    _syncRevision = SyncHash(SyncBytes(Folders, Templates));
+                    _checkFirstPull = true;
+                }
+            }
+            catch (Exception ex) { CrashLog.Write("LoadTemplates", ex); }
             if (!File.Exists(P("modelos.dat")) && Templates.Count == 0)
             {
                 EnsureFolder("Exemplos");
@@ -996,11 +1006,10 @@ namespace ClclModerno
             }).ToList();
             string syncFolder = Settings.SyncFolder;
             var revision = _syncRevision;
-            long stamp = Settings.SyncStamp;
-            return () => WriteTemplatesSnapshot(folders, templates, syncFolder, revision, stamp);
+            return () => WriteTemplatesSnapshot(folders, templates, syncFolder, revision);
         }
 
-        long WriteTemplatesSnapshot(List<string> folders, List<Template> templates, string syncFolder, byte[] revision, long stamp)
+        long WriteTemplatesSnapshot(List<string> folders, List<Template> templates, string syncFolder, byte[] revision)
         {
             var writing = PerfProbe.Start();
             using (var ms = new MemoryStream())
@@ -1022,7 +1031,7 @@ namespace ClclModerno
             if (writing != null) PerfProbe.Record("templates", writing.ElapsedMilliseconds);
             if (string.IsNullOrEmpty(syncFolder)) return 0;
             var syncing = PerfProbe.Start();
-            try { return WriteSync(folders, templates, syncFolder, revision, stamp); }
+            try { return WriteSync(folders, templates, syncFolder, revision); }
             catch
             {
                 // modelos.dat is durable. Keep it when the next pull sees a conflicting remote version.
@@ -1038,7 +1047,7 @@ namespace ClclModerno
         public string SyncFile { get { return string.IsNullOrEmpty(Settings.SyncFolder) ? null : Path.Combine(Settings.SyncFolder, SyncFileName); } }
 
         volatile byte[] _syncRevision;
-        volatile bool _syncConflict, _syncMerging;
+        volatile bool _syncConflict, _syncMerging, _checkFirstPull;
         string SyncPendingFile { get { return P("modelos.sync-pendente"); } }
 
         static byte[] SyncHash(byte[] data)
@@ -1058,26 +1067,25 @@ namespace ClclModerno
             return doc;
         }
 
-        long WriteSync(List<string> folders, List<Template> templates, string syncFolder, byte[] revision, long stamp)
+        static byte[] SyncBytes(List<string> folders, List<Template> templates)
         {
-            var f = Path.Combine(syncFolder, SyncFileName);
-            Directory.CreateDirectory(syncFolder);
-            byte[] output;
             using (var xml = new MemoryStream())
             {
                 BuildTemplatesXml(folders, templates).Save(xml);
-                output = xml.ToArray();
+                return xml.ToArray();
             }
+        }
+
+        long WriteSync(List<string> folders, List<Template> templates, string syncFolder, byte[] revision)
+        {
+            var f = Path.Combine(syncFolder, SyncFileName);
+            Directory.CreateDirectory(syncFolder);
+            byte[] output = SyncBytes(folders, templates);
             // Recheck on every retry, including in-place edits with an unchanged timestamp.
             SafeWrite(f, output, () =>
             {
                 var remote = ReadBounded(f, MaxTemplatesFile);
-                if (revision != null ? revision.SequenceEqual(SyncHash(remote)) :
-                    !_syncConflict && !_syncMerging && stamp == File.GetLastWriteTimeUtc(f).Ticks)
-                {
-                    if (revision == null) SyncDocument(remote);
-                    return;
-                }
+                if (revision != null && revision.SequenceEqual(SyncHash(remote))) return;
                 throw new IOException("Os modelos remotos mudaram durante a gravação.");
             });
             _syncRevision = SyncHash(output);
@@ -1107,10 +1115,17 @@ namespace ClclModerno
             try
             {
                 long stamp = File.GetLastWriteTimeUtc(f).Ticks;
-                if (!_syncConflict && stamp <= Settings.SyncStamp) return false;
+                if (!_checkFirstPull && !_syncConflict && _syncRevision != null && stamp <= Settings.SyncStamp) return false;
                 byte[] remote = ReadBounded(f, MaxTemplatesFile);
                 var revision = SyncHash(remote);
+                if (!_syncConflict && _syncRevision != null && _syncRevision.SequenceEqual(revision))
+                {
+                    _checkFirstPull = false;
+                    Settings.SyncStamp = stamp;
+                    return false;
+                }
                 var doc = SyncDocument(remote);
+                _checkFirstPull = false;
                 // Merge only while local changes await publication. Normal pulls must propagate deletions.
                 if (!_syncConflict && !_syncMerging)
                 {
@@ -1131,6 +1146,7 @@ namespace ClclModerno
         public void StartSync()
         {
             _syncRevision = null;
+            _checkFirstPull = false;
             _syncMerging = true;
             var f = SyncFile;
             if (f == null) return;

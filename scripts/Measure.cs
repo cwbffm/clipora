@@ -136,9 +136,50 @@ namespace ClclModerno
             }
         }
 
+        static bool TestSyncRestart(bool pullFirst, bool malformed)
+        {
+            var dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "restart-" + pullFirst + "-" + malformed);
+            var initial = new Store(dir);
+            initial.Settings.SyncFolder = Path.Combine(dir, "sync");
+            initial.Templates.Add(new Template { Name = "first", Text = "before" });
+            initial.SaveTemplates();
+            initial.SaveSettings();
+            var unchanged = new Store(dir);
+            unchanged.Load();
+            if (unchanged.PullSync()) return false;
+            unchanged.SaveTemplates();
+            unchanged.SaveSettings();
+            var stamp = File.GetLastWriteTimeUtc(initial.SyncFile);
+            var reopened = new Store(dir);
+            reopened.Load();
+            if (reopened.Settings.SyncStamp != stamp.Ticks) return false;
+            string changed = malformed ? "<clipora" : "<clipora versao='1'><modelo nome='elsewhere'>remote</modelo></clipora>";
+            File.WriteAllText(initial.SyncFile, changed);
+            File.SetLastWriteTimeUtc(initial.SyncFile, stamp);
+            if (pullFirst && reopened.PullSync() == malformed) return false;
+            reopened.Templates.Add(new Template { Name = "new", Text = "local" });
+            using (var queue = new App(reopened, true))
+            {
+                bool failed = queue.CheckPreferenceFailure();
+                if (failed != (malformed || !pullFirst)) return false;
+                if (failed && File.ReadAllText(initial.SyncFile) != changed) return false;
+            }
+            if (malformed) return true;
+            if (!pullFirst)
+            {
+                if (!reopened.PullSync()) return false;
+                reopened.SaveTemplates();
+            }
+            var xml = new System.Xml.XmlDocument();
+            xml.Load(initial.SyncFile);
+            return xml.DocumentElement.InnerText.Contains("remote") && xml.DocumentElement.InnerText.Contains("local");
+        }
+
         static bool TestSync()
         {
             CrashLog.Muted = true;
+            if (!TestSyncRestart(true, false) || !TestSyncRestart(false, false) || !TestSyncRestart(true, true)) return false;
+            Console.WriteLine("restart_same_timestamp=ok");
             var store = new Store(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "locks"));
             if (store.PrepareTemplatesSave()() != 0) return false;
             store.Settings.SyncFolder = Path.Combine(store.Dir, "sync");
