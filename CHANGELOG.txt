@@ -3,7 +3,7 @@ CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 
 Versão 1.0.146
 --------------
-• Prévia local com chave de teste. Não distribuir.
+• Atualizações com assinatura digital própria.
 • O conteúdo protegido fica fora da busca mesmo quando visível.
 • A sincronização preserva alterações locais e remotas nos modelos.
 
