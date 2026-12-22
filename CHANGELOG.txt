@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.152
+--------------
+• Primeira atualização entregue pelo próprio Clipora com a nova chave de assinatura.
+
 Versão 1.0.151
 --------------
 • Nova chave de assinatura das atualizações. Quem está na 1.0.150 ou anterior precisa instalar esta versão manualmente uma vez.
