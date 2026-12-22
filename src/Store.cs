@@ -196,7 +196,7 @@ namespace ClclModerno
                 bool found = false;
                 for (int i = 0; i < paths.Length; i++)
                 {
-                    if (!paths[i].StartsWith(@"\\", StringComparison.Ordinal))
+                    if (!Store.IsRemotePath(paths[i]))
                     {
                         try { if (Directory.Exists(paths[i])) { found = true; break; } } catch { }
                     }
@@ -293,7 +293,7 @@ namespace ClclModerno
                     return _searchCache;
                 _cacheName = Name; _cacheText = Text; _cacheFolder = Folder; _cacheAbbrev = Abbrev;
                 string raw = (Name ?? "") + " " + (Text ?? "") + " " + (Folder ?? "") + " " + (Abbrev ?? "");
-                _searchCache = EmojiData.Normalize(raw.Length > 4096 ? raw.Substring(0, 4096) : raw);
+                _searchCache = EmojiData.Normalize(raw.Length > 4096 ? raw.Substring(0, char.IsHighSurrogate(raw[4095]) ? 4095 : 4096) : raw);
                 return _searchCache;
             }
         }
@@ -596,11 +596,24 @@ namespace ClclModerno
             if (!themes4Saved) s.ThemePreset = Theme.DefaultPreset;
         }
 
+        // Resumo do conteúdo (antes da criptografia, que varia) já gravado nesta sessão.
+        volatile byte[] _savedConfig, _savedTemplates, _sentSync;
+        long _sentStamp;
+
+        static bool Unchanged(byte[] saved, byte[] hash, string path)
+        {
+            return saved != null && saved.SequenceEqual(hash) && File.Exists(path);
+        }
+
         public void SaveSettings()
         {
             if (_configBlocked) throw new InvalidDataException("config.ini");
             string local = SettingsText() + "LocalSyncKey=" + Convert.ToBase64String(Encoding.UTF8.GetBytes(Settings.SyncPassword ?? "")) + Environment.NewLine;
-            SafeWrite(P("config.ini"), ProtectBounded(Encoding.UTF8.GetBytes(local), MaxConfigBytes + 4096));
+            var plain = Encoding.UTF8.GetBytes(local);
+            var hash = SyncHash(plain);
+            if (Unchanged(_savedConfig, hash, P("config.ini"))) return;
+            SafeWrite(P("config.ini"), ProtectBounded(plain, MaxConfigBytes + 4096));
+            _savedConfig = hash;
         }
 
         /// <summary>As configurações no formato do config.ini (também usado para saber se algo mudou).</summary>
@@ -978,16 +991,17 @@ namespace ClclModerno
                 if (ver < 1 || ver > 3) throw new InvalidDataException("Versão de modelos incompatível.");
                 int nf = r.ReadInt32();
                 if (nf < 0 || nf > 50000) throw new InvalidDataException("Contagem de pastas inválida.");
-                for (int i = 0; i < nf; i++) EnsureFolder(r.ReadString());
+                for (int i = 0; i < nf; i++) AddFolder(r.ReadString());
                 int n = r.ReadInt32();
                 if (n < 0 || n > 100000) throw new InvalidDataException("Contagem de modelos inválida.");
                 for (int i = 0; i < n; i++)
                 {
                     var t = new Template { Name = r.ReadString(), Text = r.ReadString(), Folder = r.ReadString() };
                     if (ver >= 3) { t.Abbrev = r.ReadString(); t.HotMods = r.ReadInt32(); t.HotKey = r.ReadInt32(); }
-                    EnsureFolder(t.Folder);
+                    AddFolder(t.Folder);
                     Templates.Add(t);
                 }
+                SortFolders();
             }
         }
 
@@ -1038,7 +1052,13 @@ namespace ClclModerno
                     }
                 }
                 if (_templatesBlocked) throw new InvalidDataException("modelos.dat");
-                SafeWrite(P("modelos.dat"), ProtectBounded(ms.ToArray(), MaxTemplatesFile + 4096));
+                var plain = ms.ToArray();
+                var hash = SyncHash(plain);
+                if (!Unchanged(_savedTemplates, hash, P("modelos.dat")))
+                {
+                    SafeWrite(P("modelos.dat"), ProtectBounded(plain, MaxTemplatesFile + 4096));
+                    _savedTemplates = hash;
+                }
             }
             if (writing != null) PerfProbe.Record("templates", writing.ElapsedMilliseconds);
             if (string.IsNullOrEmpty(syncFolder)) return 0;
@@ -1115,6 +1135,15 @@ namespace ClclModerno
             var f = Path.Combine(syncFolder, SyncName(password));
             Directory.CreateDirectory(syncFolder);
             byte[] output = SyncBytes(folders, templates);
+            // Nada mudou desde o último envio desta sessão: não regrava (evita novo upload na nuvem a cada cópia).
+            var sent = _sentSync;
+            if (!_syncConflict && !_syncMerging && !_checkFirstPull && sent != null && revision != null &&
+                sent.SequenceEqual(revision) && sent.SequenceEqual(SyncHash(output)) && File.Exists(f))
+            {
+                // Só leitura: outro PC pode ter trocado o conteúdo sem mudar a data.
+                try { if (sent.SequenceEqual(SyncHash(ReadSync(f, password)))) return _sentStamp; }
+                catch (Exception) { } // segue pela gravação normal, que tenta de novo e avisa
+            }
             // Recheck on every retry, including in-place edits with an unchanged timestamp.
             if (output.Length > MaxTemplatesFile) throw new InvalidDataException("Sync");
             var payload = output;
@@ -1135,18 +1164,19 @@ namespace ClclModerno
             _syncRevision = SyncHash(output);
             if (_syncConflict || _syncMerging) File.Delete(SyncPendingFile);
             _syncConflict = _syncMerging = false;
-            return File.GetLastWriteTimeUtc(f).Ticks;
+            _sentSync = _syncRevision;
+            return _sentStamp = File.GetLastWriteTimeUtc(f).Ticks;
         }
 
         /// <summary>Se outro PC atualizou o arquivo da pasta de sincronização, carrega os modelos de lá.</summary>
         public bool PullSync()
         {
             var apply = PreparePull()();
-            return apply != null && apply();
+            return apply != null && apply(true);
         }
 
         // Snapshot on the UI thread. The worker only reads the snapshot and files.
-        internal Func<Func<bool>> PreparePull()
+        internal Func<Func<bool, bool>> PreparePull()
         {
             var f = SyncFile;
             if (f == null) return () => null;
@@ -1180,18 +1210,39 @@ namespace ClclModerno
                     var remote = ReadSync(f, password);
                     var revision = SyncHash(remote);
                     if (!conflict && baseline != null && baseline.SequenceEqual(revision))
-                        return () => {
-                            if (unchanged()) { _checkFirstPull = false; Settings.SyncStamp = stamp; }
+                        return accept => {
+                            if (accept && unchanged()) { _checkFirstPull = false; Settings.SyncStamp = stamp; }
                             return false;
                         };
                     var doc = SyncDocument(remote);
                     bool import = !conflict || !File.Exists(SyncPendingFile) ||
                         !ReadBounded(SyncPendingFile, 32).SequenceEqual(revision);
-                    if (templates.Count != 0 || folders.Count != 0)
-                        SafeWrite(P("modelos-antes-sync.dat"), ProtectBounded(SyncBytes(folders, templates), MaxTemplatesFile + 4096));
-                    return () =>
+                    // Stage encrypted bytes off the UI thread. Only a current pull may promote them.
+                    var backup = P("modelos-antes-sync.dat");
+                    string staged = null;
+                    if (import && (templates.Count != 0 || folders.Count != 0))
                     {
-                        if (!unchanged()) return false;
+                        staged = backup + "." + Guid.NewGuid().ToString("N") + ".pending";
+                        SafeWrite(staged, ProtectBounded(SyncBytes(folders, templates), MaxTemplatesFile + 4096));
+                    }
+                    return accept =>
+                    {
+                        try
+                        {
+                            if (!accept || !unchanged()) return false;
+                            if (staged != null)
+                            {
+                                if (File.Exists(backup)) ReplaceSavedFile(staged, backup);
+                                else File.Move(staged, backup);
+                                staged = null;
+                            }
+                        }
+                        catch (IOException) { return false; }
+                        catch (UnauthorizedAccessException) { return false; }
+                        finally
+                        {
+                            if (staged != null) { try { File.Delete(staged); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+                        }
                         _checkFirstPull = false;
                         if (!conflict && !merging)
                         {
@@ -1282,6 +1333,14 @@ namespace ClclModerno
             };
         }
 
+        /// <summary>Caminho de rede em qualquer grafia (\\x, //x, \/x): o Windows aceita todas como UNC.</summary>
+        internal const int MinSyncPassword = 12;
+
+        internal static bool IsRemotePath(string path)
+        {
+            return path != null && path.Length >= 2 && (path[0] == '\\' || path[0] == '/') && (path[1] == '\\' || path[1] == '/');
+        }
+
         /// <summary>Valida um caminho de pasta local (rejeita UNC, caminhos relativos e traversal "..").</summary>
         public static string SafeLocalDir(string path)
         {
@@ -1331,7 +1390,8 @@ namespace ClclModerno
         internal static string RestoredPreferences(string ini)
         {
             var blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
-                "LocalSyncKey", "SyncFolder", "SyncStamp", "CaptureFolder", "SnipAutoSave", "ProtectSecrets"
+                "LocalSyncKey", "SyncFolder", "SyncStamp", "CaptureFolder", "SnipAutoSave", "ProtectSecrets",
+                "WinPrtScnSaved", "WinPrtScnPrev" // valor do registro deste PC
             };
             var safe = ini.Split('\n').Where(line => !blocked.Contains(line.Split('=')[0].Trim())).ToArray();
             return string.Join("\n", safe) + "\r\nSyncFolder=\r\nCaptureFolder=\r\nSyncStamp=0\r\nSnipAutoSave=0\r\nProtectSecrets=1\r\n";
@@ -1369,6 +1429,7 @@ namespace ClclModerno
             {
                 Directory.CreateDirectory(Dir);
                 SafeWrite(P("config.ini"), ProtectBounded(Encoding.UTF8.GetBytes(RestoredPreferences(cfgNode.InnerText)), MaxConfigBytes + 4096));
+                _savedConfig = null;
                 Settings.SyncPassword = "";
                 Settings.SyncFolder = Settings.CaptureFolder = "";
                 Settings.SnipAutoSave = false;
@@ -1411,13 +1472,21 @@ namespace ClclModerno
 
         public void EnsureFolder(string path)
         {
+            if (AddFolder(path)) SortFolders();
+        }
+
+        void SortFolders() { Folders.Sort(StringComparer.CurrentCultureIgnoreCase); }
+
+        bool AddFolder(string path)
+        {
             path = CleanPath(path);
+            bool added = false;
             while (path.Length > 0)
             {
-                if (!Folders.Contains(path)) Folders.Add(path);
+                if (!Folders.Contains(path)) { Folders.Add(path); added = true; }
                 path = Parent(path);
             }
-            Folders.Sort(StringComparer.CurrentCultureIgnoreCase);
+            return added;
         }
 
         public List<string> ChildFolders(string folder)
@@ -1440,6 +1509,7 @@ namespace ClclModerno
                 if (IsUnder(t.Folder ?? "", oldPath)) t.Folder = newPath + t.Folder.Substring(oldPath.Length);
             Folders = Folders.Distinct().ToList();
             EnsureFolder(newPath);
+            Folders.Sort(StringComparer.CurrentCultureIgnoreCase);
         }
 
         public static bool IsInside(string path, string folder) { return IsUnder(path, folder); }
@@ -1493,16 +1563,22 @@ namespace ClclModerno
             var data = ClclDat.Read(file);
             skipped = data.Unsupported;
             int added = 0;
-            foreach (string folder in data.Folders) EnsureFolder(folder);
+            foreach (string folder in data.Folders) AddFolder(folder);
+            var known = new HashSet<Tuple<string, string, string>>(Templates.Select(x => Tuple.Create(x.Name, x.Folder, x.Text)));
             foreach (var template in data.Templates)
             {
-                if (Templates.Any(existing => existing.Name == template.Name && existing.Folder == template.Folder &&
-                    existing.Text == template.Text)) { skipped++; continue; }
-                EnsureFolder(template.Folder);
+                if (!known.Add(Tuple.Create(template.Name, template.Folder, template.Text))) { skipped++; continue; }
+                AddFolder(template.Folder);
                 Templates.Add(template);
                 added++;
             }
+            SortFolders();
             return added;
+        }
+
+        internal static void Disarm(IEnumerable<Template> templates)
+        {
+            foreach (var t in templates) { t.Abbrev = ""; t.HotMods = t.HotKey = 0; }
         }
 
         public int ImportTemplates(string file)
@@ -1526,20 +1602,24 @@ namespace ClclModerno
         {
             if (doc.DocumentElement == null) return 0;
             int n = 0;
+            // conjunto em vez de busca linear: milhares de modelos não custam mais tempo quadrático
+            Func<Template, Tuple<string, string, string, string, int, int>> identity = x => Tuple.Create(x.Name, x.Folder, x.Text,
+                preserveShortcuts ? x.Abbrev : "", preserveShortcuts ? x.HotKey : 0, preserveShortcuts ? x.HotMods : 0);
+            var known = new HashSet<Tuple<string, string, string, string, int, int>>(Templates.Select(identity));
             foreach (System.Xml.XmlElement e in doc.DocumentElement.ChildNodes.OfType<System.Xml.XmlElement>())
             {
-                if (e.Name == "pasta") EnsureFolder(e.GetAttribute("caminho"));
+                if (e.Name == "pasta") AddFolder(e.GetAttribute("caminho"));
                 else if (e.Name == "modelo")
                 {
                     var t = new Template { Name = e.GetAttribute("nome"), Folder = CleanPath(e.GetAttribute("pasta")), Text = e.InnerText, Abbrev = e.GetAttribute("abreviacao") };
                     int hm, hk;
                     if (int.TryParse(e.GetAttribute("atalhoMods"), out hm) && int.TryParse(e.GetAttribute("atalhoTecla"), out hk)) { t.HotMods = hm; t.HotKey = hk; }
-                    if (Templates.Any(x => x.Name == t.Name && x.Folder == t.Folder && x.Text == t.Text &&
-                        (!preserveShortcuts || (x.Abbrev == t.Abbrev && x.HotKey == t.HotKey && x.HotMods == t.HotMods)))) continue;
-                    EnsureFolder(t.Folder);
+                    if (!known.Add(identity(t))) continue;
+                    AddFolder(t.Folder);
                     Templates.Add(t); n++;
                 }
             }
+            SortFolders();
             return n;
         }
 
@@ -1632,6 +1712,17 @@ namespace ClclModerno
             bool changed = AddToHistory(item);
             if (changed) Trim();
             return changed;
+        }
+
+        /// <summary>Imagem codificada em segundo plano: fica abaixo do que foi copiado depois dela.</summary>
+        internal bool AddCapturedImage(ClipItem item)
+        {
+            if (!Add(item)) return false;
+            if (History.Count == 0 || !ReferenceEquals(History[0], item)) return true;
+            int target = 0;
+            while (target + 1 < History.Count && History[target + 1].Time > item.Time) target++;
+            if (target > 0) { History.RemoveAt(0); History.Insert(target, item); }
+            return true;
         }
 
         public bool AddClipboardItem(ClipItem item)
@@ -1765,22 +1856,25 @@ namespace ClclModerno
             cursorBack = 0;
             if (string.IsNullOrEmpty(text)) return "";
             var now = DateTime.Now;
-            string expanded = text.Replace("{area}", clipboardText ?? "")
-                       .Replace("{diasemana}", now.ToString("dddd", new System.Globalization.CultureInfo("pt-BR")))
+            // Os marcadores valem só para o modelo: o texto copiado ({area}) entra depois, sem ser interpretado.
+            string body = text.Replace("{diasemana}", now.ToString("dddd", new System.Globalization.CultureInfo("pt-BR")))
                        .Replace("{data}", now.ToString("dd/MM/yyyy"))
                        .Replace("{hora}", now.ToString("HH:mm"))
                        .Replace("{datahora}", now.ToString("dd/MM/yyyy HH:mm"));
+            string area = clipboardText ?? "";
             string marker = "{cursor}";
-            int idx = expanded.IndexOf(marker, StringComparison.Ordinal);
-            if (idx < 0) { marker = "{|}"; idx = expanded.IndexOf(marker, StringComparison.Ordinal); }
-            if (idx >= 0)
-            {
-                string tail = expanded.Substring(idx + marker.Length);
-                cursorBack = tail.Replace("\r\n", "\n").Length;
-                expanded = expanded.Substring(0, idx) + tail;
-            }
-            return expanded;
+            int idx = body.IndexOf(marker, StringComparison.Ordinal);
+            if (idx < 0) { marker = "{|}"; idx = body.IndexOf(marker, StringComparison.Ordinal); }
+            if (idx < 0) return body.Replace("{area}", area);
+            string head = body.Substring(0, idx).Replace("{area}", area);
+            string tail = body.Substring(idx + marker.Length).Replace("{area}", area);
+            int back = tail.Replace("\r\n", "\n").Length;
+            // cada posição vira duas teclas simuladas: um texto enorme travaria o teclado
+            cursorBack = back <= MaxCursorBack ? back : 0;
+            return head + tail;
         }
+
+        internal const int MaxCursorBack = 2000;
 
         public static byte[] ToPng(Image img)
         {

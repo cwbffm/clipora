@@ -332,10 +332,38 @@ namespace ClclModerno
         }
 
         // ---------------- Teclado ----------------
+        internal static string RemoveLastElement(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            var starts = System.Globalization.StringInfo.ParseCombiningCharacters(text);
+            int i = starts.Length - 1;
+            // Framework 4.8 splits skin modifiers, joined emoji and regional indicators.
+            while (i > 0)
+            {
+                int pos = starts[i];
+                int cp = char.IsSurrogatePair(text, pos) ? char.ConvertToUtf32(text, pos) : text[pos];
+                if (cp >= 0x1F3FB && cp <= 0x1F3FF || cp >= 0xE0020 && cp <= 0xE007F) { i--; continue; }
+                if (i >= 2 && text[starts[i - 1]] == '\u200D') { i -= 2; continue; }
+                if (cp >= 0x1F1E6 && cp <= 0x1F1FF)
+                {
+                    int count = 1;
+                    for (int j = i - 1; j >= 0 && char.IsSurrogatePair(text, starts[j]); j--)
+                    {
+                        int previous = char.ConvertToUtf32(text, starts[j]);
+                        if (previous < 0x1F1E6 || previous > 0x1F1FF) break;
+                        count++;
+                    }
+                    if (count % 2 == 0) i--;
+                }
+                break;
+            }
+            return text.Substring(0, starts[i]);
+        }
+
         protected override void OnKeyPress(KeyPressEventArgs e)
         {
             if (_editing == null) return;
-            if (e.KeyChar == '\b') { if (_editing.Text.Length > 0) _editing.Text = _editing.Text.Substring(0, _editing.Text.Length - 1); }
+            if (e.KeyChar == '\b') { if (_editing.Text.Length > 0) _editing.Text = RemoveLastElement(_editing.Text); }
             else if (e.KeyChar == '\r') { if ((ModifierKeys & Keys.Shift) != 0) _editing.Text += "\n"; else CommitText(); }
             else if (!char.IsControl(e.KeyChar)) _editing.Text += e.KeyChar;
             e.Handled = true;

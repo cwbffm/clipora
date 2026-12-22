@@ -52,6 +52,7 @@ namespace ClclModerno
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
+            if (_img == null) return;
             float cur = ImgRect.Width / _img.Width;
             _zoom = Math.Max(0.05f, Math.Min(8f, cur * (e.Delta > 0 ? 1.25f : 0.8f)));
             Invalidate();

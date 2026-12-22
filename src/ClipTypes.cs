@@ -308,8 +308,16 @@ namespace ClclModerno
             return Color.Empty;
         }
 
-        static bool IsUnc(string p) { return !string.IsNullOrEmpty(p) && p.StartsWith(@"\\", StringComparison.Ordinal); }
+        static bool IsUnc(string p) { return Store.IsRemotePath(p); }
         static bool SafeIsDir(string p) { if (string.IsNullOrEmpty(p) || IsUnc(p)) return false; try { return Directory.Exists(p); } catch { return false; } }
+
+        // Unidade mapeada desconectada faz cada consulta esperar a rede; o tipo da unidade é consulta local.
+        static bool IsNetworkDrive(string path)
+        {
+            if (path.Length < 3 || path[1] != ':') return false;
+            try { return new DriveInfo(path.Substring(0, 1)).DriveType == DriveType.Network; }
+            catch (ArgumentException) { return false; }
+        }
 
         public static Color ParseColor(string t)
         {
@@ -349,7 +357,7 @@ namespace ClclModerno
 
         public static Bitmap FileIcon(string path)
         {
-            if (!Native.IsWindows || string.IsNullOrEmpty(path) || IsUnc(path)) return null;
+            if (!Native.IsWindows || string.IsNullOrEmpty(path) || IsUnc(path) || IsNetworkDrive(path)) return null;
             string ext = SafeIsDir(path) ? "<dir>" : Path.GetExtension(path);
             string key = ext;
             bool perFile = string.Equals(ext, ".exe", StringComparison.OrdinalIgnoreCase) ||

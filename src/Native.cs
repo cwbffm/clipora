@@ -289,6 +289,13 @@ namespace ClclModerno
             catch { return null; }
         }
 
+        [DllImport("kernel32.dll", SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        static extern bool QueryFullProcessImageName(IntPtr process, uint flags, System.Text.StringBuilder name, ref int size);
+        [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        static extern bool CloseHandle(IntPtr handle);
+
         /// <summary>Nome do executável (sem .exe) dono da janela.</summary>
         public static string ProcessName(IntPtr hwnd)
         {
@@ -298,6 +305,18 @@ namespace ClclModerno
                 uint pid;
                 GetWindowThreadProcessId(hwnd, out pid);
                 if (pid == 0) return "";
+                // Process.ProcessName lista todos os processos do sistema; isto consulta só o dono.
+                IntPtr process = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
+                if (process != IntPtr.Zero)
+                    try
+                    {
+                        var name = new System.Text.StringBuilder(1024);
+                        int size = name.Capacity;
+                        if (QueryFullProcessImageName(process, 0, name, ref size))
+                            return System.IO.Path.GetFileNameWithoutExtension(name.ToString());
+                    }
+                    finally { CloseHandle(process); }
+                // sem nome, a lista de apps ignorados deixaria de valer: tenta o caminho antigo
                 using (var p = System.Diagnostics.Process.GetProcessById((int)pid)) return p.ProcessName;
             }
             catch { return ""; }

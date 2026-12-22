@@ -70,6 +70,7 @@ namespace ClclModerno
         {
             var sb = new StringBuilder();
             int ind = 0; bool str = false, esc = false;
+            Func<string> indent = () => new string(' ', Math.Min(ind, 64) * 2); // aninhamento enorme esgotaria a memória
             foreach (char c in s)
             {
                 if (str)
@@ -84,15 +85,15 @@ namespace ClclModerno
                     case '"': str = true; sb.Append(c); break;
                     case '{': case '[':
                         sb.Append(c);
-                        if (pretty) { ind++; sb.Append("\r\n").Append(new string(' ', ind * 2)); }
+                        if (pretty) { ind++; sb.Append("\r\n").Append(indent()); }
                         break;
                     case '}': case ']':
-                        if (pretty) { ind = Math.Max(0, ind - 1); sb.Append("\r\n").Append(new string(' ', ind * 2)); }
+                        if (pretty) { ind = Math.Max(0, ind - 1); sb.Append("\r\n").Append(indent()); }
                         sb.Append(c);
                         break;
                     case ',':
                         sb.Append(c);
-                        if (pretty) sb.Append("\r\n").Append(new string(' ', ind * 2));
+                        if (pretty) sb.Append("\r\n").Append(indent());
                         break;
                     case ':': sb.Append(pretty ? ": " : ":"); break;
                     default: sb.Append(c); break;

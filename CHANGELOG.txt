@@ -1,6 +1,11 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.150
+--------------
+• Preserva a cópia de recuperação ao descartar uma sincronização. Corrige emojis na busca de modelos e nas anotações de capturas.
+• Segurança: caminhos de rede em qualquer grafia são bloqueados, texto copiado não vira marcador de modelo, importação pede confirmação para abreviações e atalhos, e senha nova de sincronização exige 12 caracteres. Desempenho: captura de imagem sem travar a janela, menos gravações em disco e importação de modelos mais rápida.
+
 Versão 1.0.149
 --------------
 • Capturas criam a pasta padrão após confirmação. A leitura de modelos sincronizados ocorre em segundo plano.

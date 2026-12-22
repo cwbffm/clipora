@@ -94,6 +94,7 @@ namespace ClclModerno
             _iconKey = Theme.AppIconKey;
             _popup = new PopupForm(_store);
             _popup.PasteClip += OnPasteClip;
+            _popup.FlushImages = () => CommitImages(true);
             _popup.PasteText += (text, mode) => OnPasteText(text, mode);
             _popup.PasteTextWithCursor += (text, mode, back) => OnPasteText(text, mode, default(IntPtr), back);
             _popup.OpenSettings += ShowSettings;
@@ -318,6 +319,7 @@ namespace ClclModerno
         {
             if (MessageBox.Show(I18n.T("Limpar todo o histórico, incluindo os itens fixados?"), I18n.T("Clipora · Histórico"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            CommitImages(true);
             _store.History.Clear();
             _popup.RefreshData();
             SaveAll();
@@ -1023,7 +1025,8 @@ namespace ClclModerno
             uint sequence = Native.GetClipboardSequenceNumber();
             ClipItem item = null;
             string fullSource = null;
-            try { item = ReadClipboard(owner, fgw, out fullSource); }
+            Bitmap picture = null;
+            try { item = ReadClipboard(owner, fgw, out fullSource, out picture); }
             catch (System.Runtime.InteropServices.ExternalException)
             {
                 if (attempt < 5) Delay(45, () => TryCaptureClipboard(seq, attempt + 1, owner, fgw));
@@ -1033,7 +1036,17 @@ namespace ClclModerno
             if (item == null) return;
             if (sequence != Native.GetClipboardSequenceNumber())
             {
+                if (picture != null) picture.Dispose();
                 if (attempt < 5) Delay(45, () => TryCaptureClipboard(seq, attempt + 1, owner, fgw));
+                return;
+            }
+            if (picture != null)
+            {
+                // a chave da imagem só existe depois de codificada: não consultar item.Key aqui
+                if (_ignoreKey != null && DateTime.Now < _ignoreUntil && _ignoreKey.StartsWith("I:")) { picture.Dispose(); return; }
+                _ignoreKey = null;
+                TrackCopy(sequence, null);
+                CaptureImage(picture, item);
                 return;
             }
             if (_ignoreKey != null && DateTime.Now < _ignoreUntil &&
@@ -1075,6 +1088,62 @@ namespace ClclModerno
             }
 
             if (_store.AddClipboardItem(item)) { ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory(); }
+        }
+
+        // ---------------- Imagens: PNG em segundo plano ----------------
+        // Codificar 4K leva ~110 ms: fora da interface, em fila, na ordem das cópias.
+        const int MaxImageBytes = 25 * 1024 * 1024;
+        readonly Queue<KeyValuePair<System.Threading.Tasks.Task<byte[]>, ClipItem>> _images =
+            new Queue<KeyValuePair<System.Threading.Tasks.Task<byte[]>, ClipItem>>();
+        System.Threading.Tasks.Task _imageTail = System.Threading.Tasks.Task.FromResult(0);
+
+        async void CaptureImage(Bitmap picture, ClipItem item)
+        {
+            if (_images.Count >= 4) CommitImages(true); // cada bitmap 4K ocupa ~33 MB
+            var encode = _imageTail.ContinueWith(previous =>
+            {
+                try { using (picture) return Store.ToPng(picture); }
+                catch (Exception ex) { CrashLog.Write("Imagem copiada", ex); return null; }
+            }, System.Threading.Tasks.TaskScheduler.Default);
+            _imageTail = encode;
+            _images.Enqueue(new KeyValuePair<System.Threading.Tasks.Task<byte[]>, ClipItem>(encode, item));
+            await encode;
+            if (!_exiting) CommitImages(false);
+        }
+
+        /// <summary>Leva para o histórico as imagens prontas; antes de salvar ou limpar, espera as que faltam.</summary>
+        void CommitImages(bool wait)
+        {
+            bool changed = false;
+            while (_images.Count > 0 && (wait || _images.Peek().Key.IsCompleted))
+            {
+                var next = _images.Dequeue();
+                var png = next.Key.Result;
+                if (png == null || png.Length > MaxImageBytes) continue;
+                next.Value.ImagePng = png;
+                changed |= _store.AddCapturedImage(next.Value);
+            }
+            if (!changed || _popup == null) return;
+            ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory();
+        }
+
+        /// <summary>Selftest: imagem ainda na fila é salva e não passa à frente de um texto copiado depois.</summary>
+        internal static bool CheckPendingImage(string directory)
+        {
+            var store = new Store(directory);
+            using (var app = new App(store))
+            {
+                var image = new ClipItem { Kind = ClipKind.Image, ImageW = 8, ImageH = 8, Time = DateTime.Now.AddSeconds(-1) };
+                app._exiting = true; // sem laço de mensagens: só o SaveAll leva a imagem ao histórico
+                app.CaptureImage(new Bitmap(8, 8), image);
+                store.AddClipboardItem(new ClipItem { Text = "copied after the image" });
+                var error = app.SaveAll();
+                app._tray.Dispose();
+                var reopened = new Store(directory);
+                reopened.Load();
+                return error == null && reopened.History.Count == 2 && reopened.History[0].Kind == ClipKind.Text
+                    && reopened.History[1].Kind == ClipKind.Image && reopened.History[1].ImagePng != null;
+            }
         }
 
         void ExpireSecrets()
@@ -1145,9 +1214,10 @@ namespace ClclModerno
             return set;
         }
 
-        ClipItem ReadClipboard(IntPtr owner, IntPtr fgw, out string fullSource)
+        ClipItem ReadClipboard(IntPtr owner, IntPtr fgw, out string fullSource, out Bitmap picture)
         {
             fullSource = null;
+            picture = null;
             var obj = Clipboard.GetDataObject();
             if (obj == null) return null;
             // Respeita gerenciadores de senha e apps que pedem para não registrar
@@ -1200,13 +1270,11 @@ namespace ClclModerno
 
             if (_store.Settings.SaveImages && Clipboard.ContainsImage())
             {
-                using (var img = Clipboard.GetImage())
-                {
-                    if (img == null) return null;
-                    var png = Store.ToPng(img);
-                    if (png.Length > 25 * 1024 * 1024) return null;
-                    return new ClipItem { Kind = ClipKind.Image, ImagePng = png, ImageW = img.Width, ImageH = img.Height, Source = source };
-                }
+                var img = Clipboard.GetImage();
+                if (img == null) return null;
+                picture = img as Bitmap ?? new Bitmap(img);
+                if (!ReferenceEquals(picture, img)) img.Dispose();
+                return new ClipItem { Kind = ClipKind.Image, ImageW = picture.Width, ImageH = picture.Height, Source = source };
             }
             return null;
         }
@@ -1281,7 +1349,7 @@ namespace ClclModerno
                     if (done.TemplatesImported) { ScheduleSave(); _popup.RefreshData(); }
                     if (done.Saved)
                     {
-                        if (done.ClearRequested) _store.History.RemoveAll(h => !h.Pinned);
+                        if (done.ClearRequested) { CommitImages(true); _store.History.RemoveAll(h => !h.Pinned); }
                         ApplyLook(true);
                         _popup.ApplyWindowOptions();
                         _store.Trim();
@@ -1340,8 +1408,10 @@ namespace ClclModerno
             {
                 var read = _store.PreparePull();
                 var apply = await System.Threading.Tasks.Task.Run(() => { lock (_prefLock) return read(); });
-                if (_exiting || _settingsOpen || apply == null || _saveTimer.Enabled ||
-                    (_historyWrite != null && !_historyWrite.IsCompleted) || !apply()) return;
+                if (apply == null) return;
+                bool accept = !_exiting && !_settingsOpen && !_saveTimer.Enabled &&
+                    (_historyWrite == null || _historyWrite.IsCompleted);
+                if (!apply(accept)) return;
                 RefreshTemplateFeatures();
                 _popup.RefreshData();
                 ScheduleSave();
@@ -1390,6 +1460,7 @@ namespace ClclModerno
 
         string SaveAll()
         {
+            CommitImages(true);
             var previous = _historyWrite;
             _historyWrite = null;
             if (previous != null) { try { previous.Wait(); } catch (AggregateException) { } }

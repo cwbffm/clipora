@@ -49,7 +49,7 @@ namespace ClclModerno
                         Open(u.AbsoluteUri);
                 });
             if (it.Kind == ClipKind.Files)
-                Add(_menu.Items, I18n.T("Mostrar na pasta"), () => { var f = it.Text.Split('\n')[0].Trim().Replace("\"", ""); if (f.Length > 0 && !f.StartsWith(@"\\", StringComparison.Ordinal)) Open("explorer.exe", "/select,\"" + f + "\""); });
+                Add(_menu.Items, I18n.T("Mostrar na pasta"), () => { var f = it.Text.Split('\n')[0].Trim().Replace("\"", ""); if (f.Length > 0 && !Store.IsRemotePath(f)) Open("explorer.exe", "/select,\"" + f + "\""); });
             if (ImagePreview.CanShow(it))
             {
                 Add(_menu.Items, I18n.T("Ampliar"), () => RunModal(() => { using (var viewer = new ImageViewer(it)) viewer.ShowDialog(this); return 0; }));
@@ -64,6 +64,7 @@ namespace ClclModerno
                 Add(_menu.Items, I18n.T("Limpar histórico (mantém fixados)"), () =>
                 {
                     if (!Confirm(I18n.T("Apagar todo o histórico, exceto os itens fixados?"))) return;
+                    if (FlushImages != null) FlushImages();
                     var removed = new List<KeyValuePair<int, ClipItem>>();
                     for (int i = 0; i < _store.History.Count; i++)
                         if (!_store.History[i].Pinned) removed.Add(new KeyValuePair<int, ClipItem>(i, _store.History[i]));
@@ -119,6 +120,8 @@ namespace ClclModerno
             Add(_menu.Items, I18n.T("Nova pasta aqui…"), NewFolder, "Ctrl+Shift+N");
             _menu.Show(screen);
         }
+
+        internal Action FlushImages; // imagens ainda em codificação entram antes de limpar
 
         ToolStripMenuItem TransformMenu(Func<string> getText, ClipItem source = null)
         {

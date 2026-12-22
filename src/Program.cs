@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.149.0")]
-[assembly: AssemblyFileVersion("1.0.149.0")]
+[assembly: AssemblyVersion("1.0.150.0")]
+[assembly: AssemblyFileVersion("1.0.150.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -196,6 +196,65 @@ namespace ClclModerno
                 Directory.CreateDirectory(tempDir);
                 check("Fechar aguarda escrita e preserva a segunda cópia", App.CheckPendingSave(Path.Combine(tempDir, "pending")));
                 check("Desempenho exclui conteúdo e caminhos", PerfProbe.CheckPrivacy(tempDir));
+                check("Imagem em codificação é salva na ordem da cópia", App.CheckPendingImage(Path.Combine(tempDir, "image")));
+                check("Caminho de rede em qualquer grafia", Store.IsRemotePath(@"\\s\a") && Store.IsRemotePath("//s/a") &&
+                    Store.IsRemotePath(@"\/s/a") && Store.IsRemotePath("/\\s/a") && !Store.IsRemotePath(@"C:\a") &&
+                    !new ClipItem { Kind = ClipKind.Files, Text = "//127.0.0.1/c$" }.HasLocalDir);
+                int areaBack;
+                check("Área copiada não vira marcador", Store.ExpandTemplate("a {area} b", "{data}{cursor}", out areaBack) == "a {data}{cursor} b" && areaBack == 0);
+                check("Cursor conta a área copiada", Store.ExpandTemplate("x{cursor}[{area}]", "12", out areaBack) == "x[12]" && areaBack == 4);
+                check("Cursor enorme é ignorado", Store.ExpandTemplate("{cursor}{area}", new string('a', Store.MaxCursorBack + 1), out areaBack).Length > 0 && areaBack == 0);
+                using (var own = new Control())
+                using (var current = System.Diagnostics.Process.GetCurrentProcess())
+                    check("Nome do processo dono da janela", Native.ProcessName(own.Handle) == current.ProcessName);
+                {
+                    var bulk = new Store(Path.Combine(tempDir, "bulk"));
+                    var xml = new System.Text.StringBuilder("<clipora>");
+                    for (int i = 0; i < 20000; i++)
+                        xml.Append("<modelo nome=\"n").Append(i).Append("\" pasta=\"p").Append(19999 - i).Append("\" abreviacao=\";a\">t</modelo>");
+                    var file = Path.Combine(tempDir, "bulk.xml");
+                    File.WriteAllText(file, xml.Append("</clipora>").ToString());
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    int first = bulk.ImportTemplates(file);
+                    long ms = watch.ElapsedMilliseconds;
+                    Console.WriteLine("Importação de 20 mil modelos: " + ms + " ms");
+                    check("Importação grande sem repetir e com pastas em ordem", first == 20000 && bulk.ImportTemplates(file) == 0 &&
+                        bulk.Folders.Count == 20000 && bulk.Folders.SequenceEqual(bulk.Folders.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase)) && ms < 30000);
+                    Store.Disarm(bulk.Templates);
+                    check("Atalhos importados podem ser removidos", bulk.Templates.All(t => t.Abbrev == "" && t.HotKey == 0));
+                }
+                check("JSON muito aninhado não esgota a memória", Transforms.All.First(t => t.Key == "Formatar JSON")
+                    .Value(new string('[', 100000)).Length < 20000000);
+                {
+                    var same = new Store(Path.Combine(tempDir, "same"));
+                    same.Settings.SyncFolder = Path.Combine(tempDir, "same-remote");
+                    same.Templates.Add(new Template { Name = "n", Text = "t" });
+                    same.StartSync();
+                    same.SaveTemplates(); same.SaveSettings();
+                    var files = new[] { Path.Combine(same.Dir, "config.ini"), Path.Combine(same.Dir, "modelos.dat"), same.SyncFile };
+                    var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                    foreach (var file in files) File.SetLastWriteTimeUtc(file, old);
+                    same.SaveTemplates();
+                    long sentStamp = same.Settings.SyncStamp;
+                    same.SaveSettings();
+                    File.SetLastWriteTimeUtc(files[0], old);
+                    same.SaveSettings();
+                    check("Sem mudança não regrava", files.All(file => File.GetLastWriteTimeUtc(file) == old) && same.Settings.SyncStamp == sentStamp);
+                    File.Delete(files[1]);
+                    same.Templates[0].Text = "u"; same.Settings.MaxItems++;
+                    same.SaveTemplates(); same.SaveSettings();
+                    check("Mudança volta a gravar", files.All(file => File.GetLastWriteTimeUtc(file) != old));
+                    File.Delete(files[2]);
+                    same.SaveTemplates();
+                    check("Arquivo remoto apagado é recriado", File.Exists(files[2]));
+                    var date = File.GetLastWriteTimeUtc(files[2]);
+                    File.WriteAllText(files[2], "<clipora><modelo nome=\"outro\">outro</modelo></clipora>");
+                    File.SetLastWriteTimeUtc(files[2], date);
+                    bool conflict = false;
+                    try { same.SaveTemplates(); } catch (IOException) { conflict = true; }
+                    check("Edição remota com a mesma data é percebida", conflict &&
+                        File.Exists(Path.Combine(same.Dir, "modelos.sync-pendente")));
+                }
                 using (var pixels = new Bitmap(80, 40))
                 {
                     using (var g = Graphics.FromImage(pixels)) g.Clear(Color.OrangeRed);
@@ -273,14 +332,26 @@ namespace ClclModerno
                 Directory.CreateDirectory(prev.Settings.SyncFolder);
                 prev.Templates.Add(new Template { Name = "old", Text = "private-old" });
                 File.WriteAllText(prev.SyncFile, "<clipora><modelo nome=\"new\">new</modelo></clipora>");
+                var recoveryPath = Path.Combine(prev.Dir, "modelos-antes-sync.dat");
+                File.WriteAllText(recoveryPath, "sentinel");
+                var canceled = prev.PreparePull()();
+                check("Cancelamento preserva recuperação", canceled != null && !canceled(false) && File.ReadAllText(recoveryPath) == "sentinel");
                 var pendingPull = System.Threading.Tasks.Task.Run(prev.PreparePull()).Result;
                 prev.Templates[0].Text = "edit";
-                check("Preservar edição durante sincronização", pendingPull != null && !pendingPull() && prev.Templates[0].Text == "edit");
+                check("Preservar edição durante sincronização", pendingPull != null && !pendingPull(true) && prev.Templates[0].Text == "edit");
                 prev.Templates[0].Text = "private-old";
                 var stalePull = prev.PreparePull()();
                 prev.Settings.SyncFolder = "";
-                check("Descartar leitura de outra pasta", stalePull != null && !stalePull());
+                check("Descartar leitura de outra pasta", stalePull != null && !stalePull(true));
                 prev.Settings.SyncFolder = Path.Combine(prev.Dir,"remote");
+                check("Leitura obsoleta preserva recuperação", File.ReadAllText(recoveryPath) == "sentinel" &&
+                    Directory.GetFiles(prev.Dir, "*.pending").Length == 0);
+                var edgeTemplate = new Template { Name = "a", Text = new string('x', 4093) + "😀" };
+                check("Busca com emoji no limite", edgeTemplate.SearchText.Length == 4095);
+                edgeTemplate.Text = new string('x', 4092) + "😀";
+                check("Busca mantém emoji inteiro", edgeTemplate.SearchText.EndsWith("😀", StringComparison.Ordinal));
+                foreach (string glyph in new[] { "a", "😀", "👍🏽", "👩‍💻", "🇧🇷", "e\u0301" })
+                    check("Apagar caractere na captura", SnipOverlay.RemoveLastElement("x" + glyph) == "x");
                 check("Atualização da pasta", prev.PullSync() && prev.Templates.Count == 1 && prev.Templates[0].Text == "new");
                 prev.RestoreBeforeSync();
                 check("Recuperação cifrada de modelos", prev.Templates.Count == 2 && prev.Templates.Any(t => t.Text == "private-old")

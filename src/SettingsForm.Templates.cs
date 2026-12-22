@@ -71,7 +71,12 @@ namespace ClclModerno
                                 System.IO.Path.GetFileName(d.FileName) + " · " + new System.IO.FileInfo(d.FileName).Length + " bytes")) return;
                             bool clcl = string.Equals(System.IO.Path.GetExtension(d.FileName), ".dat", StringComparison.OrdinalIgnoreCase);
                             int skipped = 0;
+                            var before = new System.Collections.Generic.HashSet<Template>(_store.Templates);
                             int n = clcl ? _store.ImportClclTemplates(d.FileName, out skipped) : _store.ImportTemplates(d.FileName);
+                            var armed = _store.Templates.FindAll(t => !before.Contains(t) && (t.Abbrev.Length > 0 || t.HotKey != 0));
+                            if (armed.Count > 0 && !DarkDialog.Confirm(DlgOwner,
+                                I18n.F("{0} modelo(s) importado(s) têm abreviação ou atalho global, que colam o texto sozinhos. Mantê-los?", armed.Count)))
+                                Store.Disarm(armed);
                             TemplatesImported = true;
                             refreshTemplateCount();
                             DarkDialog.Confirm(DlgOwner, clcl ? I18n.F("{0} modelo(s) de texto importado(s). {1} item(ns) ignorado(s) por formato ou duplicidade.", n, skipped) : I18n.F("{0} modelo(s) importado(s).", n), true);
@@ -146,6 +151,9 @@ namespace ClclModerno
                         }
                         else
                         {
+                            // Só ao criar: um arquivo que já existe continua aceitando a senha atual.
+                            if (key.Length < Store.MinSyncPassword && !System.IO.File.Exists(System.IO.Path.Combine(d.SelectedPath, Store.SyncName(key))))
+                            { DarkDialog.Confirm(DlgOwner, I18n.F("A senha precisa ter pelo menos {0} caracteres.", Store.MinSyncPassword), true); return; }
                             if (string.IsNullOrWhiteSpace(key) || key != DarkDialog.Prompt(DlgOwner, I18n.T("Sincronizar modelos com uma pasta"), I18n.T("Confirme a senha"), "", true))
                             { DarkDialog.Confirm(DlgOwner, I18n.T("As senhas não coincidem."), true); return; }
                             string encrypted = System.IO.Path.Combine(d.SelectedPath, Store.SyncName(key));

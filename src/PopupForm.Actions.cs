@@ -301,7 +301,7 @@ namespace ClclModerno
             foreach (var p in rawPaths)
             {
                 DateTime ts = DateTime.Now;
-                try { ts = Directory.Exists(p) ? Directory.GetLastWriteTime(p) : File.GetLastWriteTime(p); } catch { }
+                if (!Store.IsRemotePath(p)) try { ts = Directory.Exists(p) ? Directory.GetLastWriteTime(p) : File.GetLastWriteTime(p); } catch { }
                 var entry = new ClipItem { Kind = ClipKind.Files, Text = p, Time = ts };
                 if (words.Length == 0 || words.All(w => entry.SearchText.Contains(w))) list.Add(entry);
             }

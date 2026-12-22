@@ -659,7 +659,7 @@ namespace ClclModerno
             var clip = new ClipItem { Kind = ClipKind.Files, Text = path };
             string label = Fit(clip.Preview, TextWidth).Replace("&", "&&");
             var type = clip.Type;
-            if (Directory.Exists(path))
+            if (!Store.IsRemotePath(path) && Directory.Exists(path))
             {
                 var folder = Sub(label, Theme.GFolder);
                 folder.ToolTipText = path;
@@ -945,7 +945,7 @@ namespace ClclModerno
                     });
                 }));
             if (it.Kind == ClipKind.Files)
-                m.Items.Add(Cmd(I18n.T("Mostrar na pasta"), Theme.GFolder, "", () => { try { var first = (it.Text ?? "").Split('\n')[0].Trim().Replace("\"", ""); if (first.Length > 0 && !first.StartsWith(@"\\", StringComparison.Ordinal)) System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + first + "\""); } catch { } }));
+                m.Items.Add(Cmd(I18n.T("Mostrar na pasta"), Theme.GFolder, "", () => { try { var first = (it.Text ?? "").Split('\n')[0].Trim().Replace("\"", ""); if (first.Length > 0 && !Store.IsRemotePath(first)) System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + first + "\""); } catch { } }));
             if (DeleteClip != null)
             {
                 m.Items.Add(new ToolStripSeparator());
