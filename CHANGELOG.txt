@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.151
+--------------
+• Nova chave de assinatura das atualizações. Quem está na 1.0.150 ou anterior precisa instalar esta versão manualmente uma vez.
+
 Versão 1.0.150
 --------------
 • Preserva a cópia de recuperação ao descartar uma sincronização. Corrige emojis na busca de modelos e nas anotações de capturas.

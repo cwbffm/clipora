@@ -13,3 +13,7 @@ Clipora update v1
 ```
 
 Publique a assinatura binária no mesmo release com o nome `Clipora-1.2.3-Setup.exe.sig`. A última linha do manifesto termina com LF. Suba e confira ambos os arquivos antes de marcar a release como mais recente. Builds com chave incorporada recusam atualização com assinatura ausente, inválida ou incompatível com o instalador.
+
+## Troca de chave em 22/12/2026
+
+A partir da 1.0.151 vale a chave de `scripts/update-public.xml` (RSA 3072). A chave anterior não estava disponível. A pública antiga ficou em `scripts/update-public-ate-1.0.150.xml`, para conferir instaladores até a 1.0.149 com `-PublicKey`. A privada nova fica no repositório de certificados do usuário (`Cert:\CurrentUser\My`, `CN=Clipora Update Signing 2026`); mantenha um `.pfx` protegido por senha fora do computador.
