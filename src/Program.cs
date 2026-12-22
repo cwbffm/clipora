@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.152.0")]
-[assembly: AssemblyFileVersion("1.0.152.0")]
+[assembly: AssemblyVersion("1.0.153.0")]
+[assembly: AssemblyFileVersion("1.0.153.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -204,6 +204,54 @@ namespace ClclModerno
                 check("Área copiada não vira marcador", Store.ExpandTemplate("a {area} b", "{data}{cursor}", out areaBack) == "a {data}{cursor} b" && areaBack == 0);
                 check("Cursor conta a área copiada", Store.ExpandTemplate("x{cursor}[{area}]", "12", out areaBack) == "x[12]" && areaBack == 4);
                 check("Cursor enorme é ignorado", Store.ExpandTemplate("{cursor}{area}", new string('a', Store.MaxCursorBack + 1), out areaBack).Length > 0 && areaBack == 0);
+                Func<string, int> caret = tail => { int steps; Store.ExpandTemplate("{cursor}" + tail, "", out steps); return steps; };
+                check("Cursor conta caracteres visíveis", caret("\U0001F600") == 1 && caret("a\r\nb") == 3 && caret("e\u0301") == 1 &&
+                    caret("\U0001F468\u200D\U0001F469\u200D\U0001F467") == 1 && caret("\U0001F44D\U0001F3FD") == 1 &&
+                    caret("\U0001F1E7\U0001F1F7\U0001F1E7\U0001F1F7") == 2);
+                {
+                    var source = new Store(Path.Combine(tempDir, "restore-source"));
+                    source.Templates.Add(new Template { Name = "n", Text = "t" });
+                    var backup = Path.Combine(tempDir, "restore.xml");
+                    source.ExportBackup(backup);
+                    var broken = Path.Combine(tempDir, "restore-broken");
+                    Directory.CreateDirectory(broken);
+                    File.WriteAllBytes(Path.Combine(broken, "modelos.dat"), new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+                    File.WriteAllBytes(Path.Combine(broken, "config.ini"), new byte[] { 0x4D, 0x43, 0x4C, 0x45, 1, 2, 3, 4 });
+                    var target = new Store(broken);
+                    target.Load();
+                    target.ImportBackup(backup);
+                    target.SaveSettings();
+                    var again = new Store(broken);
+                    again.Load();
+                    again.SaveTemplates();
+                    check("Backup recupera arquivos danificados e guarda cópia", again.Templates.Count == 1 &&
+                        Directory.GetFiles(broken, "modelos.dat.danificado-*").Length == 1 &&
+                        Directory.GetFiles(broken, "config.ini.danificado-*").Length == 1);
+
+                    var lines = new Store(Path.Combine(tempDir, "lines"));
+                    var evil = Path.Combine(tempDir, "evil.xml");
+                    File.WriteAllText(evil, "<clipora><modelo nome=\"x\" pasta=\"p&#10;MaxItems=5\">t</modelo></clipora>");
+                    lines.ImportTemplates(evil);
+                    lines.Settings.LastFolder = lines.Templates[0].Folder;
+                    lines.Settings.SideTypes = "a\r\nMaxItems=6";
+                    lines.SaveSettings();
+                    var reread = new Store(Path.Combine(tempDir, "lines"));
+                    reread.Load();
+                    check("Nome de pasta não altera a configuração", reread.Settings.MaxItems == 60 &&
+                        lines.Folders.Contains(lines.Templates[0].Folder));
+
+                    var big = new Store(Path.Combine(tempDir, "big"));
+                    big.Settings.SyncFolder = Path.Combine(tempDir, "big-remote");
+                    big.StartSync();
+                    for (int i = 0; i < 105; i++) big.Templates.Add(new Template { Name = "n" + i, Text = new string('a', 100000) });
+                    big.SaveTemplates();
+                    var other = new Store(Path.Combine(tempDir, "big-other"));
+                    other.Settings.SyncFolder = big.Settings.SyncFolder;
+                    var bigBackup = Path.Combine(tempDir, "big-backup.xml");
+                    big.ExportBackup(bigBackup);
+                    check("Modelos acima de 10 milhões de caracteres sincronizam e restauram", other.PullSync() &&
+                        other.Templates.Count == 105 && new Store(Path.Combine(tempDir, "big-restore")).ImportBackup(bigBackup) == 105);
+                }
                 using (var own = new Control())
                 using (var current = System.Diagnostics.Process.GetCurrentProcess())
                     check("Nome do processo dono da janela", Native.ProcessName(own.Handle) == current.ProcessName);

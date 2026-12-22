@@ -631,11 +631,11 @@ namespace ClclModerno
             sb.AppendLine("Paused=" + (s.Paused ? 1 : 0));
             sb.AppendLine("FirstRun=" + (s.FirstRun ? 1 : 0));
             sb.AppendLine("LastTab=" + s.LastTab);
-            sb.AppendLine("RecentEmojis=" + s.RecentEmojis);
-            sb.AppendLine("FavEmojis=" + s.FavEmojis);
-            sb.AppendLine("RecentSymbols=" + s.RecentSymbols);
+            sb.AppendLine("RecentEmojis=" + OneLine(s.RecentEmojis));
+            sb.AppendLine("FavEmojis=" + OneLine(s.FavEmojis));
+            sb.AppendLine("RecentSymbols=" + OneLine(s.RecentSymbols));
             sb.AppendLine("ThemeMode=" + s.ThemeMode);
-            sb.AppendLine("Language=" + (string.IsNullOrEmpty(s.Language) ? "auto" : s.Language));
+            sb.AppendLine("Language=" + (string.IsNullOrEmpty(s.Language) ? "auto" : OneLine(s.Language)));
             sb.AppendLine("AccentChoice=" + s.AccentChoice);
             sb.AppendLine("CustomAccent=" + s.CustomAccent);
             sb.AppendLine("SkinTone=" + s.SkinTone);
@@ -645,7 +645,7 @@ namespace ClclModerno
             sb.AppendLine("PopupPos=" + s.PopupPos);
             sb.AppendLine("PopupMoved=" + (s.PopupMoved ? 1 : 0));
             if (s.PopupX != int.MinValue) { sb.AppendLine("PopupX=" + s.PopupX); sb.AppendLine("PopupY=" + s.PopupY); }
-            sb.AppendLine("LastFolder=" + s.LastFolder);
+            sb.AppendLine("LastFolder=" + OneLine(s.LastFolder));
             sb.AppendLine("CleanLinks=" + (s.CleanLinks ? 1 : 0));
             sb.AppendLine("PlainMods=" + s.PlainMods);
             sb.AppendLine("PlainKey=" + s.PlainKey);
@@ -676,7 +676,7 @@ namespace ClclModerno
             sb.AppendLine("Themes4=1");
             sb.AppendLine("ThemePreset=" + s.ThemePreset);
             sb.AppendLine("DarkPreset=" + s.DarkPreset);
-            sb.AppendLine("SideTypes=" + (s.SideTypes ?? ""));
+            sb.AppendLine("SideTypes=" + OneLine(s.SideTypes));
             sb.AppendLine("TextSize=" + s.TextSize);
             sb.AppendLine("Compact=" + (s.Compact ? 1 : 0));
             sb.AppendLine("Animations=" + (s.Animations ? 1 : 0));
@@ -687,13 +687,13 @@ namespace ClclModerno
             sb.AppendLine("PrevKey=" + s.PrevKey);
             sb.AppendLine("ProtectSecrets=" + (s.ProtectSecrets ? 1 : 0));
             sb.AppendLine("SecretMinutes=" + s.SecretMinutes);
-            sb.AppendLine("SyncFolder=" + s.SyncFolder);
+            sb.AppendLine("SyncFolder=" + OneLine(s.SyncFolder));
             sb.AppendLine("SyncStamp=" + s.SyncStamp);
             sb.AppendLine("SettingsW=" + s.SettingsW);
             sb.AppendLine("SettingsH=" + s.SettingsH);
             sb.AppendLine("SettingsMaximized=" + (s.SettingsMaximized ? 1 : 0));
             sb.AppendLine("PopupH=" + s.PopupH);
-            sb.AppendLine("CaptureFolder=" + s.CaptureFolder);
+            sb.AppendLine("CaptureFolder=" + OneLine(s.CaptureFolder));
             return sb.ToString();
         }
 
@@ -996,7 +996,7 @@ namespace ClclModerno
                 if (n < 0 || n > 100000) throw new InvalidDataException("Contagem de modelos inválida.");
                 for (int i = 0; i < n; i++)
                 {
-                    var t = new Template { Name = r.ReadString(), Text = r.ReadString(), Folder = r.ReadString() };
+                    var t = new Template { Name = r.ReadString(), Text = r.ReadString(), Folder = CleanPath(r.ReadString()) };
                     if (ver >= 3) { t.Abbrev = r.ReadString(); t.HotMods = r.ReadInt32(); t.HotKey = r.ReadInt32(); }
                     AddFolder(t.Folder);
                     Templates.Add(t);
@@ -1328,7 +1328,10 @@ namespace ClclModerno
                 {
                     doc.Save(ms);
                     var bytes = ms.ToArray();
-                    SafeWrite(file, string.IsNullOrEmpty(password) ? bytes : BackupProtection.Encrypt(bytes, password));
+                    if (!string.IsNullOrEmpty(password)) bytes = BackupProtection.Encrypt(bytes, password);
+                    // melhor falhar agora do que gerar um backup que não pode ser restaurado
+                    if (bytes.Length > BackupProtection.MaxBytes) throw new IOException("Arquivo excede o limite de gravação.");
+                    SafeWrite(file, bytes);
                 }
             };
         }
@@ -1361,7 +1364,7 @@ namespace ClclModerno
             {
                 DtdProcessing = System.Xml.DtdProcessing.Prohibit,
                 XmlResolver = null,
-                MaxCharactersInDocument = 10000000
+                MaxCharactersInDocument = BackupProtection.MaxBytes // cobre tudo o que é gravado
             };
         }
 
@@ -1425,7 +1428,14 @@ namespace ClclModerno
                 }
             }
 
-            if (cfgNode != null && !string.IsNullOrWhiteSpace(cfgNode.InnerText))
+            // Restaurar é o caminho de recuperação: guarda o arquivo ilegível e libera a gravação do que o backup traz.
+            bool hasConfig = cfgNode != null && !string.IsNullOrWhiteSpace(cfgNode.InnerText);
+            if (hasConfig && _configBlocked) KeepDamaged("config.ini");
+            if (newTemplates != null && _templatesBlocked) KeepDamaged("modelos.dat");
+            if (hasConfig) _configBlocked = false;
+            if (newTemplates != null) { _templatesBlocked = false; _savedTemplates = null; }
+
+            if (hasConfig)
             {
                 Directory.CreateDirectory(Dir);
                 SafeWrite(P("config.ini"), ProtectBounded(Encoding.UTF8.GetBytes(RestoredPreferences(cfgNode.InnerText)), MaxConfigBytes + 4096));
@@ -1446,12 +1456,20 @@ namespace ClclModerno
             return imported;
         }
 
+        void KeepDamaged(string name)
+        {
+            if (File.Exists(P(name)))
+                File.Copy(P(name), P(name + ".danificado-" + DateTime.Now.ToString("yyyyMMdd-HHmmssfff")));
+        }
+
         // ---------- Pastas ----------
         public static string CleanPath(string path)
         {
-            var parts = (path ?? "").Replace('\\', '/').Split('/').Select(x => x.Trim()).Where(x => x.Length > 0);
+            var parts = OneLine(path).Replace('\\', '/').Split('/').Select(x => x.Trim()).Where(x => x.Length > 0);
             return string.Join("/", parts);
         }
+
+        static string OneLine(string value) { return (value ?? "").Replace('\r', ' ').Replace('\n', ' '); }
 
         public static string Parent(string path)
         {
@@ -1567,6 +1585,7 @@ namespace ClclModerno
             var known = new HashSet<Tuple<string, string, string>>(Templates.Select(x => Tuple.Create(x.Name, x.Folder, x.Text)));
             foreach (var template in data.Templates)
             {
+                template.Folder = CleanPath(template.Folder);
                 if (!known.Add(Tuple.Create(template.Name, template.Folder, template.Text))) { skipped++; continue; }
                 AddFolder(template.Folder);
                 Templates.Add(template);
@@ -1868,13 +1887,37 @@ namespace ClclModerno
             if (idx < 0) return body.Replace("{area}", area);
             string head = body.Substring(0, idx).Replace("{area}", area);
             string tail = body.Substring(idx + marker.Length).Replace("{area}", area);
-            int back = tail.Replace("\r\n", "\n").Length;
-            // cada posição vira duas teclas simuladas: um texto enorme travaria o teclado
+            int back = CaretSteps(tail.Replace("\r\n", "\n"));
+            // cada passo vira duas teclas simuladas: um texto enorme travaria o teclado
             cursorBack = back <= MaxCursorBack ? back : 0;
             return head + tail;
         }
 
         internal const int MaxCursorBack = 2000;
+
+        // Setas necessárias para atravessar o texto: emoji (inclusive composto, com tom ou bandeira) conta uma.
+        static int CaretSteps(string text)
+        {
+            int steps = 0;
+            bool joined = false, flag = false;
+            var elements = System.Globalization.StringInfo.GetTextElementEnumerator(text);
+            while (elements.MoveNext())
+            {
+                string element = elements.GetTextElement();
+                int code = element.Length > 1 && char.IsSurrogatePair(element, 0) ? char.ConvertToUtf32(element, 0) : element[0];
+                if (code == 0x200D) { joined = true; continue; }
+                if (joined) { joined = false; continue; }
+                if (code >= 0x1F3FB && code <= 0x1F3FF && steps > 0) continue;
+                if (code >= 0x1F1E6 && code <= 0x1F1FF)
+                {
+                    flag = !flag;
+                    if (!flag) continue;
+                }
+                else flag = false;
+                if (++steps > MaxCursorBack) break; // acima do limite o resultado é descartado
+            }
+            return steps;
+        }
 
         public static byte[] ToPng(Image img)
         {

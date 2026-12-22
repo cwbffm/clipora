@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.153
+--------------
+• Corrige a restauração de backup com arquivos danificados, valida nomes de pasta importados, aceita coleções grandes de modelos na sincronização e no backup e ajusta o cursor em modelos com emoji.
+
 Versão 1.0.152
 --------------
 • Primeira atualização entregue pelo próprio Clipora com a nova chave de assinatura.
