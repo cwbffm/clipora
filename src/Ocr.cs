@@ -84,11 +84,12 @@ namespace ClclModerno
             int longest = Math.Max(bmp.Width, bmp.Height);
             int wanted = enhance ? (bmp.Height <= 32 ? 6 : 5) :
                 bmp.Height <= 64 || bmp.Width <= 96 ? 4 :
-                bmp.Width < 500 || bmp.Height < 140 ? 2 : 1;
-            int limit = 4096;
+                2; // Sem ampliar, o OCR perde acentos, cedilha e til em fontes de tela.
+            int pad = wanted > 1 ? 40 : 0;
+            // 4096 limita só a ampliação: encolher uma imagem que o OCR aceita apaga o texto pequeno.
+            int limit = Math.Max(4096, longest + pad * 2);
             var max = _tEngine.GetProperty("MaxImageDimension", BindingFlags.Public | BindingFlags.Static);
             if (max != null) limit = Math.Min(limit, Convert.ToInt32(max.GetValue(null, null)));
-            int pad = wanted > 1 ? 40 : 0;
             double scale = Math.Min(wanted, (limit - pad * 2.0) / longest);
             if (scale > 1) scale = Math.Min(scale, Math.Max(1, Math.Sqrt(4000000.0 / bmp.Width / bmp.Height)));
             int w = Math.Max(1, (int)Math.Round(bmp.Width * scale));
@@ -158,10 +159,10 @@ if (enhance)
             if (!IsAvailable) return null;
             string exact = TinyLabel.Read(bmp);
             if (exact != null) return exact;
-            string text = ExtractFromPng(PreparePngBytes(bmp, false));
+            string text = Recognize(PreparePngBytes(bmp, false));
             if (text == null || (bmp.Height > 32 && !string.IsNullOrWhiteSpace(text))) return text;
             // Recortes de uma linha podem perder palavras mesmo quando a primeira leitura retorna texto.
-            string alternative = ExtractFromPng(PreparePngBytes(bmp, true));
+            string alternative = Recognize(PreparePngBytes(bmp, true));
             return !string.IsNullOrWhiteSpace(alternative) && alternative.Length > text.Length ? alternative : text;
         }
 
@@ -170,6 +171,21 @@ if (enhance)
         {
             if (pngBytes == null || pngBytes.Length == 0) return "";
             if (!IsAvailable) return null;
+            try
+            {
+                using (var ms = new MemoryStream(pngBytes))
+                using (var bmp = new Bitmap(ms))
+                    return ExtractText(bmp);
+            }
+            // Imagem que o GDI+ não abre ou não consegue ampliar: tenta os bytes originais.
+            catch (ArgumentException) { }
+            catch (System.Runtime.InteropServices.ExternalException) { }
+            catch (OutOfMemoryException) { }
+            return Recognize(pngBytes);
+        }
+
+        static string Recognize(byte[] pngBytes)
+        {
 
             object stream = null;
             object writer = null;

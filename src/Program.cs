@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.153.0")]
-[assembly: AssemblyFileVersion("1.0.153.0")]
+[assembly: AssemblyVersion("1.0.154.0")]
+[assembly: AssemblyFileVersion("1.0.154.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -965,6 +965,51 @@ namespace ClclModerno
                     string ocrOut = OcrService.ExtractText(ob) ?? "";
                     check("OCR offline extrai texto de imagem", ocrOut.IndexOf("TESTE", StringComparison.OrdinalIgnoreCase) >= 0 && ocrOut.Contains("2026"));
                 }
+            }
+            // Acentos em fonte pequena de tela. Só faz sentido com o reconhecedor em português.
+            if (OcrService.IsAvailable && System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pt")
+            {
+                string[] frases =
+                {
+                    "Não é possível concluir a operação.",
+                    "Atenção: ação, informação e coração.",
+                    "Você já pôde ver o avião às três?",
+                    "A configuração padrão será aplicada após a reinicialização.",
+                    "Serviços de manutenção: preço, endereço e licença.",
+                    "As opções avançadas estão disponíveis no módulo principal."
+                };
+                Func<string, int, int, int, byte[]> desenhar = (texto, largura, altura, corpo) =>
+                {
+                    using (var img = new Bitmap(largura, altura))
+                    using (var ms = new MemoryStream())
+                    {
+                        using (var ig = Graphics.FromImage(img))
+                        using (var fonte = new Font("Calibri", corpo, FontStyle.Regular, GraphicsUnit.Pixel))
+                        {
+                            ig.Clear(Color.White);
+                            TextRenderer.DrawText(ig, texto, fonte, new Point(6, 3), Color.Black, Color.White);
+                        }
+                        img.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                        return ms.ToArray();
+                    }
+                };
+                Func<string, string, int> perdidos = (esperado, lido) =>
+                {
+                    int total = 0;
+                    foreach (char ac in "áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ")
+                        total += Math.Max(0, esperado.Split(ac).Length - (lido ?? "").Split(ac).Length);
+                    return total;
+                };
+                string bloco = string.Join("\n", frases);
+                byte[] pngBloco = desenhar(bloco, 900, 400, 11);
+                using (var ms = new MemoryStream(pngBloco))
+                using (var img = new Bitmap(ms))
+                    check("OCR preserva acentos em captura grande", perdidos(bloco, OcrService.ExtractText(img)) <= 3);
+                check("OCR do histórico preserva acentos", perdidos(bloco, OcrService.ExtractFromPng(pngBloco)) <= 3);
+                check("OCR não encolhe imagem muito alta",
+                    perdidos(bloco, OcrService.ExtractFromPng(desenhar(bloco, 900, 6000, 14))) <= 3);
+                check("OCR do histórico lê recorte de uma linha",
+                    perdidos(frases[4], OcrService.ExtractFromPng(desenhar(frases[4], 320, 25, 11))) <= 1);
             }
 
             using (var rsa = new System.Security.Cryptography.RSACryptoServiceProvider(2048))

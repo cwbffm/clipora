@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.154
+--------------
+• OCR: melhora o reconhecimento de acentos, cedilha e til em fontes pequenas, na captura e no histórico. O resultado varia com a fonte e o tamanho.
+
 Versão 1.0.153
 --------------
 • Corrige a restauração de backup com arquivos danificados, valida nomes de pasta importados, aceita coleções grandes de modelos na sincronização e no backup e ajusta o cursor em modelos com emoji.
