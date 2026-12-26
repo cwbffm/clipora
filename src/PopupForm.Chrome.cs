@@ -133,8 +133,9 @@ namespace ClclModerno
 
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
         {
-            using (var p = new Pen(Theme.Border))
-                e.Graphics.DrawRectangle(p, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
+            bool rounded = Native.IsRounded(e.ToolStrip.Handle);
+            bool glass = rounded && _trayMaterial && Theme.AcrylicOn && QuickMenu.MenuGlass.For(e.ToolStrip) != null;
+            Theme.DrawWindowRim(e.Graphics, e.ToolStrip.Size, glass, rounded ? Theme.S(8) : 0);
         }
 
         protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }

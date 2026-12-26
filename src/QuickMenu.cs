@@ -671,7 +671,7 @@ namespace ClclModerno
             var clip = new ClipItem { Kind = ClipKind.Files, Text = path };
             string label = Fit(clip.Preview, TextWidth).Replace("&", "&&");
             var type = clip.Type;
-            if (!Store.IsRemotePath(path) && Directory.Exists(path))
+            if (!ClipTypes.IsNetworkPath(path) && Directory.Exists(path))
             {
                 var folder = Sub(label, Theme.GFolder);
                 folder.ToolTipText = path;
@@ -840,8 +840,8 @@ namespace ClclModerno
                 BackColor = Theme.Border,
                 Renderer = new DarkMenuRenderer()
             };
-            dd.HandleCreated += (s, e) => Native.ApplyFrame(dd.Handle, Theme.IsDark, true);
-            dd.Opening += (s, e) => { dd.BackColor = Theme.Border; if (dd.IsHandleCreated) Native.ApplyFrame(dd.Handle, Theme.IsDark, true); };
+            dd.HandleCreated += (s, e) => Native.ApplyFrame(dd.Handle, Theme.IsDark, true, true);
+            dd.Opening += (s, e) => { dd.BackColor = Theme.Border; if (dd.IsHandleCreated) Native.ApplyFrame(dd.Handle, Theme.IsDark, true, true); };
             root.DropDown = dd;
             root.DropDownItems.Add(new MenuRow(RowHeight, I18n.T("Carregando…")) { Enabled = false });
             root.DropDownOpening += (s, e) =>
@@ -1064,9 +1064,9 @@ namespace ClclModerno
             dd.ShowItemToolTips = true;
             dd.ImageScalingSize = new Size(Px(18), Px(18));
             dd.Padding = new Padding(Px(4));
-            dd.HandleCreated += (s, e) => Native.ApplyFrame(dd.Handle, Theme.IsDark, true);
-            dd.Opening += (s, e) => { dd.BackColor = Theme.Surface; dd.ForeColor = Theme.Text; if (dd.IsHandleCreated) Native.ApplyFrame(dd.Handle, Theme.IsDark, true); };
-            dd.Opened += (s, e) => { if (dd.IsHandleCreated) Native.ApplyFrame(dd.Handle, Theme.IsDark, true); };
+            dd.HandleCreated += (s, e) => Native.ApplyFrame(dd.Handle, Theme.IsDark, true, true);
+            dd.Opening += (s, e) => { dd.BackColor = Theme.Surface; dd.ForeColor = Theme.Text; if (dd.IsHandleCreated) Native.ApplyFrame(dd.Handle, Theme.IsDark, true, true); };
+            dd.Opened += (s, e) => { if (dd.IsHandleCreated) Native.ApplyFrame(dd.Handle, Theme.IsDark, true, true); };
             dd.Closed += (sender, e) => QueueHistoryRefresh();
             // Submenus (Mais histórico, Modelos, pastas) seguem a mesma regra do menu principal: troca de foco do
             // Windows não os fecha. Sem isto, o pop-up de prévia ao passar o mouse derrubava o submenu e o usuário

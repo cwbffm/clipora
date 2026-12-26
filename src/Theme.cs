@@ -416,10 +416,15 @@ namespace ClclModerno
         }
 
         /// <summary>Borda de acrílico num retângulo reto (menus): clara em cima, sumindo para baixo.</summary>
-        public static void DrawAcrylicRim(Graphics g, Rectangle r)
+        public static void DrawAcrylicRim(Graphics g, Rectangle r, float radius = 0)
         {
             if (r.Width < 2 || r.Height < 2) return;
-            if (Liquid) { using (var path = new GraphicsPath()) { path.AddRectangle(r); DrawLiquidRim(g, path, r); } return; }
+            var smoothing = g.SmoothingMode;
+            if (radius > 0) g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var path = Round(r, radius)) // raio 0 = retângulo
+            {
+                if (Liquid) DrawLiquidRim(g, path, r);
+                else
             using (var rim = new LinearGradientBrush(new Rectangle(r.X, r.Y - 1, r.Width, r.Height + 2), Color.White, Color.White, 90f))
             {
                 rim.InterpolationColors = new ColorBlend
@@ -429,8 +434,27 @@ namespace ClclModerno
                         : new[] { Color.FromArgb(255, 255, 255, 255), Color.FromArgb(140, 255, 255, 255), Color.FromArgb(55, 30, 40, 70) },
                     Positions = new[] { 0f, 0.3f, 1f }
                 };
-                using (var pen = new Pen(rim, 1f)) g.DrawRectangle(pen, r);
+                using (var pen = new Pen(rim, 1f)) g.DrawPath(pen, path);
             }
+            }
+            g.SmoothingMode = smoothing;
+        }
+
+        /// <summary>Contorno de janela ou menu: acompanha o canto quando o Windows o arredonda (senão, raio 0).</summary>
+        public static void DrawWindowRim(Graphics g, Size size, bool acrylic, float radius)
+        {
+            var r = new Rectangle(0, 0, size.Width - 1, size.Height - 1);
+            if (radius > 0)
+            {
+                // Base contínua (a borda do Windows foi desligada); o reflexo do vidro vai por cima.
+                var smoothing = g.SmoothingMode;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                DrawRound(g, Border, r, radius);
+                g.SmoothingMode = smoothing;
+                if (acrylic) DrawAcrylicRim(g, r, radius);
+            }
+            else if (acrylic) DrawAcrylicRim(g, r);
+            else g.DrawRectangle(PenOf(Border), r);
         }
 
         /// <summary>Um cartão de vidro (opaco): cantos arredondados, borda sutil e o reflexo de 1 px no topo.</summary>
@@ -533,7 +557,7 @@ namespace ClclModerno
             }
             else if (role == "settingDivider") root.BackColor = Border;
             else root.BackColor = (role == "desktopCard" || role == "desktopCardSub") ? DesktopCard : role == "surface" ? Surface : Bg;
-            if (root is Form) { root.ForeColor = Text; Native.ApplyFrame(root.Handle, IsDark, root is PopupForm && !((PopupForm)root).IsMaximized); }
+            if (root is Form) { root.ForeColor = Text; Native.ApplyFrame(root.Handle, IsDark, root is PopupForm && !((PopupForm)root).IsMaximized, root is PopupForm); }
             root.Invalidate(true);
         }
 

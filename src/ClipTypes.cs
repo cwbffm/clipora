@@ -309,13 +309,18 @@ namespace ClclModerno
         }
 
         static bool IsUnc(string p) { return Store.IsRemotePath(p); }
-        static bool SafeIsDir(string p) { if (string.IsNullOrEmpty(p) || IsUnc(p)) return false; try { return Directory.Exists(p); } catch { return false; } }
+        /// <summary>UNC ou unidade mapeada: a interface não consulta o disco, para não travar com a rede fora do ar.</summary>
+        internal static bool IsNetworkPath(string p) { return IsUnc(p) || IsNetworkDrive(p); }
+        static bool SafeIsDir(string p) { if (string.IsNullOrEmpty(p) || IsNetworkPath(p)) return false; try { return Directory.Exists(p); } catch { return false; } }
 
         // Unidade mapeada desconectada faz cada consulta esperar a rede; o tipo da unidade é consulta local.
+        internal static Func<string, DriveType> DriveTypeOf = LocalDriveType; // trocado só no selftest
+        internal static DriveType LocalDriveType(string letter) { return new DriveInfo(letter).DriveType; }
+
         static bool IsNetworkDrive(string path)
         {
             if (path.Length < 3 || path[1] != ':') return false;
-            try { return new DriveInfo(path.Substring(0, 1)).DriveType == DriveType.Network; }
+            try { return DriveTypeOf(path.Substring(0, 1)) == DriveType.Network; }
             catch (ArgumentException) { return false; }
         }
 

@@ -143,7 +143,11 @@ namespace ClclModerno
             CrashLog.BeginSession(directory);
             using (var app = new App(store))
             {
-                app.CaptureImage(new Bitmap(8, 8), new ClipItem { Kind = ClipKind.Image, ImageW = 8, ImageH = 8 });
+                // como no programa real, a continuação da captura volta para esta linha, não para uma de fundo
+                var previous = System.Threading.SynchronizationContext.Current;
+                System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+                try { app.CaptureImage(new Bitmap(8, 8), new ClipItem { Kind = ClipKind.Image, ImageW = 8, ImageH = 8 }); }
+                finally { System.Threading.SynchronizationContext.SetSynchronizationContext(previous); }
                 app.OnSessionEnding();
                 bool stopped = !app._saveTimer.Enabled && store.History.Count == 1;
                 app.PrepareShutdown();
@@ -558,7 +562,7 @@ namespace ClclModerno
                 menu.BackColor = Theme.Surface;
                 menu.ForeColor = Theme.Text;
                 menu.Font = Theme.Ui;
-                if (menu.IsHandleCreated) Native.ApplyFrame(menu.Handle, Theme.IsDark, true);
+                if (menu.IsHandleCreated) Native.ApplyFrame(menu.Handle, Theme.IsDark, true, true);
                 menu.Invalidate();
             };
             menu.HandleCreated += (sender, e) => refresh();

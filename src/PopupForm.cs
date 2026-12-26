@@ -252,8 +252,8 @@ namespace ClclModerno
             _menu.ShowImageMargin = false;
             _menu.Padding = new Padding(Theme.S(4));
             _menu.Font = Theme.Ui;
-            _menu.HandleCreated += (s, e) => Native.ApplyFrame(_menu.Handle, Theme.IsDark, true);
-            _menu.Opening += (s, e) => { if (_menu.IsHandleCreated) Native.ApplyFrame(_menu.Handle, Theme.IsDark, true); };
+            _menu.HandleCreated += (s, e) => Native.ApplyFrame(_menu.Handle, Theme.IsDark, true, true);
+            _menu.Opening += (s, e) => { if (_menu.IsHandleCreated) Native.ApplyFrame(_menu.Handle, Theme.IsDark, true, true); };
             _menu.Closed += (s, e) => _search.Box.Focus();
 
             Disposed += (sender, e) =>
@@ -450,7 +450,7 @@ namespace ClclModerno
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            Native.ApplyFrame(Handle, Theme.IsDark, true);
+            Native.ApplyFrame(Handle, Theme.IsDark, true, true);
         }
 
         bool _imagePreview;
@@ -1112,7 +1112,7 @@ namespace ClclModerno
                 foreach (var card in new[] { _cardTool, _cardStatus, _embedded == null ? _cardList : _cardEmbed, _embedded == null ? _cardPreview : Rectangle.Empty })
                     if (card.Width > 4 && card.Height > 4) Theme.FillAndDrawRound(g, Theme.Bg, Theme.Border, card, Theme.Sf(12));
             }
-            g.DrawRectangle(Theme.PenOf(Theme.Border), 0, 0, Width - 1, Height - 1);
+            Theme.DrawWindowRim(g, Size, Theme.AcrylicOn && Native.IsRounded(Handle), Native.IsRounded(Handle) ? Theme.S(8) : 0);
         }
 
         // ---------------- Exibição ----------------

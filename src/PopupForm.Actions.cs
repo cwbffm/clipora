@@ -218,12 +218,12 @@ namespace ClclModerno
             {
                 _histBrowseClip = it;
                 _histStack.Clear();
-                if (paths.Length == 1 && Directory.Exists(paths[0]))
+                if (paths.Length == 1 && !ClipTypes.IsNetworkPath(paths[0]) && Directory.Exists(paths[0]))
                     _histStack.Add(new KeyValuePair<string, string>(FolderDisplayName(paths[0]), paths[0]));
                 else
                     _histStack.Add(new KeyValuePair<string, string>(it.Preview, ""));
             }
-            else if (paths.Length == 1 && Directory.Exists(paths[0]))
+            else if (paths.Length == 1 && !ClipTypes.IsNetworkPath(paths[0]) && Directory.Exists(paths[0]))
             {
                 _histStack.Add(new KeyValuePair<string, string>(FolderDisplayName(paths[0]), paths[0]));
             }
@@ -301,7 +301,7 @@ namespace ClclModerno
             foreach (var p in rawPaths)
             {
                 DateTime ts = DateTime.Now;
-                if (!Store.IsRemotePath(p)) try { ts = Directory.Exists(p) ? Directory.GetLastWriteTime(p) : File.GetLastWriteTime(p); } catch { }
+                if (!ClipTypes.IsNetworkPath(p)) try { ts = Directory.Exists(p) ? Directory.GetLastWriteTime(p) : File.GetLastWriteTime(p); } catch { }
                 var entry = new ClipItem { Kind = ClipKind.Files, Text = p, Time = ts };
                 if (words.Length == 0 || words.All(w => entry.SearchText.Contains(w))) list.Add(entry);
             }

@@ -162,6 +162,120 @@ namespace ClclModerno
             check("Base64 roundtrip", tx("Decodificar Base64", tx("Codificar Base64", "Olá Clipora!")) == "Olá Clipora!");
             check("TextKey normaliza trailing", ClipItem.TextKey("abc  \r\n\r\n") == ClipItem.TextKey("abc"));
 
+            // Espaços seguidos sem quebra de linha não podem congelar o "Em uma linha só"
+            var oneLine = "Em uma linha só (remover quebras)";
+            var lineCases = new[] { "a\r\nb", "  a  \n\n \t b\t\n", "a\rb", "a\u00A0\n\u00A0b", "   ", "sem quebra  aqui", "\n\na\n\n" };
+            check("Uma linha só mantém o resultado anterior", lineCases.All(c =>
+                tx(oneLine, c) == System.Text.RegularExpressions.Regex.Replace(c, @"\s*\r?\n\s*", " ").Trim()));
+            var spaced = "a" + new string(' ', 20000) + "x";
+            var lineWatch = System.Diagnostics.Stopwatch.StartNew();
+            check("Uma linha só preserva espaços no meio", tx(oneLine, spaced) == spaced);
+            check("Uma linha só não demora com muitos espaços", lineWatch.ElapsedMilliseconds < 500);
+
+            // Unidade de rede mapeada: a interface não consulta o disco (simulada em C:, sem mapear nada)
+            var mappedDir = Path.Combine(Path.GetTempPath(), "clipora-mapeada-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(mappedDir);
+            try
+            {
+                Func<ClipItem> folderClip = () => new ClipItem { Kind = ClipKind.Files, Text = mappedDir };
+                check("Pasta local é navegável", folderClip().HasLocalDir && folderClip().Type.Filter == "pasta");
+                ClipTypes.DriveTypeOf = letter => DriveType.Network;
+                check("Pasta em unidade de rede não é consultada", !folderClip().HasLocalDir);
+                check("Tipo em unidade de rede não consulta a pasta", folderClip().Type.Filter != "pasta");
+                check("Unidade mapeada continua abrindo no Explorer", !Store.IsRemotePath(mappedDir));
+            }
+            finally { ClipTypes.DriveTypeOf = ClipTypes.LocalDriveType; Directory.Delete(mappedDir); }
+
+            // Emoji cortado que já vem no texto copiado não pode quebrar a busca
+            check("Busca aceita emoji incompleto", new ClipItem { Text = "a\uD83D b" }.SearchText != null &&
+                new Template { Name = "n", Text = "a\uD83D b" }.SearchText != null && new Template { Name = "\uDE00", Text = "x" }.SearchText != null);
+
+            var throwing = Transforms.All.Where(t => t.Value != null).Where(t => { try { t.Value("a\uD83D b \uDE00"); return false; } catch (Exception) { return true; } }).Select(t => t.Key).ToArray();
+            check("Nenhuma transformação quebra com emoji incompleto " + string.Join("; ", throwing), throwing.Length == 0);
+
+            using (var pinned = new Bitmap(4, 4))
+            {
+                var missing = Path.Combine(Path.GetTempPath(), "clipora-sem-pasta-" + Guid.NewGuid().ToString("N"), "x.png");
+                bool saveFailed = false;
+                try { saveFailed = !SnipService.TrySaveImage(pinned, missing, false); } catch (Exception) { }
+                check("Falha ao salvar imagem fixada é informada", saveFailed);
+            }
+
+            var longText = string.Concat(Enumerable.Repeat("ação & \uD83D\uDE00 ", 12000));
+            string encoded = null;
+            try { encoded = tx("Codificar para URL", longText); } catch (UriFormatException) { }
+            check("Codificar para URL aceita texto grande", encoded != null && Uri.UnescapeDataString(encoded.Replace("%20", " ")) == longText);
+
+            // Texto copiado do Word e afins traz caracteres de controle: o backup precisa restaurar assim mesmo
+            var oddDir = Path.Combine(Path.GetTempPath(), "clipora-controle-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var oddText = "linha\u000Boutra\u0001fim \uD83D x";
+                var odd = new Store(Path.Combine(oddDir, "origem"));
+                odd.Templates.Add(new Template { Name = "n\u000Bome", Text = oddText, Abbrev = "ab\uD83D" });
+                odd.Settings.LastFolder = "pasta\uD83D\uFFFE";
+                var oddBackup = Path.Combine(oddDir, "b.clipora");
+                Directory.CreateDirectory(oddDir);
+                string oddFailure = "";
+                try
+                {
+                    odd.ExportBackup(oddBackup);
+                    var restored = new Store(Path.Combine(oddDir, "destino"));
+                    restored.ImportBackup(oddBackup);
+                    if (restored.Templates.Count != 1 || restored.Templates[0].Text != EmojiData.WellFormed(oddText)) oddFailure = "texto diferente";
+                }
+                catch (Exception ex) { oddFailure = ex.GetType().Name; }
+                check("Backup preserva caracteres de controle " + oddFailure, oddFailure == "");
+            }
+            finally { if (Directory.Exists(oddDir)) Directory.Delete(oddDir, true); }
+
+            var nonChars = "a\uFFFE b\uFFFF c";
+            var nonCharFail = Transforms.All.Where(t => t.Value != null).Where(t => { try { t.Value(nonChars); return false; } catch (Exception) { return true; } }).Select(t => t.Key).ToList();
+            try { var unused = new ClipItem { Text = nonChars }.SearchText; } catch (ArgumentException) { nonCharFail.Add("busca"); }
+            check("Não caracteres não quebram busca nem transformações " + string.Join("; ", nonCharFail), nonCharFail.Count == 0);
+
+            // Arquivo de terceiros com referências a caracteres proibidos não pode estragar o perfil
+            var hostileDir = Path.Combine(Path.GetTempPath(), "clipora-xml-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(hostileDir);
+                var xml = Path.Combine(hostileDir, "m.xml");
+                File.WriteAllText(xml, "<clipora versao=\"1\"><pasta caminho=\"p&#x0;q&#x1B;r\"/><modelo nome=\"m&#x0;\" pasta=\"p&#x0;q&#x1B;r\">t&#x0;u&#x1B;v&#xFFFE;</modelo></clipora>");
+                var profile = Path.Combine(hostileDir, "perfil");
+                var target = new Store(profile);
+                target.Settings.MaxItems = 77;
+                string hostileFail = "";
+                try
+                {
+                    target.ImportTemplates(xml);
+                    target.Settings.LastFolder = target.Folders.Count > 0 ? target.Folders[0] : "";
+                    target.SaveTemplates(); target.SaveSettings();
+                    var again = new Store(profile); again.Load();
+                    if (again.Settings.MaxItems != 77 || again.Templates.Count != 1) hostileFail = "perfil alterado";
+                    again.ExportBackup(Path.Combine(hostileDir, "b.clipora"));
+                    new Store(Path.Combine(hostileDir, "outro")).ImportBackup(Path.Combine(hostileDir, "b.clipora"));
+                }
+                catch (Exception ex) { hostileFail = ex.GetType().Name; }
+                check("XML com caracteres proibidos não estraga o perfil " + hostileFail, hostileFail == "");
+            }
+            finally { if (Directory.Exists(hostileDir)) Directory.Delete(hostileDir, true); }
+
+            // Contorno de vidro acompanha o canto arredondado da janela
+            using (var rimBitmap = new Bitmap(60, 40))
+            using (var rimGraphics = Graphics.FromImage(rimBitmap))
+            {
+                var rimArea = new Rectangle(0, 0, 59, 39);
+                Theme.DrawAcrylicRim(rimGraphics, rimArea, 8);
+                check("Contorno arredondado não pinta a ponta do canto", rimBitmap.GetPixel(0, 0).A == 0 && rimBitmap.GetPixel(59, 39).A == 0);
+                check("Contorno arredondado pinta topo, base e laterais", rimBitmap.GetPixel(30, 0).A > 0 && rimBitmap.GetPixel(30, 39).A > 0 && rimBitmap.GetPixel(0, 20).A > 0 && rimBitmap.GetPixel(59, 20).A > 0);
+                rimGraphics.Clear(Color.Transparent);
+                Theme.DrawAcrylicRim(rimGraphics, rimArea);
+                check("Contorno sem raio continua reto", rimBitmap.GetPixel(0, 0).A > 0);
+                rimGraphics.Clear(Color.Transparent);
+                Theme.DrawWindowRim(rimGraphics, rimBitmap.Size, true, 8);
+                check("Contorno da janela de vidro não some na base nem na direita", rimBitmap.GetPixel(30, 39).A >= 200 && rimBitmap.GetPixel(59, 20).A >= 200);
+            }
+
             // ClipTypes + UNC safety
             check("Tipo arquivos mistos doc", new ClipItem { Kind = ClipKind.Files, Text = @"C:\D\orcamento.xlsx" + "\n" + @"C:\D\contrato.pdf" }.Type.Filter == "documento");
             check("Tipo audio", new ClipItem { Kind = ClipKind.Files, Text = @"C:\D\a.mp3" }.Type.Filter == "midia");

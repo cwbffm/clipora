@@ -157,8 +157,8 @@ namespace ClclModerno
             dd.Font = Theme.Ui;
             dd.BackColor = Theme.Surface;
             dd.ForeColor = Theme.Text;
-            dd.HandleCreated += (s, e) => Native.ApplyFrame(dd.Handle, Theme.IsDark, true);
-            dd.Opening += (s, e) => { dd.BackColor = Theme.Surface; dd.ForeColor = Theme.Text; if (dd.IsHandleCreated) Native.ApplyFrame(dd.Handle, Theme.IsDark, true); };
+            dd.HandleCreated += (s, e) => Native.ApplyFrame(dd.Handle, Theme.IsDark, true, true);
+            dd.Opening += (s, e) => { dd.BackColor = Theme.Surface; dd.ForeColor = Theme.Text; if (dd.IsHandleCreated) Native.ApplyFrame(dd.Handle, Theme.IsDark, true, true); };
         }
 
         void Add(ToolStripItemCollection items, string text, Action a, string shortcut = null, bool danger = false)

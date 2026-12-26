@@ -41,9 +41,9 @@ namespace ClclModerno
                     var point = PointToClient(screenPos);
                     UpdateHover(ClientRectangle.Contains(point) ? point : new Point(-1, -1));
                 };
-                HandleCreated += (sender, e) => Native.ApplyFrame(Handle, Theme.IsDark, true);
+                HandleCreated += (sender, e) => Native.ApplyFrame(Handle, Theme.IsDark, true, true);
                 Opening += (sender, e) => Tag = Theme.Glass ? "glass" : null;
-                Opened += (sender, e) => { _lastHoverScreen = new Point(int.MinValue, int.MinValue); if (IsHandleCreated) Native.ApplyFrame(Handle, Theme.IsDark, true); PositionFooter(); _hoverTimer.Start(); _glass.Capture(this); };
+                Opened += (sender, e) => { _lastHoverScreen = new Point(int.MinValue, int.MinValue); if (IsHandleCreated) Native.ApplyFrame(Handle, Theme.IsDark, true, true); PositionFooter(); _hoverTimer.Start(); _glass.Capture(this); };
                 Closed += (sender, e) => { _hoverTimer.Stop(); _glass.Drop(); };
                 Disposed += (sender, e) => { _hoverTimer.Dispose(); _glass.Dispose(); };
             }
@@ -391,9 +391,8 @@ namespace ClclModerno
 
             protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
             {
-                var r = new Rectangle(0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
-                if (MenuGlass.For(e.ToolStrip) != null) Theme.DrawAcrylicRim(e.Graphics, r);
-                else e.Graphics.DrawRectangle(Theme.PenOf(Theme.Border), r);
+                Theme.DrawWindowRim(e.Graphics, e.ToolStrip.Size, MenuGlass.For(e.ToolStrip) != null,
+                    Native.IsRounded(e.ToolStrip.Handle) ? Theme.S(8) : 0);
             }
 
             protected override void OnRenderItemBackground(ToolStripItemRenderEventArgs e)

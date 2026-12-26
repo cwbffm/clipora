@@ -228,21 +228,34 @@ namespace ClclModerno
             if (a2) AttachThreadInput(me, target, false);
         }
 
-        public static void ApplyFrame(IntPtr hwnd, bool dark, bool roundCorners)
+        // Janelas cujo canto o Windows arredondou (só o 11 aceita): nelas o Clipora desenha o contorno e o do sistema sai.
+        static readonly System.Collections.Generic.HashSet<IntPtr> _rounded = new System.Collections.Generic.HashSet<IntPtr>();
+        const int DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
+        public static bool IsRounded(IntPtr hwnd) { return _rounded.Contains(hwnd); }
+
+        static void SetRounded(IntPtr hwnd, bool round)
+        {
+            int v = round ? 2 : 1; // DWMWCP_ROUND / DWMWCP_DONOTROUND
+            if (DwmSetWindowAttribute(hwnd, 33, ref v, 4) == 0 && round) _rounded.Add(hwnd);
+            else _rounded.Remove(hwnd);
+        }
+
+        static void SetBorderColor(IntPtr hwnd, bool ownRim)
+        {
+            var b = Theme.Border;
+            int border = ownRim && IsRounded(hwnd) ? DWMWA_COLOR_NONE : b.R | (b.G << 8) | (b.B << 16);
+            DwmSetWindowAttribute(hwnd, 34, ref border, 4);
+        }
+
+        public static void ApplyFrame(IntPtr hwnd, bool dark, bool roundCorners, bool ownRim = false)
         {
             if (!IsWindows || hwnd == IntPtr.Zero) return;
             try
             {
                 int on = dark ? 1 : 0;
                 if (DwmSetWindowAttribute(hwnd, 20, ref on, 4) != 0) DwmSetWindowAttribute(hwnd, 19, ref on, 4);
-                if (roundCorners)
-                {
-                    int round = 2; // DWMWCP_ROUND (Windows 11)
-                    DwmSetWindowAttribute(hwnd, 33, ref round, 4);
-                }
-                var b = Theme.Border;
-                int border = b.R | (b.G << 8) | (b.B << 16);
-                DwmSetWindowAttribute(hwnd, 34, ref border, 4);
+                if (roundCorners) SetRounded(hwnd, true);
+                SetBorderColor(hwnd, ownRim);
             }
             catch { }
         }
@@ -251,7 +264,7 @@ namespace ClclModerno
         public static void SetCorners(IntPtr hwnd, bool round)
         {
             if (!IsWindows || hwnd == IntPtr.Zero) return;
-            try { int v = round ? 2 : 1; DwmSetWindowAttribute(hwnd, 33, ref v, 4); } catch { }
+            try { SetRounded(hwnd, round); SetBorderColor(hwnd, true); } catch { } // só a janela principal usa, e ela desenha o contorno
         }
 
         [StructLayout(LayoutKind.Sequential)]

@@ -1158,6 +1158,13 @@ namespace ClclModerno
             }
         }
 
+        /// <summary>Salvamento pedido pelo menu da imagem fixada: a falha aparece na tela em vez de sumir no log.</summary>
+        internal static bool TrySaveImage(Bitmap bmp, string path, bool jpeg)
+        {
+            try { SaveImage(bmp, path, jpeg); return true; }
+            catch (Exception ex) { Toast.Show(I18n.T("Não foi possível salvar a captura."), ex.Message); return false; }
+        }
+
         public void Begin(int delaySeconds = 0, Action afterSnapshot = null)
         {
             if (_busy) return;
@@ -1300,7 +1307,7 @@ namespace ClclModerno
             _menu.Items.Add(I18n.T("Salvar…"), null, (s, e) =>
             {
                 using (var d = new SaveFileDialog { Filter = "PNG|*.png|JPEG|*.jpg", FileName = I18n.F("Captura {0}", DateTime.Now.ToString("yyyy-MM-dd HHmmss")) })
-                    if (d.ShowDialog(this) == DialogResult.OK) SnipService.SaveImage(_img, d.FileName, d.FilterIndex == 2);
+                    if (d.ShowDialog(this) == DialogResult.OK) SnipService.TrySaveImage(_img, d.FileName, d.FilterIndex == 2);
             });
             _menu.Items.Add(I18n.T("Tamanho original"), null, (s, e) => SetZoom(1f));
             _menu.Items.Add(new ToolStripSeparator());

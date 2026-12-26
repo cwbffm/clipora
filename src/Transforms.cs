@@ -19,7 +19,7 @@ namespace ClclModerno
             T("Primeira Letra De Cada Palavra", s => Pt.TextInfo.ToTitleCase(s.ToLower(Pt))),
             T("Primeira letra da frase", s => string.IsNullOrWhiteSpace(s) ? s : char.ToUpper(s.TrimStart()[0], Pt) + s.TrimStart().Substring(1).ToLower(Pt)),
             T("-", null),
-            T("Em uma linha só (remover quebras)", s => Regex.Replace(s, @"\s*\r?\n\s*", " ").Trim()),
+            T("Em uma linha só (remover quebras)", s => string.Join(" ", s.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0))),
             T("Remover espaços extras", s => string.Join("\r\n", Lines(s).Select(l => Regex.Replace(l.Trim(), @"[ \t]{2,}", " ")))),
             T("Remover linhas vazias", s => string.Join("\r\n", Lines(s).Where(l => l.Trim().Length > 0))),
             T("Remover linhas duplicadas", s => string.Join("\r\n", Lines(s).Distinct())),
@@ -40,7 +40,7 @@ namespace ClclModerno
             T("Cor: HEX ⇄ RGB", s => ColorConvert(s)),
             T("Remover acentos", s => RemoveAccents(s)),
             T("Só números", s => new string(s.Where(char.IsDigit).ToArray())),
-            T("Codificar para URL", s => Uri.EscapeDataString(s)),
+            T("Codificar para URL", s => EscapeForUrl(s)),
             T("Decodificar URL", s => { try { return Uri.UnescapeDataString(s.Replace('+', ' ')); } catch { return s; } }),
             T("Codificar Base64", s => Convert.ToBase64String(Encoding.UTF8.GetBytes(s))),
             T("Decodificar Base64", s => { try { return Encoding.UTF8.GetString(Convert.FromBase64String(s.Trim())); } catch { return s; } }),
@@ -54,6 +54,21 @@ namespace ClclModerno
         {
             var words = Regex.Split(RemoveAccents(s).Trim(), @"[^A-Za-z0-9]+|(?<=[a-z])(?=[A-Z])").Where(w => w.Length > 0).ToList();
             return string.Join(sep, words.Select((w, i) => f(w, i)));
+        }
+
+        // Uri.EscapeDataString recusa textos acima de 65 mil caracteres: codifica em pedaços, sem partir um emoji
+        static string EscapeForUrl(string s)
+        {
+            s = EmojiData.WellFormed(s);
+            var sb = new StringBuilder(s.Length);
+            for (int start = 0; start < s.Length; )
+            {
+                int length = Math.Min(32000, s.Length - start);
+                if (char.IsHighSurrogate(s[start + length - 1])) length--;
+                sb.Append(Uri.EscapeDataString(s.Substring(start, length)));
+                start += length;
+            }
+            return sb.ToString();
         }
 
         static string ColorConvert(string s)
@@ -139,7 +154,7 @@ namespace ClclModerno
 
         public static string RemoveAccents(string s)
         {
-            var d = s.Normalize(NormalizationForm.FormD);
+            var d = EmojiData.WellFormed(s).Normalize(NormalizationForm.FormD);
             var sb = new StringBuilder();
             foreach (var c in d) if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
             return sb.ToString().Normalize(NormalizationForm.FormC);

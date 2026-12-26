@@ -196,7 +196,7 @@ namespace ClclModerno
                 bool found = false;
                 for (int i = 0; i < paths.Length; i++)
                 {
-                    if (!Store.IsRemotePath(paths[i]))
+                    if (!ClipTypes.IsNetworkPath(paths[i]))
                     {
                         try { if (Directory.Exists(paths[i])) { found = true; break; } } catch { }
                     }
@@ -1334,7 +1334,7 @@ namespace ClclModerno
             doc.AppendChild(root);
 
             var cfgEl = doc.CreateElement("config");
-            cfgEl.InnerText = cfgText;
+            cfgEl.InnerText = EmojiData.WellFormed(cfgText);
             root.AppendChild(cfgEl);
 
             var tplEl = doc.CreateElement("templates");
@@ -1381,6 +1381,7 @@ namespace ClclModerno
         {
             return new System.Xml.XmlReaderSettings
             {
+                CheckCharacters = false, // texto copiado do Word traz caracteres de controle, gravados como &#xB;
                 DtdProcessing = System.Xml.DtdProcessing.Prohibit,
                 XmlResolver = null,
                 MaxCharactersInDocument = BackupProtection.MaxBytes // cobre tudo o que é gravado
@@ -1577,14 +1578,14 @@ namespace ClclModerno
             var root = doc.CreateElement("clipora");
             root.SetAttribute("versao", "1");
             doc.AppendChild(root);
-            foreach (var f in folders) { var e = doc.CreateElement("pasta"); e.SetAttribute("caminho", f); root.AppendChild(e); }
+            foreach (var f in folders) { var e = doc.CreateElement("pasta"); e.SetAttribute("caminho", EmojiData.WellFormed(f)); root.AppendChild(e); }
             foreach (var t in templates)
             {
                 var e = doc.CreateElement("modelo");
-                e.SetAttribute("nome", t.Name ?? ""); e.SetAttribute("pasta", t.Folder ?? "");
-                if (!string.IsNullOrEmpty(t.Abbrev)) e.SetAttribute("abreviacao", t.Abbrev);
+                e.SetAttribute("nome", EmojiData.WellFormed(t.Name ?? "")); e.SetAttribute("pasta", EmojiData.WellFormed(t.Folder ?? ""));
+                if (!string.IsNullOrEmpty(t.Abbrev)) e.SetAttribute("abreviacao", EmojiData.WellFormed(t.Abbrev));
                 if (t.HotKey != 0) { e.SetAttribute("atalhoMods", t.HotMods.ToString()); e.SetAttribute("atalhoTecla", t.HotKey.ToString()); }
-                e.InnerText = t.Text ?? "";
+                e.InnerText = EmojiData.WellFormed(t.Text ?? ""); // meio emoji não cabe em XML e derrubava o backup
                 root.AppendChild(e);
             }
             return doc;

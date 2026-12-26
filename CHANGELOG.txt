@@ -7,6 +7,8 @@ Versão 1.0.155
 • Visual: Configurações com títulos iguais, setas e barras de rolagem no tema, busca e modelos do menu rápido sem cortes.
 • OCR: recupera muito mais acentos em capturas de 1440p e 4K (a leitura leva um pouco mais).
 • Desligamento do Windows: o histórico é salvo já no primeiro aviso e sobras de gravações interrompidas são limpas.
+• Correções: backup com modelos que têm caracteres especiais, busca e codificação de URL com textos problemáticos, sem travar em textos com muitos espaços ou em unidades de rede (nelas, as pastas não se abrem no histórico).
+• Bordas: janelas e menus arredondados ganharam um contorno contínuo, com reflexo de vidro no acrílico.
 
 Versão 1.0.154
 --------------

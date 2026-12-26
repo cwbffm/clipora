@@ -467,11 +467,28 @@ namespace ClclModerno
 
         public static string Normalize(string s)
         {
-            var d = (s ?? "").ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var d = WellFormed(s ?? "").ToLowerInvariant().Normalize(NormalizationForm.FormD);
             var sb = new StringBuilder(d.Length);
             foreach (var c in d)
                 if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
             return sb.ToString();
+        }
+
+        /// <summary>Meio emoji (substituto sem par) ou U+FFFE/U+FFFF podem vir de outro programa e faz o Normalize lançar exceção.</summary>
+        internal static string WellFormed(string s)
+        {
+            char[] fixedChars = null;
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (s[i] != '\uFFFE' && s[i] != '\uFFFF') // o Normalize e o XML também recusam estes dois
+                {
+                    if (!char.IsSurrogate(s[i])) continue;
+                    if (char.IsSurrogatePair(s, i)) { i++; continue; }
+                }
+                if (fixedChars == null) fixedChars = s.ToCharArray();
+                fixedChars[i] = '\uFFFD';
+            }
+            return fixedChars == null ? s : new string(fixedChars);
         }
 
         public static Rectangle Src(EmojiEntry e)
