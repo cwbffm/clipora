@@ -80,6 +80,109 @@ namespace ClclModerno
             }
         }
 
+        // Aviso de desligamento: a última cópia é salva já no primeiro aviso, e a marca de sessão só sai com tudo salvo.
+        internal static bool CheckSessionEndSave(string directory)
+        {
+            var store = new Store(directory);
+            CrashLog.BeginSession(directory);
+            var marker = System.IO.Path.Combine(directory, "sessao.ativa");
+            using (var app = new App(store))
+            {
+                store.AddClipboardItem(new ClipItem { Text = "copied before shutdown" });
+                app.OnSessionEnding();
+                var reopened = new Store(directory);
+                reopened.Load();
+                bool savedOnFirstNotice = reopened.History.Count == 1 && System.IO.File.Exists(marker);
+                app.PrepareShutdown();
+                app._tray.Dispose();
+                return savedOnFirstNotice && !System.IO.File.Exists(marker);
+            }
+        }
+
+        internal static bool CheckSessionEndFailure(string directory)
+        {
+            System.IO.Directory.CreateDirectory(System.IO.Path.Combine(directory, "historico.dat")); // força a falha da gravação
+            var store = new Store(directory);
+            CrashLog.BeginSession(directory);
+            var marker = System.IO.Path.Combine(directory, "sessao.ativa");
+            using (var app = new App(store))
+            {
+                store.AddClipboardItem(new ClipItem { Text = "cannot be written" });
+                app.PrepareShutdown();
+                CrashLog.EndSession(); // a saída normal que vem depois não pode apagar a marca
+                app._tray.Dispose();
+                return System.IO.File.Exists(marker);
+            }
+        }
+
+        internal static bool CheckSessionEndUnreadHistory(string directory)
+        {
+            var seed = new Store(directory);
+            seed.AddClipboardItem(new ClipItem { Text = "already on disk" });
+            seed.PrepareHistorySave()();
+            var store = new Store(directory);
+            // arquivo preso: não dá para ler nem renomear, então a gravação fica bloqueada
+            using (new System.IO.FileStream(System.IO.Path.Combine(directory, "historico.dat"), System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.None))
+                store.Load();
+            CrashLog.BeginSession(directory);
+            var marker = System.IO.Path.Combine(directory, "sessao.ativa");
+            using (var app = new App(store))
+            {
+                store.AddClipboardItem(new ClipItem { Text = "cannot be written" });
+                app.OnSessionEnding();
+                app.PrepareShutdown();
+                app._tray.Dispose();
+                return store.HistoryReadFailed && System.IO.File.Exists(marker);
+            }
+        }
+
+        // imagem ainda na fila: o salvamento do aviso a grava sem deixar o timer religado
+        internal static bool CheckSessionEndTimer(string directory)
+        {
+            var store = new Store(directory);
+            CrashLog.BeginSession(directory);
+            using (var app = new App(store))
+            {
+                app.CaptureImage(new Bitmap(8, 8), new ClipItem { Kind = ClipKind.Image, ImageW = 8, ImageH = 8 });
+                app.OnSessionEnding();
+                bool stopped = !app._saveTimer.Enabled && store.History.Count == 1;
+                app.PrepareShutdown();
+                app._tray.Dispose();
+                return stopped;
+            }
+        }
+
+        bool _sessionSaved; // salvo no aviso de desligamento e nada mudou depois
+
+        /// <summary>O Windows pergunta antes de desligar: é o momento mais seguro para gravar, pois ninguém foi encerrado ainda.</summary>
+        internal void OnSessionEnding()
+        {
+            if (_exiting) return;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            CrashLog.ShutdownTrace("aviso do Windows recebido");
+            _saveTimer.Stop();
+            _sessionSaved = TrySaveAll();
+            _saveTimer.Stop(); // o SaveAll pode religar o timer ao levar imagens ao histórico
+            CrashLog.ShutdownTrace("gravação: ok=" + _sessionSaved + " em " + watch.ElapsedMilliseconds + " ms");
+        }
+
+        /// <summary>Grava o que faltar e só então apaga a marca de sessão, antes da limpeza de atalhos e bandeja.</summary>
+        internal void PrepareShutdown()
+        {
+            bool writing = _historyWrite != null && !_historyWrite.IsCompleted;
+            bool saved = (_sessionSaved && _images.Count == 0 && !writing) || TrySaveAll();
+            if (saved) CrashLog.EndSession();
+            else CrashLog.KeepSessionMarker();
+            CrashLog.ShutdownTrace("encerrando: salvo=" + saved);
+        }
+
+        bool TrySaveAll()
+        {
+            // histórico não lido não é gravado: mesma condição do "Sair"
+            try { return SaveAll() == null && !_historySaveFailed && !(_store.HistoryReadFailed && _store.History.Count > 0); }
+            catch (Exception ex) { CrashLog.Write("SaveAll ao fechar", ex); return false; }
+        }
+
         public App()
         {
             _store = new Store();
@@ -109,6 +212,8 @@ namespace ClclModerno
             _popup.Icon = AppIcon;
             Theme.Changed += OnThemeChangedIcon;
             _popup.ExternalShutdownRequested += ShutdownForInstaller;
+            _popup.SessionEnding += OnSessionEnding;
+            _popup.SessionEndCancelled += ScheduleSave; // religa a gravação automática parada no aviso
             _popup.CurrentClipboardText = () => { try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { return ""; } };
             var _ = _popup.Handle; // cria a janela agora (para BeginInvoke)
             Toast.Ui = _popup;
@@ -1123,8 +1228,10 @@ namespace ClclModerno
                 next.Value.ImagePng = png;
                 changed |= _store.AddCapturedImage(next.Value);
             }
-            if (!changed || _popup == null) return;
-            ScheduleSave(); _popup.RefreshData(); _quick.RefreshHistory();
+            if (!changed) return;
+            ScheduleSave();
+            if (_popup == null) return;
+            _popup.RefreshData(); _quick.RefreshHistory();
         }
 
         /// <summary>Selftest: imagem ainda na fila é salva e não passa à frente de um texto copiado depois.</summary>
@@ -1419,7 +1526,7 @@ namespace ClclModerno
             finally { _pulling = false; }
         }
 
-        void ScheduleSave() { _saveTimer.Stop(); _saveTimer.Start(); }
+        void ScheduleSave() { _sessionSaved = false; _saveTimer.Stop(); _saveTimer.Start(); }
 
         System.Threading.Tasks.Task _historyWrite;
 
@@ -1613,7 +1720,7 @@ namespace ClclModerno
         void ShutdownForInstaller()
         {
             if (_exiting) return;
-            try { SaveAll(); } catch (Exception ex) { CrashLog.Write("SaveAll ao fechar", ex); }
+            PrepareShutdown();
             Shutdown();
         }
 

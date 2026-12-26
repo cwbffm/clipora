@@ -9,7 +9,24 @@ namespace ClclModerno
 {
     internal partial class SettingsForm
     {
-        static void StyleNum(NumericUpDown n) { n.BorderStyle = BorderStyle.None; n.Font = Theme.Ui; n.TextAlign = HorizontalAlignment.Center; }
+        static void StyleNum(NumericUpDown n)
+        {
+            n.BorderStyle = BorderStyle.None; n.Font = Theme.Ui; n.TextAlign = HorizontalAlignment.Center;
+            // as setas nativas são claras e não seguem o tema: desenha por cima delas (Controls[0])
+            var arrows = n.Controls[0];
+            arrows.Paint += (s, e) =>
+            {
+                var g = e.Graphics;
+                g.Clear(n.BackColor);
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                float cx = arrows.Width / 2f, half = arrows.Height / 2f, w = Theme.Sf(3.5f), h = Theme.Sf(2f);
+                using (var pen = new Pen(Theme.SubText, Theme.Sf(1.4f)))
+                {
+                    g.DrawLines(pen, new[] { new PointF(cx - w, half / 2 + h), new PointF(cx, half / 2 - h), new PointF(cx + w, half / 2 + h) });
+                    g.DrawLines(pen, new[] { new PointF(cx - w, half * 1.5f - h), new PointF(cx, half * 1.5f + h), new PointF(cx + w, half * 1.5f - h) });
+                }
+            };
+        }
 
         // As mesmas colunas passam a uma pilha quando a janela fica estreita.
         Panel SettingsColumns(Panel page, int first, int second, int end, bool frame = true)
@@ -111,11 +128,11 @@ namespace ClclModerno
             Theme.DrawRound(g, Theme.Border, bounds, Theme.Sf(12));
         }
 
-        int PageTitle(Panel p, string title, bool illustrated = false)
+        int PageTitle(Panel p, string title)
         {
-            var t = MakeLabel(I18n.T(title), illustrated ? WStyle.Font(29, true) : Theme.Title);
+            var t = MakeLabel(I18n.T(title), WStyle.Font(29, true));
             _rebindLang.Add(() => t.Text = I18n.T(title));
-            int titleHeight = Theme.S(illustrated ? 47 : 32);
+            int titleHeight = Theme.S(47);
             t.SetBounds(Theme.S(28), Theme.S(20), p.ClientSize.Width - Theme.S(76), titleHeight);
             t.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             p.Controls.Add(t);

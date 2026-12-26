@@ -139,7 +139,7 @@ namespace ClclModerno
             _history.Activated += i => Choose(PasteMode.Auto);
             _history.Clicked += i => EnsurePreview();
             _history.AllowMulti = true;
-            _history.MultiChanged += () => { if (_history.Multi.Count > 1 && !PreviewOn) TogglePreview(); SyncPreview(); };
+            _history.MultiChanged += () => { if (_history.Multi.Count > 1 && !PreviewWanted) TogglePreview(); SyncPreview(); };
             _history.RightClicked += (i, p) => ShowHistoryMenu(_history.PointToScreen(p));
             _history.SelectionChanged += SyncPreview;
             _newFolder.Click += (sender, e) => OnFooterButton("newfolder");
@@ -454,7 +454,19 @@ namespace ClclModerno
         }
 
         bool _imagePreview;
-        bool PreviewOn { get { return _store.Settings.ShowPreview || _imagePreview; } }
+        internal bool PreviewShown { get { return PreviewOn; } }
+        internal int ListCardWidth { get { return _cardList.Width; } }
+        internal int MinimumWidthNeeded { get { return MinW; } }
+        bool PreviewWanted { get { return _store.Settings.ShowPreview || _imagePreview; } }
+        // a imagem abre a prévia mesmo desligada (e alarga a janela); a prévia normal só aparece se couber
+        bool PreviewForced { get { return _imagePreview && !_store.Settings.ShowPreview; } }
+        bool PreviewOn { get { return PreviewForced || (_store.Settings.ShowPreview && PreviewFits); } }
+        /// <summary>Largura em que a lista ainda mostra os títulos com a prévia ao lado.</summary>
+        int ComfortListWidth { get { return Math.Max(Theme.S(520), MinListWidth); } }
+        int PreviewFitWidth { get { return NavWidth + ComfortListWidth + MinPreviewWidth + Theme.S(24); } }
+        // em tela menor que isso, a janela na largura toda ainda mostra a prévia
+        bool PreviewFits { get { return ClientSize.Width >= PreviewFitWidth || ClientSize.Width >= Screen.FromControl(this).WorkingArea.Width; } }
+        bool _previewWasOn;
         public bool CanResize { get { return !_store.Settings.PopupMaximized; } }
         bool Maximized { get { return _store.Settings.PopupMaximized; } }
         public bool IsMaximized { get { return Maximized; } }
@@ -747,6 +759,8 @@ namespace ClclModerno
         public void AfterSettings(bool previewChanged)
         {
             if (!Visible) return;
+            // ligada nas Configurações: a janela estreita alarga para mostrá-la, como no Ctrl+I
+            if (previewChanged && !Maximized && _store.Settings.ShowPreview && !PreviewFits) _store.Settings.PopupW = PreviewFitWidth;
             if (previewChanged && !Maximized) ApplySize();
             _preview.Visible = PreviewOn;
             PerformLayout();
@@ -845,13 +859,13 @@ namespace ClclModerno
         {
             get
             {
-                int avail = ClientSize.Width - NavWidth - MinListWidth - Theme.S(16);
+                int avail = ClientSize.Width - NavWidth - ComfortListWidth - Theme.S(16);
                 int cap = Math.Max(Theme.S(Maximized ? 960 : 720), (int)(ClientSize.Width * 0.62));
                 return Math.Max(MinPreviewWidth, Math.Min(cap, avail));
             }
         }
         int MaxNavWidth { get { return Math.Max(MinNavTextWidth, Math.Min(Theme.S(300), ClientSize.Width - PreviewWidth - MinListWidth - Theme.S(16))); } }
-        int MinW { get { return NavWidth + MinListWidth + (PreviewOn ? MinPreviewWidth : 0) + Theme.S(24); } }
+        int MinW { get { return NavWidth + ComfortListWidth + (PreviewForced ? MinPreviewWidth : 0) + Theme.S(24); } }
         int MinH { get { return Theme.S(420); } }
         int _emojiPreviewWidth, _symbolPreviewWidth;
         int PreviewWidth
@@ -867,7 +881,7 @@ namespace ClclModerno
                 }
                 // limite pela lateral recolhida: usar NavWidth aqui faria NavWidth -> CanExpandNav -> PreviewWidth em laço infinito
                 int max = Math.Max(MinPreviewWidth, Math.Min(Math.Max(Theme.S(Maximized ? 960 : 720), (int)(ClientSize.Width * 0.62)),
-                    ClientSize.Width - MinNavWidth - MinListWidth - Theme.S(16)));
+                    ClientSize.Width - MinNavWidth - ComfortListWidth - Theme.S(16)));
                 int w = _store.Settings.PreviewW > 0 ? _store.Settings.PreviewW
                     : (int)(ClientSize.Width * (Maximized ? 0.38 : 0.33));
                 if (_store.Settings.PreviewW <= 0) w = Math.Min(Theme.S(Maximized ? 760 : 600), w);
@@ -903,10 +917,10 @@ namespace ClclModerno
         {
             var settings = _store.Settings;
             int width = settings.PopupW > 0 ? settings.PopupW :
-                Math.Min(Theme.S(PreviewOn ? 1440 : 1040), (int)(area.Width * (PreviewOn ? 0.60 : 0.46)));
+                Math.Max(PreviewWanted ? PreviewFitWidth : 0, Math.Min(Theme.S(PreviewWanted ? 1440 : 1040), (int)(area.Width * (PreviewWanted ? 0.60 : 0.46))));
             int height = settings.PopupH > 0 ? settings.PopupH :
                 Math.Min(Theme.S(920), (int)(area.Height * 0.72));
-            return new Size(Math.Max(MinW, width), Math.Max(MinH, height));
+            return new Size(Math.Max(MinW, Math.Min(width, area.Width)), Math.Max(MinH, height));
         }
 
         void FitToMonitor(Rectangle area, Rectangle desired)
@@ -937,12 +951,14 @@ namespace ClclModerno
         {
             if (m.Msg == Native.WM_QUERYENDSESSION)
             {
+                if (SessionEnding != null) SessionEnding();
                 m.Result = new IntPtr(1);
                 return;
             }
             if (m.Msg == Native.WM_ENDSESSION)
             {
                 if (m.WParam != IntPtr.Zero) RequestExternalShutdown();
+                else if (SessionEndCancelled != null) SessionEndCancelled();
                 m.Result = IntPtr.Zero;
                 return;
             }
@@ -1076,6 +1092,8 @@ namespace ClclModerno
             var content = new Rectangle(inner.X, ct, inner.Width, Math.Max(0, _footer.Top - ct));
             _histPanel.Bounds = content; _tplPanel.Bounds = content; _emojiPanel.Bounds = content;
 
+            _preview.Visible = PreviewOn && _embedded == null;
+            if (_previewWasOn != PreviewOn) { _previewWasOn = PreviewOn; if (_embedded == null) UpdateFooter(); }
             if (PreviewOn) _preview.Bounds = new Rectangle(_cardPreview.X, _cardPreview.Y, _cardPreview.Width, _cardPreview.Height + Theme.S(4)); // + espaço da sombra
             _split.Visible = SplitWanted;
             _split.SetBounds(lw - _split.Width / 2, top, _split.Width, cardH);
@@ -1220,6 +1238,19 @@ namespace ClclModerno
 
         bool _allowExternalClose;
         public event Action ExternalShutdownRequested;
+        /// <summary>Windows perguntando se pode desligar (ainda dá tempo de salvar) e desligamento cancelado.</summary>
+        public event Action SessionEnding, SessionEndCancelled;
+
+        internal static string SearchSummary(int shown, int total, string filter)
+        {
+            return filter != null ? I18n.F(total == 1 ? "{0} de {1} item · {2}" : "{0} de {1} itens · {2}", shown, total, filter)
+                : I18n.F(total == 1 ? "{0} de {1} item" : "{0} de {1} itens", shown, total);
+        }
+
+        internal static string HistorySummary(int total, int pinned)
+        {
+            return I18n.F(total == 1 ? "{0} item" : "{0} itens", total) + " · " + I18n.F(pinned == 1 ? "{0} fixado" : "{0} fixados", pinned);
+        }
 
         void RequestExternalShutdown()
         {
@@ -1374,9 +1405,8 @@ namespace ClclModerno
                     int total = _store.History.Count(h => !h.IsEmojiOrSymbol), pinned = _store.History.Count(h => h.Pinned && !h.IsEmojiOrSymbol);
                     _heading.Title = I18n.T("Histórico");
                     string filterName = fk == "" ? null : fk == WorkspaceSidebar.PinnedKey ? I18n.T("Itens fixados") : I18n.T(ClipTypes.Filters.First(f => f[0] == fk)[1]);
-                    _heading.Subtitle = filterName != null ? I18n.F("{0} de {1} itens · {2}", historyCount, total, filterName)
-                        : words.Length > 0 ? I18n.F("{0} de {1} itens", historyCount, total)
-                        : I18n.F("{0} itens · {1} fixados", total, pinned);
+                    _heading.Subtitle = filterName != null || words.Length > 0 ? SearchSummary(historyCount, total, filterName)
+                        : HistorySummary(total, pinned);
                     _history.EmptyTitle = I18n.T(words.Length > 0 || fk != "" ? "Nada encontrado" : "Nada copiado ainda");
                     _history.EmptyText = words.Length > 0 || fk != "" ? "" : I18n.T("Tudo o que você copiar (Ctrl+C) aparece aqui.");
                     _history.SetItems(hist, keep);
@@ -1570,7 +1600,7 @@ namespace ClclModerno
         void EnsurePreview()
         {
             SyncPreview();
-            if (!PreviewOn) TogglePreview();
+            if (!PreviewWanted) TogglePreview(); // janela estreita não alarga a cada clique
             _search.Box.Focus();
         }
 
@@ -1624,7 +1654,7 @@ namespace ClclModerno
             if (Visible) _search.Box.Focus();
         }
 
-        void TogglePreview()
+        internal void TogglePreview()
         {
             var st = _store.Settings;
             int curW = Width;
@@ -1636,9 +1666,14 @@ namespace ClclModerno
                 if (DataChanged != null) DataChanged();
                 return;
             }
-            st.ShowPreview = !st.ShowPreview;
-            // ajusta a largura salva: abre/fecha o espaço do painel
-            st.PopupW = st.ShowPreview ? curW + PreviewWidthFor(curW + Theme.S(330)) : Math.Max(Theme.S(360), curW - PreviewWidthFor(curW));
+            // ligada mas escondida por falta de espaço: só alarga
+            if (st.ShowPreview && !PreviewFits) st.PopupW = PreviewFitWidth;
+            else
+            {
+                st.ShowPreview = !st.ShowPreview;
+                // ajusta a largura salva: abre/fecha o espaço do painel
+                st.PopupW = st.ShowPreview ? Math.Max(PreviewFitWidth, curW + PreviewWidthFor(curW + Theme.S(330))) : Math.Max(Theme.S(360), curW - PreviewWidthFor(curW));
+            }
             ApplySize();
             if (_animTimer != null) { _animTimer.Stop(); }
             if (Opacity < 1) Opacity = 1;

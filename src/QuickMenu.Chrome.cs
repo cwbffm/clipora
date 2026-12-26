@@ -130,7 +130,7 @@ namespace ClclModerno
                 }
                 if (_searchWrap != null && _searchControl != null && !_searchWrap.IsDisposed && !_searchControl.IsDisposed)
                 {
-                    int targetW = Math.Max(Theme.S(150), (int)Math.Round(ClientSize.Width * 0.72));
+                    int targetW = Math.Max(Theme.S(150), (int)Math.Round(ClientSize.Width * 0.78));
                     int desiredX = (ClientSize.Width - targetW) / 2;
                     int localX = Math.Max(0, desiredX - _searchWrap.Left);
                     int maxW = Math.Max(Theme.S(80), _searchWrap.Width - localX);
@@ -523,7 +523,9 @@ namespace ClclModerno
                     int left = row.Image != null ? Theme.S(27) + iconWidth : Theme.S(18);
                     int bw = MeasureRowBadgeWidth(e.Graphics, row.Badge);
                     int rightReserve = Theme.S(row.HasDropDownItems ? 32 : 18);
-                    if (!string.IsNullOrEmpty(row.ShortcutKeyDisplayString)) rightReserve += Theme.S(58);
+                    if (!string.IsNullOrEmpty(row.ShortcutKeyDisplayString))
+                        rightReserve += row.HasDropDownItems ? Theme.S(58)
+                            : TextRenderer.MeasureText(e.Graphics, row.ShortcutKeyDisplayString, e.TextFont, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(8);
                     if (bw > 0) rightReserve += bw + Theme.S(10);
                     var tr = new Rectangle(left, 0, Math.Max(0, e.Item.Width - left - rightReserve), row.Height);
                     TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, tr, e.TextColor, flags | TextFormatFlags.EndEllipsis);

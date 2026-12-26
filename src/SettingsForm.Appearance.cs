@@ -9,7 +9,7 @@ namespace ClclModerno
         void BuildAppearancePage(Settings s)
         {
             var pg = _pages[1];
-            int y = PageTitle(pg, "Aparência", true);
+            int y = PageTitle(pg, "Aparência");
             _presets.Choices = new[] { 3, 2, 0 };
             _presets.Selected = s.ThemePreset;
             HeroBanner summary;
@@ -43,7 +43,8 @@ namespace ClclModerno
             };
             _accent.SquareSwatches = true;
             _accent.Names = I18n.TA(Theme.AccentNames);
-            _accent.Width = Theme.S(8 * 36);
+            _accent.Hidden = 1; // "Cor do Windows" já tem o botão abaixo
+            _accent.Width = Theme.S(7 * 36);
             _accent.Selected = s.AccentChoice;
             Action pickRgb = () =>
             {
@@ -67,6 +68,9 @@ namespace ClclModerno
             var rgbBtn = new DarkButton { Text = I18n.T("Cor RGB…"), Glyph = "\uE790" };
             var systemColor = new DarkButton { Text = I18n.T("Cor do Windows") };
             systemColor.Click += (o, e) => _accent.Selected = 1;
+            Action markSystem = () => { systemColor.Glyph = _accent.Selected == 1 ? "\uE73E" : null; systemColor.Invalidate(); };
+            _accent.Changed += i => markSystem();
+            markSystem();
             rgbBtn.Click += (o, e) => pickRgb();
             accentRow.Controls.AddRange(new Control[] { _accent, systemColor, rgbBtn });
             Action<int> activatePreset = index =>
@@ -126,7 +130,7 @@ namespace ClclModerno
                 int rightContentWidth = Math.Max(1, rightWidth - 2 * pad);
                 int swatchSize = Math.Min(Theme.S(39), Math.Max(1, (colorWidth - Theme.S(6) * 7) / 8));
                 int swatchWidth = swatchSize * 8 + Theme.S(6) * 7;
-                int systemWidth = TextRenderer.MeasureText(systemColor.Text, Theme.Ui).Width + Theme.S(24);
+                int systemWidth = TextRenderer.MeasureText(systemColor.Text, Theme.Ui).Width + Theme.S(44);
                 int rgbWidth = TextRenderer.MeasureText(rgbBtn.Text, Theme.Ui).Width + Theme.S(44);
                 bool inline = !split && colorWidth >= swatchWidth + systemWidth + rgbWidth + 2 * gap;
                 int buttonY = inline ? 0 : Math.Max(Theme.S(38), swatchSize + Theme.S(8));

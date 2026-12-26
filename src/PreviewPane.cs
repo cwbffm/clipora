@@ -362,9 +362,10 @@ namespace ClclModerno
             }
             var inner = Rectangle.Inflate(r, -Theme.S(14), -Theme.S(14));
             var ink = Theme.Blend(Theme.Text, Theme.SubText, 0.12f);
-            if (mono)
+            if (mono && r.Width >= Theme.S(400))
             {
                 // código não quebra no meio da expressão: cada linha fica numa linha, e a que não cabe termina em "…"
+                // (na prévia estreita ele quebra, senão quase nada aparece)
                 int lineH = TextRenderer.MeasureText(g, "Ag", Theme.Mono, Size.Empty, TextFormatFlags.NoPadding).Height;
                 int y = inner.Y;
                 var lines = text.Replace("\r\n", "\n").Split('\n');
@@ -379,7 +380,7 @@ namespace ClclModerno
                 }
                 return;
             }
-            TextRenderer.DrawText(g, text, WStyle.Font(13f, false), inner, ink,
+            TextRenderer.DrawText(g, text, mono ? Theme.Mono : WStyle.Font(13f, false), inner, ink,
                 TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.TextBoxControl | TextFormatFlags.ExpandTabs);
         }
 

@@ -841,6 +841,8 @@ namespace ClclModerno
     {
         public bool Vertical = false;
         public bool SquareSwatches;
+        /// <summary>Índice que não aparece na linha (tem controle próprio), sem mudar os índices salvos.</summary>
+        public int Hidden = -1;
         public Color[] Colors = new Color[0];
         public string[] Names = new string[0];
         public string Label = "";
@@ -876,6 +878,8 @@ namespace ClclModerno
                 e.KeyCode == Keys.Left || e.KeyCode == Keys.Up ? Math.Max(0, _sel - 1) :
                 e.KeyCode == Keys.Right || e.KeyCode == Keys.Down ? Math.Min(Colors.Length - 1, _sel + 1) : -1;
             if (next < 0) return;
+            if (next == Hidden) next += next > _sel ? 1 : -1;
+            if (next < 0 || next >= Colors.Length) return;
             Selected = next;
             if (next < Names.Length) AccessibleDescription = Names[next];
             if (Clicked != null) Clicked(next);
@@ -888,7 +892,8 @@ namespace ClclModerno
         Rectangle Slot(int i)
         {
             int size = Vertical ? Width : Height;
-            int offset = i * (size + Theme.S(6));
+            if (i == Hidden) return Rectangle.Empty;
+            int offset = (Hidden >= 0 && i > Hidden ? i - 1 : i) * (size + Theme.S(6));
             return new Rectangle(Vertical ? 0 : offset, Vertical ? offset : 0, size, size);
         }
         protected override void OnMouseMove(MouseEventArgs e)
@@ -906,6 +911,7 @@ namespace ClclModerno
             for (int i = 0; i < Colors.Length; i++)
             {
                 var r = Slot(i);
+                if (r.IsEmpty) continue;
                 if (SquareSwatches)
                 {
                     Color color = Colors[i].IsEmpty ? Theme.Accent : Colors[i];

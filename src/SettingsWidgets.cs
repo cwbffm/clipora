@@ -14,6 +14,12 @@ namespace ClclModerno
         public string TitleText = "", DescText = "", BadgeText = "";
         public string SummaryIcon, SummarySecondIcon;
         public HeroBanner() { Height = Theme.S(54); }
+        /// <summary>Onde fica o traço entre os dois resumos: só aperta o primeiro quando os dois não cabem.</summary>
+        internal static int SummaryDivider(int first, int second, int available)
+        {
+            return first + second <= available ? first : Math.Min(first, available / 2 + Theme.S(16));
+        }
+
         public void Set(string title, string desc, string badge)
         {
             TitleText = title ?? ""; DescText = desc ?? ""; BadgeText = badge ?? "";
@@ -62,7 +68,7 @@ namespace ClclModerno
                 int first = TextRenderer.MeasureText(TitleText, Theme.Ui).Width + Theme.S(54);
                 int second = TextRenderer.MeasureText(BadgeText, Theme.Ui).Width + Theme.S(52);
                 int strip = Math.Min(Width - 1, first + second);
-                int divider = Math.Min(first, strip / 2 + Theme.S(16));
+                int divider = SummaryDivider(first, second, Width - 1);
                 if (strip < Theme.S(60)) return;
                 Theme.FillAndDrawRound(g, Theme.DesktopCard, Theme.Border, new Rectangle(0, 0, strip, Height - 1), Theme.Sf(11));
                 Theme.Glyph(g, SummaryIcon, new Rectangle(Theme.S(11), 0, Theme.S(27), Height), Theme.Accent);

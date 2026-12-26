@@ -38,6 +38,7 @@ namespace ClclModerno
             try
             {
                 if (!string.IsNullOrEmpty(dataDir)) _dir = dataDir;
+                _keepMarker = false;
                 Directory.CreateDirectory(Dir);
                 _sessionStart = DateTime.Now;
                 if (File.Exists(MarkerPath))
@@ -56,7 +57,32 @@ namespace ClclModerno
         /// <summary>Saída normal: apaga a marca da sessão.</summary>
         public static void EndSession()
         {
+            if (_keepMarker) return;
             try { if (File.Exists(MarkerPath)) File.Delete(MarkerPath); } catch { }
+        }
+
+        static bool _keepMarker;
+        /// <summary>Encerrou sem salvar tudo: a marca fica, e a próxima abertura registra o problema.</summary>
+        public static void KeepSessionMarker() { _keepMarker = true; }
+
+        /// <summary>Horários dos desligamentos do Windows (desligamento.log), sem conteúdo copiado.</summary>
+        public static void ShutdownTrace(string step)
+        {
+            try
+            {
+                string path = Path.Combine(Dir, "desligamento.log");
+                string line = DateTimeOffset.Now.ToString("o") + "  " + Updater.CurrentVersionText + "  " + step + Environment.NewLine;
+                var info = new FileInfo(path);
+                if (info.Exists && info.Length > 32 * 1024) // guarda a metade mais recente
+                {
+                    var lines = File.ReadAllLines(path, Encoding.UTF8);
+                    var recent = new string[lines.Length - lines.Length / 2];
+                    Array.Copy(lines, lines.Length / 2, recent, 0, recent.Length);
+                    File.WriteAllLines(path, recent, Encoding.UTF8);
+                }
+                File.AppendAllText(path, line, Encoding.UTF8);
+            }
+            catch { }
         }
 
         static bool FatalSince(DateTime when)

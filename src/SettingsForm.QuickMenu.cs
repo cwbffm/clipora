@@ -9,7 +9,7 @@ namespace ClclModerno
         void BuildQuickMenuPage(Settings s)
         {
             var pg = _pages[2];
-            int y = PageTitle(pg, "Menu rápido", true);
+            int y = PageTitle(pg, "Menu rápido");
             HeroBanner heroQuick;
             y = Hero(pg, y, I18n.F("{0} visíveis · até {1} itens", QuickMenu.VisibleOf(s), QuickMenu.ItemsOf(s)),
                 "Itens extras entram automaticamente no submenu lateral “Mais histórico ›”.", s.HotkeyText, out heroQuick);
@@ -163,30 +163,40 @@ namespace ClclModerno
                 halo.SurroundColors = new[] { Color.FromArgb(0, Theme.Accent) };
                 g.FillPath(halo, outline);
             }
-            Theme.FillAndDrawRound(g, Theme.Bg, Theme.Accent, new Rectangle(x, Theme.S(41), w, Theme.S(260)), Theme.Sf(12));
-            Theme.Glyph(g, "\uE77F", new Rectangle(x + Theme.S(11), Theme.S(47), Theme.S(30), Theme.S(30)), Theme.Accent);
-            Theme.Text1(g, "Clipora", Theme.UiBold, Theme.Text, new Rectangle(x + Theme.S(51), Theme.S(47), w - Theme.S(125), Theme.S(30)));
-            Theme.Glyph(g, "\uE718", new Rectangle(x + w - Theme.S(67), Theme.S(47), Theme.S(26), Theme.S(30)), Theme.SubText);
-            Theme.Glyph(g, "\uE711", new Rectangle(x + w - Theme.S(36), Theme.S(47), Theme.S(26), Theme.S(30)), Theme.SubText);
+            // mesma estrutura do menu real: busca, itens numerados, submenus e barra de ícones (conteúdo fictício)
+            Theme.FillAndDrawRound(g, Theme.Surface, Theme.Border, new Rectangle(x, Theme.S(41), w, Theme.S(260)), Theme.Sf(12));
+            var search = new Rectangle(x + Theme.S(10), Theme.S(49), w - Theme.S(20), Theme.S(32));
+            Theme.FillAndDrawRound(g, Theme.Surface2, Theme.Border, search, Theme.Sf(8));
+            Theme.Glyph(g, "\uE721", new Rectangle(search.X + Theme.S(6), search.Y, Theme.S(24), search.Height), Theme.SubText);
+            Theme.Text1(g, I18n.T("Buscar no histórico, emojis e símbolos…"), Theme.Ui, Theme.SubText,
+                new Rectangle(search.X + Theme.S(36), search.Y, Math.Max(1, search.Width - Theme.S(42)), search.Height));
 
-            string[] labels = { "Copiar último item", "Modelos", "Emojis", "Símbolos", "Pastas" };
-            string[] icons = { Theme.GDoc, Theme.GFolder, "\uE899", "\uE8D2", Theme.GFolder };
+            string[] items = { "https://example.com/2026", "name@example.com", "#3B82F6" };
+            for (int i = 0; i < items.Length; i++)
+            {
+                var row = new Rectangle(x + Theme.S(8), Theme.S(88 + i * 34), w - Theme.S(16), Theme.S(32));
+                if (i == 0) Theme.FillRound(g, Theme.Selected, row, Theme.Sf(7));
+                var number = new Rectangle(row.X + Theme.S(6), row.Y + Theme.S(5), Theme.S(24), row.Height - Theme.S(10));
+                Theme.FillRound(g, Theme.Surface2, number, Theme.Sf(5));
+                Theme.Text1(g, (i + 1).ToString(), Theme.Small, Theme.SubText, number, TextFormatFlags.HorizontalCenter);
+                Theme.Text1(g, items[i], Theme.Ui, Theme.Text,
+                    new Rectangle(row.X + Theme.S(40), row.Y, Math.Max(1, row.Width - Theme.S(48)), row.Height));
+            }
+            g.DrawLine(Theme.PenOf(Theme.Border), x + Theme.S(16), Theme.S(194), x + w - Theme.S(16), Theme.S(194));
+
+            string[] labels = { "Modelos", "Emojis e símbolos" }, icons = { Theme.GFolder, "\uE899" }, keys = { "Ctrl+M", "Ctrl+E" };
             for (int i = 0; i < labels.Length; i++)
             {
-                var row = new Rectangle(x + Theme.S(8), Theme.S(88 + i * 40), w - Theme.S(16), Theme.S(38));
-                if (i == 0) Theme.FillRound(g, Theme.Selected, row, Theme.Sf(7));
-                else g.DrawLine(Theme.PenOf(Theme.Border), row.X + Theme.S(7), row.Bottom, row.Right - Theme.S(7), row.Bottom);
-                var number = new Rectangle(row.X + Theme.S(2), row.Y + Theme.S(2), Theme.S(34), row.Height - Theme.S(4));
-                if (i != 0) Theme.FillRound(g, Theme.Surface2, number, Theme.Sf(6));
-                Theme.Text1(g, (i + 1).ToString(), Theme.Ui, Theme.SubText, number, TextFormatFlags.HorizontalCenter);
-                Theme.Glyph(g, icons[i], new Rectangle(row.X + Theme.S(42), row.Y, Theme.S(26), row.Height), Theme.AccentText);
+                var row = new Rectangle(x + Theme.S(8), Theme.S(200 + i * 32), w - Theme.S(16), Theme.S(30));
+                Theme.Glyph(g, icons[i], new Rectangle(row.X + Theme.S(6), row.Y, Theme.S(24), row.Height), Theme.AccentText);
                 Theme.Text1(g, I18n.T(labels[i]), Theme.Ui, Theme.Text,
-                    new Rectangle(row.X + Theme.S(79), row.Y, Math.Max(1, row.Width - Theme.S(127)), row.Height));
-                if (i == 0)
-                    Theme.Text1(g, "Enter", Theme.Small, Theme.SubText, new Rectangle(row.Right - Theme.S(48), row.Y, Theme.S(40), row.Height));
-                else
-                    Theme.Glyph(g, "\uE76C", new Rectangle(row.Right - Theme.S(28), row.Y, Theme.S(22), row.Height), Theme.SubText);
+                    new Rectangle(row.X + Theme.S(40), row.Y, Math.Max(1, row.Width - Theme.S(126)), row.Height));
+                Theme.Text1(g, keys[i], Theme.Small, Theme.SubText, new Rectangle(row.Right - Theme.S(80), row.Y, Theme.S(52), row.Height), TextFormatFlags.Right);
+                Theme.Glyph(g, "\uE76C", new Rectangle(row.Right - Theme.S(24), row.Y, Theme.S(20), row.Height), Theme.SubText);
             }
+            string[] bar = { "\uE722", "\uE71A", "\uE74D", "\uE713" };
+            for (int i = 0; i < bar.Length; i++)
+                Theme.Glyph(g, bar[i], new Rectangle(x + w / 2 - Theme.S(72) + Theme.S(36 * i), Theme.S(268), Theme.S(36), Theme.S(28)), Theme.SubText);
         }
     }
 }

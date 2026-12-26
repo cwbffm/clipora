@@ -905,7 +905,7 @@ namespace ClclModerno
             float maxScroll = Math.Max(1f, content - client.Height);
             float ratio = Math.Max(0f, Math.Min(1f, scroll / maxScroll));
             float y = pad + (trackH - thumbH) * ratio;
-            float w = expanded ? S(8) : S(6);
+            float w = expanded ? S(8) : S(5);
             return new RectangleF(client.Width - w - S(3), y, w, thumbH);
         }
 
@@ -921,13 +921,13 @@ namespace ClclModerno
             var thumb = ScrollbarThumbRect(client, content, scroll, active);
             if (thumb.IsEmpty) return;
             float pad = S(4);
-            float tw = active ? S(8) : S(6);
+            float tw = active ? S(8) : S(5);
             var track = new RectangleF(client.Width - tw - S(3), pad, tw, Math.Max(1f, client.Height - pad * 2f));
             Color trackCol = Color.FromArgb(active ? (IsDark ? 55 : 42) : (IsDark ? 26 : 20), Blend(Border, Accent, 0.25f));
-            FillRound(g, trackCol, track, tw / 2f);
+            if (active) FillRound(g, trackCol, track, tw / 2f); // em repouso só o polegar, neutro
             Color thumbCol = dragging ? Accent
                 : hover ? Color.FromArgb(225, Accent)
-                : Blend(Scroll, Accent, IsDark ? 0.48f : 0.40f);
+                : Scroll;
             FillRound(g, thumbCol, thumb, tw / 2f);
         }
 

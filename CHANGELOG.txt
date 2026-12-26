@@ -1,6 +1,13 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.155
+--------------
+• Janela estreita: a prévia se esconde e a lista mostra os títulos; Ctrl+I alarga a janela para vê-la.
+• Visual: Configurações com títulos iguais, setas e barras de rolagem no tema, busca e modelos do menu rápido sem cortes.
+• OCR: recupera muito mais acentos em capturas de 1440p e 4K (a leitura leva um pouco mais).
+• Desligamento do Windows: o histórico é salvo já no primeiro aviso e sobras de gravações interrompidas são limpas.
+
 Versão 1.0.154
 --------------
 • OCR: melhora o reconhecimento de acentos, cedilha e til em fontes pequenas, na captura e no histórico. O resultado varia com a fonte e o tamanho.

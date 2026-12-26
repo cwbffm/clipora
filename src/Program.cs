@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.154.0")]
-[assembly: AssemblyFileVersion("1.0.154.0")]
+[assembly: AssemblyVersion("1.0.155.0")]
+[assembly: AssemblyFileVersion("1.0.155.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -195,6 +195,119 @@ namespace ClclModerno
             {
                 Directory.CreateDirectory(tempDir);
                 check("Fechar aguarda escrita e preserva a segunda cópia", App.CheckPendingSave(Path.Combine(tempDir, "pending")));
+                check("Desligamento salva no primeiro aviso", App.CheckSessionEndSave(Path.Combine(tempDir, "session")));
+                check("Falha ao salvar no desligamento mantém a marca de sessão", App.CheckSessionEndFailure(Path.Combine(tempDir, "session-fail")));
+                check("Histórico não lido no desligamento mantém a marca de sessão", App.CheckSessionEndUnreadHistory(Path.Combine(tempDir, "session-unread")));
+                check("Salvar no aviso não deixa o timer religado", App.CheckSessionEndTimer(Path.Combine(tempDir, "session-timer")));
+                {
+                    CrashLog.BeginSession(Path.Combine(tempDir, "session-log"));
+                    CrashLog.ShutdownTrace("primeiro desligamento");
+                    CrashLog.ShutdownTrace("segundo desligamento");
+                    var trace = File.ReadAllText(Path.Combine(tempDir, "session-log", "desligamento.log"));
+                    check("Registro de desligamento guarda os anteriores", trace.Contains("primeiro") && trace.Contains("segundo"));
+                    for (int i = 0; i < 600; i++) CrashLog.ShutdownTrace(new string('x', 100));
+                    check("Registro de desligamento tem limite de tamanho", new FileInfo(Path.Combine(tempDir, "session-log", "desligamento.log")).Length < 40 * 1024);
+                    CrashLog.EndSession();
+                }
+                {
+                    var popupStore = new Store(Path.Combine(tempDir, "session-popup"));
+                    using (var popup = new PopupForm(popupStore))
+                    {
+                        int asked = 0, cancelled = 0;
+                        popup.SessionEnding += () => asked++;
+                        popup.SessionEndCancelled += () => cancelled++;
+                        var handle = popup.Handle;
+                        Native.SendMessage(handle, Native.WM_QUERYENDSESSION, IntPtr.Zero, null);
+                        Native.SendMessage(handle, Native.WM_ENDSESSION, IntPtr.Zero, null);
+                        check("Janela repassa o aviso de desligamento e o cancelamento", asked == 1 && cancelled == 1);
+                    }
+                }
+                {
+                    var tmpDir = Path.Combine(tempDir, "orphans");
+                    var tmpStore = new Store(tmpDir);
+                    tmpStore.AddClipboardItem(new ClipItem { Text = "synthetic" });
+                    using (var pixels = new Bitmap(4, 4))
+                        tmpStore.AddClipboardItem(new ClipItem { Kind = ClipKind.Image, ImagePng = Store.ToPng(pixels), ImageW = 4, ImageH = 4 });
+                    tmpStore.PrepareHistorySave()();
+                    Func<string, int, string> leftover = (name, days) =>
+                    {
+                        var path = Path.Combine(tmpDir, name);
+                        Directory.CreateDirectory(Path.GetDirectoryName(path));
+                        File.WriteAllText(path, "x");
+                        File.SetLastWriteTime(path, DateTime.Now.AddDays(-days));
+                        return path;
+                    };
+                    var hex = new string('a', 32);
+                    var old = leftover("historico.dat." + hex + ".tmp", 2);
+                    var oldImage = leftover(@"imagens\" + Path.GetFileName(Directory.GetFiles(Path.Combine(tmpDir, "imagens"), "*.img").Single()) + "." + hex + ".tmp", 2);
+                    // gravação de imagem nova interrompida: não existe arquivo final
+                    var lostImage = leftover(@"imagens\" + new string('b', 32) + ".img." + hex + ".tmp", 2);
+                    var newImage = leftover(@"imagens\" + new string('c', 32) + ".img." + hex + ".tmp", 0);
+                    var recent = leftover("modelos.dat." + hex + ".tmp", 0);
+                    var other = leftover("historico.dat.interrupted.tmp", 2);
+                    var quarantine = leftover("historico-danificado-1.dat", 2);
+                    // o temporário mais novo que o arquivo bom pode ser a única cópia da última gravação
+                    File.SetLastWriteTime(leftover("config.ini", 0), DateTime.Now.AddDays(-3));
+                    var newerThanGood = leftover("config.ini." + hex + ".tmp", 2);
+                    tmpStore.PrepareHistorySave()();
+                    check("Temporários são mantidos enquanto há histórico em quarentena", File.Exists(old));
+                    File.Delete(quarantine);
+                    tmpStore.PrepareHistorySave()();
+                    check("Temporários órfãos antigos são apagados", !File.Exists(old) && !File.Exists(oldImage));
+                    check("Temporários recentes ou de outro padrão ficam", File.Exists(recent) && File.Exists(other) && File.Exists(newImage));
+                    check("Temporário antigo de imagem sem arquivo final é apagado", !File.Exists(lostImage));
+                    check("Temporário mais novo que o arquivo bom fica", File.Exists(newerThanGood));
+                }
+                I18n.SetLang("pt-BR");
+                check("Contagem do histórico usa o singular", PopupForm.HistorySummary(1, 1) == "1 item · 1 fixado" && PopupForm.HistorySummary(16, 0) == "16 itens · 0 fixados");
+                I18n.SetLang("auto");
+                {
+                    var narrowStore = new Store(Path.Combine(tempDir, "narrow"));
+                    narrowStore.Settings.ShowPreview = true;
+                    using (var popup = new PopupForm(narrowStore))
+                    {
+                        popup.Size = new Size(Theme.S(900), Theme.S(600)); popup.PerformLayout();
+                        check("Janela estreita esconde a prévia e dá o espaço à lista", !popup.PreviewShown && popup.ListCardWidth >= Theme.S(500));
+                        narrowStore.Settings.PreviewW = Theme.S(900);
+                        popup.Size = new Size(Theme.S(1200), Theme.S(600)); popup.PerformLayout();
+                        check("Janela larga mostra a prévia sem espremer a lista", popup.PreviewShown && popup.ListCardWidth >= Theme.S(500));
+                        popup.Size = new Size(Theme.S(900), Theme.S(600)); popup.PerformLayout();
+                        popup.TogglePreview();
+                        check("Ctrl+I na janela estreita alarga em vez de desligar a prévia", popup.PreviewShown && narrowStore.Settings.ShowPreview);
+                    }
+                }
+                {
+                    float previousScale = Theme.Scale;
+                    foreach (float scale in new[] { 1f, 1.25f })
+                    {
+                        Theme.Scale = scale;
+                        var minStore = new Store(Path.Combine(tempDir, "minimum" + scale));
+                        minStore.Settings.ShowPreview = true;
+                        using (var popup = new PopupForm(minStore))
+                        {
+                            popup.Size = new Size(popup.MinimumWidthNeeded, Theme.S(600)); popup.PerformLayout();
+                            check("Na largura mínima a lista mostra os títulos (escala " + scale + ")", popup.ListCardWidth >= Theme.S(500));
+                        }
+                        var imgStore = new Store(Path.Combine(tempDir, "image-narrow" + scale));
+                        imgStore.Settings.ShowPreview = false;
+                        using (var pixels = new Bitmap(40, 30))
+                            imgStore.AddClipboardItem(new ClipItem { Kind = ClipKind.Image, ImagePng = Store.ToPng(pixels), ImageW = 40, ImageH = 30 });
+                        using (var popup = new PopupForm(imgStore))
+                        {
+                            popup.Size = new Size(Theme.S(900), Theme.S(600));
+                            typeof(PopupForm).GetMethod("Refilter", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(popup, new object[] { false });
+                            popup.PerformLayout();
+                            check("Imagem com prévia desligada não espreme a lista (escala " + scale + ")", popup.PreviewShown && popup.ListCardWidth >= Theme.S(500));
+                        }
+                    }
+                    Theme.Scale = previousScale;
+                }
+                I18n.SetLang("pt-BR");
+                check("Resultado da busca usa o singular", PopupForm.SearchSummary(1, 1, null) == "1 de 1 item" && PopupForm.SearchSummary(0, 1, "Links") == "0 de 1 item · Links"
+                    && PopupForm.SearchSummary(2, 16, null) == "2 de 16 itens");
+                I18n.SetLang("auto");
+                check("Selo de resumo não corta o primeiro texto quando há espaço", HeroBanner.SummaryDivider(300, 120, 800) == 300
+                    && HeroBanner.SummaryDivider(300, 120, 350) < 300);
                 check("Desempenho exclui conteúdo e caminhos", PerfProbe.CheckPrivacy(tempDir));
                 check("Imagem em codificação é salva na ordem da cópia", App.CheckPendingImage(Path.Combine(tempDir, "image")));
                 check("Caminho de rede em qualquer grafia", Store.IsRemotePath(@"\\s\a") && Store.IsRemotePath("//s/a") &&
@@ -1008,6 +1121,10 @@ namespace ClclModerno
                 check("OCR do histórico preserva acentos", perdidos(bloco, OcrService.ExtractFromPng(pngBloco)) <= 3);
                 check("OCR não encolhe imagem muito alta",
                     perdidos(bloco, OcrService.ExtractFromPng(desenhar(bloco, 900, 6000, 14))) <= 3);
+                check("OCR preserva acentos em captura 4K",
+                    perdidos(bloco, OcrService.ExtractFromPng(desenhar(bloco, 3840, 2160, 11))) <= 3);
+                check("OCR preserva acentos em captura pouco menor que 1440p",
+                    perdidos(bloco, OcrService.ExtractFromPng(desenhar(bloco, 2400, 1300, 11))) <= 3);
                 check("OCR do histórico lê recorte de uma linha",
                     perdidos(frases[4], OcrService.ExtractFromPng(desenhar(frases[4], 320, 25, 11))) <= 1);
             }
@@ -1521,8 +1638,15 @@ namespace ClclModerno
 
         public static void Run(string outDir)
         {
-            Theme.Scale = 1.25f;
+            float scale;
+            if (!float.TryParse(Environment.GetEnvironmentVariable("PREVIEW_SCALE"), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out scale)) scale = 1.25f;
+            Theme.Scale = scale;
+            CrashLog.Muted = true;
             Application.EnableVisualStyles();
+            // sem laço de mensagens, o DoEvents tira o contexto e as continuações assíncronas cairiam em outra thread
+            WindowsFormsSynchronizationContext.AutoInstall = false;
+            System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
             Directory.CreateDirectory(outDir);
             var dir = Path.Combine(Path.GetTempPath(), "clcl_preview");
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
@@ -1559,7 +1683,7 @@ namespace ClclModerno
 
             foreach (var mode in new[] { ThemeMode.Dark, ThemeMode.Light })
             {
-                Theme.Mode = mode; Theme.Apply();
+                Theme.Preset = store.Settings.ThemePreset = mode == ThemeMode.Dark ? 2 : 3; store.Settings.Acrylic = Theme.AcrylicLevel = 0; Theme.Apply();
                 string tag = mode == ThemeMode.Dark ? "escuro" : "claro";
                 var pop = new PopupForm(store);
                 for (int tab = 0; tab < 4; tab++)
@@ -1628,7 +1752,7 @@ namespace ClclModerno
             foreach (var mode in new[] { ThemeMode.Dark, ThemeMode.Light })
                 for (int level = 0; level <= 3; level++)
                 {
-                    Theme.Mode = mode; Theme.Preset = 0; Theme.AccentChoice = 0; Theme.Apply();
+                    Theme.Preset = store.Settings.ThemePreset = mode == ThemeMode.Dark ? 2 : 3; Theme.AccentChoice = 0; Theme.Apply();
                     var pa = new PopupForm(store);
                     pa.ShowAt(new Point(200, 100), false);
                     using (var crop = wall.Clone(new Rectangle(100, 100, pa.Width, pa.Height), wall.PixelFormat)) pa.PreviewBackdrop(crop, level);
@@ -1638,7 +1762,13 @@ namespace ClclModerno
                 }
             Theme.Preset = 0; Theme.Mode = ThemeMode.Dark; Theme.Apply();
             store.Settings.Acrylic = Environment.GetEnvironmentVariable("PREVIEW_ACRYLIC") == "3" ? 3 : 1; Theme.AcrylicLevel = store.Settings.Acrylic;
-            QuickMenuShots(store, outDir);
+            // fundo liso atrás do menu: a foto copia a tela e não pode levar junto as janelas do usuário
+            using (var backdrop = new Form { FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false, TopMost = true, StartPosition = FormStartPosition.Manual,
+                Bounds = new Rectangle(0, 0, 1600, 1000), BackColor = Color.FromArgb(0x60, 0x60, 0x68) })
+            {
+                backdrop.Show(); Application.DoEvents();
+                QuickMenuShots(store, outDir);
+            }
             // painel de emojis/símbolos do Alt+C: modo Símbolos com a coluna de categorias estreita e larga
             foreach (int cw in new[] { 46, 200 })
             {

@@ -233,23 +233,25 @@ namespace ClclModerno
             };
             _menu.Shortcut += OpenShortcut;
 
-            var search = new SearchBox(true) { Placeholder = I18n.T("Buscar no histórico, emojis e símbolos…") };
+            var search = new SearchBox(true) { Placeholder = I18n.T("Buscar no histórico, emojis e símbolos…"), SuppressNativeCue = true };
             _search = search.Box;
             _search.Font = _font;
+            _search.AccessibleName = search.Placeholder;
             search.Size = new Size(Math.Max(Px(80), MenuW - Px(43)), Math.Max(Theme.S(SearchBox.PanelHeight), _search.PreferredHeight + Theme.S(8)));
-            var hint = new Label { Text = search.Placeholder, AutoSize = false, AutoEllipsis = true, Font = _font, ForeColor = Theme.SubText,
+            var hint = new ClickThroughLabel { Text = search.Placeholder, AutoSize = false, AutoEllipsis = true, Font = _font, ForeColor = Theme.SubText,
                 BackColor = _search.BackColor, TextAlign = ContentAlignment.MiddleLeft };
-            hint.Bounds = _search.Bounds;
-            Action syncHint = () => hint.Bounds = _search.Bounds;
+            // a dica nativa é cinza demais no tema escuro: este rótulo a substitui, 2 px adiante para o cursor aparecer
+            // usa também a margem da direita do campo, para o texto caber
+            Action syncHint = () => hint.Bounds = new Rectangle(_search.Left + 2, _search.Top, Math.Max(1, search.Width - _search.Left - Theme.S(6)), _search.Height);
+            syncHint();
             search.Resize += (sender, e) => syncHint();
             _search.SizeChanged += (sender, e) => syncHint();
             _search.LocationChanged += (sender, e) => syncHint();
-            hint.Click += (sender, e) => search.Box.Focus();
             search.Controls.Add(hint);
             hint.BringToFront();
-            search.Box.GotFocus += (sender, e) => hint.Visible = false;
-            search.Box.LostFocus += (sender, e) => hint.Visible = search.Box.TextLength == 0;
-            search.Box.TextChanged += (sender, e) => hint.Visible = !search.Box.Focused && search.Box.TextLength == 0;
+            search.Box.TextChanged += (sender, e) => hint.Visible = search.Box.TextLength == 0;
+            // IME (chinês, japonês): o texto em composição não conta em TextLength e ficaria atrás da dica
+            _search.KeyDown += (sender, e) => { if (e.KeyCode == Keys.ProcessKey) hint.Visible = false; };
             _search.TextChanged += (s, e) => BuildBody();
             _search.KeyDown += (s, e) =>
             {
@@ -334,6 +336,16 @@ namespace ClclModerno
         }
 
         int RowHeight { get { return Math.Max(Theme.S(36), Math.Max(_font.Height, Px(18)) + Theme.S(12)); } }
+
+        /// <summary>Rótulo que deixa o mouse passar para o campo embaixo (cursor de texto e menu de colar).</summary>
+        sealed class ClickThroughLabel : Label
+        {
+            protected override void WndProc(ref Message m)
+            {
+                if (m.Msg == 0x0084) { m.Result = new IntPtr(-1); return; } // WM_NCHITTEST → HTTRANSPARENT
+                base.WndProc(ref m);
+            }
+        }
 
         sealed class MenuRow : ToolStripMenuItem
         {

@@ -961,10 +961,29 @@ namespace ClclModerno
                             if (!used.Contains(Path.GetFileName(f))) try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
                         foreach (var f in Directory.GetFiles(dir, "*.thm"))
                             if (!used.Contains(Path.GetFileName(f))) try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                        // imagem nova interrompida não deixa arquivo final para comparar
+                        DeleteOrphanTemps(dir, false);
                     }
+                    if (!Directory.EnumerateFiles(Dir, "historico-danificado-*.dat").Any()) DeleteOrphanTemps(Dir, true);
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
+            }
+        }
+
+        /// <summary>Temporários do SafeWrite deixados quando o processo foi encerrado no meio da gravação.</summary>
+        static void DeleteOrphanTemps(string folder, bool keepNewest)
+        {
+            var limit = DateTime.Now.AddDays(-1);
+            foreach (var f in Directory.GetFiles(folder, "*.tmp"))
+            {
+                var match = System.Text.RegularExpressions.Regex.Match(f, @"\.[0-9a-f]{32}\.tmp$");
+                if (!match.Success) continue;
+                var target = f.Substring(0, match.Index);
+                var written = File.GetLastWriteTime(f);
+                // keepNewest: o temporário mais novo que o arquivo bom pode ser a única cópia da última gravação
+                if (written < limit && (!keepNewest || File.Exists(target) && written < File.GetLastWriteTime(target)))
+                    try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             }
         }
 

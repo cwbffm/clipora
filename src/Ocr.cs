@@ -86,12 +86,19 @@ namespace ClclModerno
                 bmp.Height <= 64 || bmp.Width <= 96 ? 4 :
                 2; // Sem ampliar, o OCR perde acentos, cedilha e til em fontes de tela.
             int pad = wanted > 1 ? 40 : 0;
-            // 4096 limita só a ampliação: encolher uma imagem que o OCR aceita apaga o texto pequeno.
-            int limit = Math.Max(4096, longest + pad * 2);
+            // 6000 limita só a ampliação (cabe 1,5x de uma captura 4K): encolher uma imagem que o OCR aceita apaga o texto pequeno.
+            int limit = Math.Max(6000, longest + pad * 2);
             var max = _tEngine.GetProperty("MaxImageDimension", BindingFlags.Public | BindingFlags.Static);
             if (max != null) limit = Math.Min(limit, Convert.ToInt32(max.GetValue(null, null)));
             double scale = Math.Min(wanted, (limit - pad * 2.0) / longest);
-            if (scale > 1) scale = Math.Min(scale, Math.Max(1, Math.Sqrt(4000000.0 / bmp.Width / bmp.Height)));
+            if (scale > 1)
+            {
+                double area = (double)bmp.Width * bmp.Height;
+                double cap = Math.Max(1, Math.Sqrt(4000000.0 / area));
+                // Capturas grandes (até 4K): sem ampliar 1,5x, o OCR perde acentos em fonte pequena.
+                cap = Math.Max(cap, Math.Min(1.5, Math.Sqrt(20000000.0 / area)));
+                scale = Math.Min(scale, cap);
+            }
             int w = Math.Max(1, (int)Math.Round(bmp.Width * scale));
             int h = Math.Max(1, (int)Math.Round(bmp.Height * scale));
             using (var ms = new MemoryStream())

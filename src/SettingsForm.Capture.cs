@@ -9,7 +9,7 @@ namespace ClclModerno
         void BuildCapturePage(Settings s)
         {
             var pg = _pages[5];
-            int y = PageTitle(pg, "Opções de captura", true);
+            int y = PageTitle(pg, "Opções de captura");
             HeroBanner heroSnip;
             y = Hero(pg, y, I18n.F("{0} configurado", Settings.HotkeyToText(s.SnipMods, s.SnipKey)),
                 "Um clique captura a janela; arraste para escolher uma área e fazer anotações.", "", out heroSnip);
@@ -17,13 +17,16 @@ namespace ClclModerno
             heroSnip.SummarySecondIcon = "\uE896";
             _snipKey.SetValue(s.SnipMods, s.SnipKey);
             int columnsStart = y;
-            var shortcut = SettingsCard(pg, y, Theme.S(198));
+            var shortcut = SettingsCard(pg, y, Theme.S(168));
             IllustratedHeading(shortcut, "Atalho de captura", 12);
             var editKey = new DarkButton { Glyph = "\uE70F", AccessibleName = I18n.T("Atalho de captura") };
             editKey.Click += (sender, e) => _snipKey.Focus();
             var usePrt = new DarkButton { Text = I18n.T("Usar Print Screen"), Glyph = "\uE91F" };
             usePrt.Click += (o, e) => _snipKey.SetValue(0, 0x2C);
-            var restorePrt = new DarkButton { Text = I18n.T("Restaurar no Windows"), Glyph = "\uECCA" };
+            var restorePrt = new DarkButton { Text = I18n.T("Restaurar no Windows"), Glyph = "\uE7A7" };
+            Action markPrt = () => { usePrt.Glyph = _snipKey.Mods == 0 && _snipKey.Key == 0x2C ? "\uE91F" : "\uECCA"; usePrt.Invalidate(); };
+            _snipKey.ValueChanged += (o, e) => markPrt();
+            markPrt();
             restorePrt.Click += (o, e) =>
             {
                 try
@@ -46,8 +49,9 @@ namespace ClclModerno
                 int x = Math.Max(pad, (shortcut.Width - keyWidth - editWidth - pad) / 2);
                 _snipKey.SetBounds(x, Theme.S(49), keyWidth, Theme.S(57));
                 editKey.SetBounds(x + keyWidth + pad, Theme.S(58), editWidth, Theme.S(39));
-                usePrt.SetBounds(pad, Theme.S(118), width, Theme.S(32));
-                restorePrt.SetBounds(pad, Theme.S(154), width, Theme.S(32));
+                int half = (width - Theme.S(8)) / 2;
+                usePrt.SetBounds(pad, Theme.S(120), half, Theme.S(34));
+                restorePrt.SetBounds(pad + half + Theme.S(8), Theme.S(120), width - half - Theme.S(8), Theme.S(34));
             };
             shortcut.SizeChanged += (sender, e) => placeShortcut();
             placeShortcut();

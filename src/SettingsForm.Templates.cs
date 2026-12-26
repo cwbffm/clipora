@@ -34,7 +34,7 @@ namespace ClclModerno
         void BuildTemplatesPage(Settings s)
         {
             var pg = _pages[4];
-            int y = PageTitle(pg, "Modelos e pastas", true);
+            int y = PageTitle(pg, "Modelos e pastas");
             HeroBanner heroTpl;
             y = Hero(pg, y, I18n.F("{0} modelos em {1} pastas", _store.Templates.Count, _store.Folders.Count),
                 "Organize textos fixos em pastas com variáveis ({data}, {hora}, {area}) e abreviações.", s.Abbreviations ? "Abreviações" : "Modelos", out heroTpl);
