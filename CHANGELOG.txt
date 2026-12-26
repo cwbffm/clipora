@@ -1,6 +1,10 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.156
+--------------
+• Menu rápido: “Mais histórico”, Modelos e Emojis abrem sem cobrir o menu nem passar para o outro monitor; quando falta espaço, o “Mais histórico” fica mais estreito.
+
 Versão 1.0.155
 --------------
 • Janela estreita: a prévia se esconde e a lista mostra os títulos; Ctrl+I alarga a janela para vê-la.

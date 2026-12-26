@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.155.0")]
-[assembly: AssemblyFileVersion("1.0.155.0")]
+[assembly: AssemblyVersion("1.0.156.0")]
+[assembly: AssemblyFileVersion("1.0.156.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -274,6 +274,21 @@ namespace ClclModerno
                 rimGraphics.Clear(Color.Transparent);
                 Theme.DrawWindowRim(rimGraphics, rimBitmap.Size, true, 8);
                 check("Contorno da janela de vidro não some na base nem na direita", rimBitmap.GetPixel(30, 39).A >= 200 && rimBitmap.GetPixel(59, 20).A >= 200);
+            }
+
+            // "Mais histórico" não pode cobrir o menu nem sair do monitor
+            {
+                bool right;
+                int width = QuickMenu.PlaceSubmenu(new Rectangle(628, 0, 703, 900), new Rectangle(0, 0, 1920, 1040), 680, 360, out right);
+                check("Submenu largo encolhe para caber à direita", right && width == 589);
+                width = QuickMenu.PlaceSubmenu(new Rectangle(-703, 0, 703, 900), new Rectangle(-2560, 0, 2560, 1400), 680, 360, out right);
+                check("Menu encostado na borda abre o submenu à esquerda", !right && width == 680);
+                width = QuickMenu.PlaceSubmenu(new Rectangle(300, 0, 703, 600), new Rectangle(0, 0, 1280, 720), 680, 360, out right);
+                check("Sem espaço dos dois lados o submenu usa o maior sem cobrir o menu", !right && width == 300);
+                width = QuickMenu.PlaceSubmenu(new Rectangle(100, 0, 703, 900), new Rectangle(0, 0, 1920, 1040), 463, 360, out right);
+                check("Submenu que já cabe mantém a largura", right && width == 463);
+                width = QuickMenu.PlaceSubmenu(new Rectangle(0, 0, 1880, 900), new Rectangle(0, 0, 1920, 1040), 680, 360, out right);
+                check("Menu quase da largura da tela não espreme o submenu", width == 240);
             }
 
             // ClipTypes + UNC safety

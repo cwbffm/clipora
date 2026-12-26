@@ -159,6 +159,16 @@ namespace ClclModerno
             }
         }
 
+        /// <summary>Lado e largura de um submenu para não cobrir o menu nem passar para outro monitor.
+        /// Prefere a direita, encolhendo até <paramref name="min"/>; senão usa a esquerda (ou o lado maior).</summary>
+        internal static int PlaceSubmenu(Rectangle menu, Rectangle area, int wanted, int min, out bool openRight)
+        {
+            int right = area.Right - menu.Right, left = menu.Left - area.Left;
+            openRight = wanted <= right || right >= min || (wanted > left && right >= left);
+            // Sem espaço útil em nenhum lado, cobrir o menu é melhor que um submenu espremido.
+            return Math.Max(Math.Min(wanted, min * 2 / 3), Math.Min(wanted, openRight ? right : left));
+        }
+
         static Point FitPosition(Point point, Size size, Rectangle area)
         {
             return new Point(Math.Max(area.Left, Math.Min(point.X, area.Right - size.Width)),
@@ -512,7 +522,7 @@ namespace ClclModerno
                 bool built = false;
                 more.DropDownOpening += (o, ev) =>
                 {
-                    if (built) return;
+                    if (built) { FitSubmenu(more); return; }
                     built = true;
                     var dd = (ToolStripDropDownMenu)more.DropDown;
                     dd.SuspendLayout();
@@ -522,6 +532,7 @@ namespace ClclModerno
                     for (int j = 0; j < overflow.Count; j++)
                         dd.Items.Add(ClipEntry(overflow[j], visibleCap + j + 1));
                     dd.ResumeLayout();
+                    FitSubmenu(more);
                 };
                 _menu.Items.Add(more);
             }
@@ -756,6 +767,7 @@ namespace ClclModerno
             root.Tag = "Modelos";
             root.ShortcutKeyDisplayString = "Ctrl+M";
             PopulateOnOpening(root, () => PopulateTemplates(root));
+            root.DropDownOpening += (s, e) => FitSubmenu(root); // depois de preenchido
             return root;
         }
 
@@ -882,6 +894,10 @@ namespace ClclModerno
                     root.DropDownItems.Add(_panelHost);
                 }
                 dd.AutoSize = true;
+                // O lado precisa ser decidido antes de abrir: mover depois de aberto é ignorado pelo Windows Forms.
+                var menuBounds = root.Owner.Bounds;
+                var side = EmojiPopupPosition(menuBounds, menuBounds.Top, _panel.Size, SubmenuArea(menuBounds));
+                root.DropDownDirection = side.X < menuBounds.Left ? ToolStripDropDownDirection.Left : ToolStripDropDownDirection.Right;
             };
             dd.Opened += (s, e) =>
             {
@@ -1044,6 +1060,30 @@ namespace ClclModerno
             if (!string.IsNullOrEmpty(shortcut)) mi.ShortcutKeyDisplayString = shortcut;
             mi.Click += (s, e) => Pick(a);
             return mi;
+        }
+
+        // Trocável só para simular telas menores nos testes.
+        internal static Func<Rectangle, Rectangle> SubmenuArea = menu => Screen.FromRectangle(menu).WorkingArea;
+
+        // A cada abertura: o menu pode ter sido arrastado ou redimensionado desde a anterior.
+        void FitSubmenu(ToolStripMenuItem item)
+        {
+            var dd = item.DropDown;
+            var menu = item.Owner.Bounds;
+            int rowMax = Math.Max(Theme.S(180), MenuW - Px(12)), maxHeight = dd.MaximumSize.Height;
+            foreach (var row in dd.Items.OfType<MenuRow>()) row.MaxWidth = rowMax;
+            dd.MaximumSize = new Size(0, maxHeight);
+            dd.PerformLayout();
+            int wanted = dd.GetPreferredSize(Size.Empty).Width;
+            bool right;
+            int width = PlaceSubmenu(menu, SubmenuArea(menu), wanted, Theme.S(360), out right);
+            if (width < wanted) // só mexe na largura quando não cabe
+            {
+                foreach (var row in dd.Items.OfType<MenuRow>()) row.MaxWidth = Math.Max(1, Math.Min(rowMax, width - dd.Padding.Horizontal));
+                dd.MaximumSize = new Size(width, maxHeight);
+                dd.PerformLayout();
+            }
+            item.DropDownDirection = right ? ToolStripDropDownDirection.Right : ToolStripDropDownDirection.Left;
         }
 
         ToolStripMenuItem Sub(string text, string glyph)
