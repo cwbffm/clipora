@@ -309,6 +309,7 @@ namespace ClclModerno
         public bool SaveImages = true;
         public bool StartWithWindows = false;
         public bool Paused = false;
+        public long PausedUntil;          // fim da pausa temporizada (ticks UTC); 0 = até retomar
         public bool FirstRun = true;
         public int LastTab = 0;
         public string RecentEmojis = "";
@@ -470,6 +471,8 @@ namespace ClclModerno
                 }
                 catch (Exception moveError) { HistoryReadFailed = true; CrashLog.Write("Quarentena do histórico", moveError); } // não deu para renomear: não sobrescreve o original
             }
+            // o limite escolhido se perdeu junto com o arquivo: não reduz o histórico que já existe
+            if (_limitsUnknown) Settings.MaxItems = Math.Max(Settings.MaxItems, History.Count(h => !h.Pinned));
             try { RemoveDuplicates(); } catch (Exception ex) { CrashLog.Write("RemoveDuplicates", ex); }
             _syncConflict = File.Exists(SyncPendingFile);
             try
@@ -500,6 +503,7 @@ namespace ClclModerno
             var s = Settings;
             bool layoutSaved = false, menuScaleSaved = false, redesignSaved = false, themes4Saved = false, menuVisibleSaved = false;
             string ini = Encoding.UTF8.GetString(Unprotect(ReadBounded(P("config.ini"), MaxConfigBytes + 4096))).TrimStart('\uFEFF');
+            bool known = false;
             foreach (var line in ini.Split('\n'))
             {
                 int eq = line.IndexOf('=');
@@ -519,6 +523,7 @@ namespace ClclModerno
                     case "SaveImages": s.SaveImages = v == "1"; break;
                     case "StartWithWindows": s.StartWithWindows = v == "1"; break;
                     case "Paused": s.Paused = v == "1"; break;
+                    case "PausedUntil": long pu; if (long.TryParse(v, out pu) && pu > 0 && pu <= DateTime.MaxValue.Ticks) s.PausedUntil = pu; break;
                     case "FirstRun": s.FirstRun = v == "1"; break;
                     case "LastTab": s.LastTab = Math.Max(0, Math.Min(3, iv)); break;
                     case "RecentEmojis": s.RecentEmojis = v; break;
@@ -587,8 +592,12 @@ namespace ClclModerno
                     case "SettingsMaximized": s.SettingsMaximized = v == "1"; break;
                     case "PopupH": s.PopupH = Math.Max(0, iv); break;
                     case "CaptureFolder": s.CaptureFolder = SafeLocalDir(v); break;
+                    default: continue;
                 }
+                known = true;
             }
+            // nenhuma chave reconhecida (vazio ou lixo): guarda uma cópia, segue com os padrões e volta a salvar
+            if (!known) { KeepDamaged("config.ini"); _limitsUnknown = true; return; }
             if (!menuScaleSaved && s.MenuFontPx == 12) s.MenuFontPx = 0;
             if (!layoutSaved) { s.ThemePreset = Theme.DefaultPreset; s.AccentChoice = 1; s.Acrylic = 0; s.ShowPreview = true; s.PreviewW = 0; }
             if (!redesignSaved) { s.ThemePreset = Theme.DefaultPreset; s.AccentChoice = 1; s.Compact = true; s.ShowPreview = true; }
@@ -629,6 +638,7 @@ namespace ClclModerno
             sb.AppendLine("SaveImages=" + (s.SaveImages ? 1 : 0));
             sb.AppendLine("StartWithWindows=" + (s.StartWithWindows ? 1 : 0));
             sb.AppendLine("Paused=" + (s.Paused ? 1 : 0));
+            sb.AppendLine("PausedUntil=" + s.PausedUntil);
             sb.AppendLine("FirstRun=" + (s.FirstRun ? 1 : 0));
             sb.AppendLine("LastTab=" + s.LastTab);
             sb.AppendLine("RecentEmojis=" + OneLine(s.RecentEmojis));
@@ -991,7 +1001,7 @@ namespace ClclModerno
         const int MagicTemplates = 0x544C434D; // "MCLT"
         const int MaxTemplatesFile = 32 * 1024 * 1024;
 
-        bool _templatesBlocked, _configBlocked;
+        bool _templatesBlocked, _configBlocked, _limitsUnknown;
         void LoadTemplates()
         {
             var path = P("modelos.dat");
@@ -1861,6 +1871,8 @@ namespace ClclModerno
 
         public void Trim()
         {
+            // sem as configurações os limites são desconhecidos: não apaga nada
+            if (_configBlocked) return;
             if (Settings.MaxAgeDays > 0)
             {
                 var limit = DateTime.Now.AddDays(-Settings.MaxAgeDays);

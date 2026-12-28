@@ -39,8 +39,9 @@ namespace ClclModerno
                 string tok = t.Substring(7).Trim();
                 if (tok.Length >= 16 && !tok.Contains(" ")) return true;
             }
+            // tokens têm formato próprio e costumam passar de 300 caracteres
+            if (t.Length <= 8192 && !t.Contains("\n") && !t.Contains(" ") && (Jwt.IsMatch(t) || KeyPrefix.IsMatch(t))) return true;
             if (t.Length > 300 || t.Contains("\n") || t.Contains(" ")) return false;
-            if (Jwt.IsMatch(t) || KeyPrefix.IsMatch(t)) return true;
             var src = (source ?? "").ToLowerInvariant();
             bool pwApp = src.Contains("senha") || src.Contains("password") || src.Contains("bitwarden") || src.Contains("keepass") || src.Contains("1password") || src.Contains("lastpass") || src.Contains("authenticator") || src.Contains("authy");
             if (pwApp && t.Length >= 4) return true;

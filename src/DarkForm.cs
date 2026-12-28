@@ -74,7 +74,7 @@ namespace ClclModerno
 
         protected static TextBox MakeText(bool multiline)
         {
-            return new TextBox
+            var box = new TextBox
             {
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = Theme.Ui,
@@ -84,6 +84,8 @@ namespace ClclModerno
                 ScrollBars = multiline ? ScrollBars.Vertical : ScrollBars.None,
                 WordWrap = true
             };
+            if (multiline) box.MaxLength = 0; // sem o limite padrão de 32.767 caracteres
+            return box;
         }
     }
 

@@ -205,7 +205,9 @@ namespace ClclModerno
                 case Keys.Menu: case Keys.LMenu: case Keys.RMenu: case Keys.Capital:
                     return false;
                 case Keys.Back:
-                    if (_buf.Length > 0) _buf.Length--;
+                    // Ctrl+Backspace apaga a palavra inteira na tela: o que estava no buffer deixa de valer
+                    if (Down(0x11)) _buf.Clear();
+                    else if (_buf.Length > 0) _buf.Length--;
                     return false;
                 case Keys.Enter: case Keys.Tab: case Keys.Escape: case Keys.Left: case Keys.Right: case Keys.Up: case Keys.Down:
                 case Keys.Home: case Keys.End: case Keys.PageUp: case Keys.PageDown: case Keys.Delete: case Keys.Insert:

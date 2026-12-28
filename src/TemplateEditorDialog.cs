@@ -211,7 +211,7 @@ namespace ClclModerno
                 var other = _store.Templates.FirstOrDefault(x => x != _orig && x.HotKey == _hot.Key && x.HotMods == _hot.Mods);
                 if (other != null) { DarkDialog.Confirm(this, I18n.F("Esse atalho já é usado pelo modelo “{0}”.", other.Name), true); return; }
                 var st = _store.Settings;
-                if ((st.HotkeyMods == _hot.Mods && st.HotkeyKey == _hot.Key) || (st.PlainMods == _hot.Mods && st.PlainKey == _hot.Key) || (st.PrevMods == _hot.Mods && st.PrevKey == _hot.Key) || (st.FullMods == _hot.Mods && st.FullKey == _hot.Key))
+                if ((st.HotkeyMods == _hot.Mods && st.HotkeyKey == _hot.Key) || (st.PlainMods == _hot.Mods && st.PlainKey == _hot.Key) || (st.PrevMods == _hot.Mods && st.PrevKey == _hot.Key) || (st.FullMods == _hot.Mods && st.FullKey == _hot.Key) || (st.SnipMods == _hot.Mods && st.SnipKey == _hot.Key))
                 { DarkDialog.Confirm(this, I18n.T("Esse atalho já é usado pelo próprio Clipora. Escolha outro."), true); return; }
             }
             DialogResult = DialogResult.OK; Close();

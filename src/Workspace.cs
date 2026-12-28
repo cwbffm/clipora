@@ -14,18 +14,14 @@ namespace ClclModerno
     internal static class WStyle
     {
         static readonly Dictionary<string, Font> Fonts = new Dictionary<string, Font>();
-        static float _fontScale;
 
         /// <summary>Fonte da interface em pixels (como no design), na escala atual.</summary>
         public static Font Font(float px, bool bold)
         {
-            if (Math.Abs(_fontScale - Theme.Scale * Theme.FontScale) > 0.001f)
-            {
-                foreach (var f in Fonts.Values) f.Dispose();
-                Fonts.Clear();
-                _fontScale = Theme.Scale * Theme.FontScale;
-            }
-            string key = px.ToString(System.Globalization.CultureInfo.InvariantCulture) + (bold ? "b" : "");
+            // A escala entra na chave e nada é descartado: controles ainda podem estar usando a fonte antiga.
+            // São poucas combinações de escala e tamanho.
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string key = px.ToString(inv) + (bold ? "b@" : "@") + (Theme.Scale * Theme.FontScale).ToString(inv);
             Font font;
             if (!Fonts.TryGetValue(key, out font))
             {

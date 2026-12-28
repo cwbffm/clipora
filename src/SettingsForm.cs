@@ -364,7 +364,7 @@ namespace ClclModerno
             s.CaptureFolder = _snipFolder == SnipService.DefaultFolder ? "" : _snipFolder;
             if (SyncChanged) { s.SyncFolder = _syncFolder; s.SyncPassword = _syncPassword; s.SyncStamp = 0; }
             if (_plainKey.Key != 0) { s.PlainMods = _plainKey.Mods; s.PlainKey = _plainKey.Key; }
-            s.IgnoreApps = string.Join(";", _ignore.Lines.Select(l => l.Trim().Replace(".exe", "")).Where(l => l.Length > 0));
+            s.IgnoreApps = string.Join(";", _ignore.Lines.Select(App.StripExe).Where(l => l.Length > 0));
         }
     }
 }

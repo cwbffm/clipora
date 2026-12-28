@@ -326,6 +326,7 @@ namespace ClclModerno
                 BuildTemplatesMenu(); BuildPauseMenu();
             };
             _resumeTimer.Tick += (s, e) => { if (_store.Settings.Paused && DateTime.Now >= _pausedUntil) SetPaused(false, 0); };
+            RestoreTimedPause();
             menu.Items.Add(miCfg);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(miExit);
@@ -681,10 +682,21 @@ namespace ClclModerno
         {
             _store.Settings.Paused = paused;
             _pausedUntil = paused && minutes > 0 ? DateTime.Now.AddMinutes(minutes) : DateTime.MaxValue;
+            _store.Settings.PausedUntil = paused && minutes > 0 ? _pausedUntil.ToUniversalTime().Ticks : 0;
             if (paused && minutes > 0) _resumeTimer.Start(); else _resumeTimer.Stop();
             UpdateTray();
             ScheduleSave();
             if (!paused) _tray.ShowBalloonTip(1500, "Clipora", I18n.T("Captura retomada."), ToolTipIcon.None);
+        }
+
+        /// <summary>Retoma a contagem de uma pausa temporizada interrompida pelo fechamento do app.</summary>
+        void RestoreTimedPause()
+        {
+            var st = _store.Settings;
+            if (!st.Paused || st.PausedUntil <= 0) return;
+            if (st.PausedUntil <= DateTime.UtcNow.Ticks) { st.Paused = false; st.PausedUntil = 0; return; }
+            _pausedUntil = new DateTime(st.PausedUntil, DateTimeKind.Utc).ToLocalTime();
+            _resumeTimer.Start();
         }
 
         void BuildPauseMenu()
@@ -898,52 +910,76 @@ namespace ClclModerno
 
         // ---------------- Colar "de passagem" (abreviações e atalhos de modelo) ----------------
         /// <summary>Cola um texto no programa em foco sem trocar de vez o que está copiado.</summary>
-        void PasteTransient(string text, int cursorBack = 0)
+        /// <summary>Área de transferência do usuário guardada enquanto um texto temporário está nela.</summary>
+        class SavedClipboard
         {
-            DataObject saved = null; string savedKey = null; Image savedImage = null;
-            ClipItem savedSecret = null;
-            uint transientSequence;
+            public DataObject Data;
+            public string Key;
+            public Image Image;
+            public ClipItem Secret;
+            public uint Transient;
+            public void Dispose() { if (Image != null) { Image.Dispose(); Image = null; } }
+        }
+        SavedClipboard _pendingRestore;
+        int _transientCount;
+
+        SavedClipboard SnapshotClipboard()
+        {
+            var saved = new SavedClipboard();
             try
             {
                 if (Clipboard.ContainsText())
                 {
                     var t = Clipboard.GetText();
-                    saved = new DataObject();
-                    saved.SetText(t, TextDataFormat.UnicodeText);
-                    savedKey = ClipItem.TextKey(t);
+                    saved.Data = new DataObject();
+                    saved.Data.SetText(t, TextDataFormat.UnicodeText);
+                    saved.Key = ClipItem.TextKey(t);
                     if (_protectedCopy != null && _protectedCopy.Matches(Native.GetClipboardSequenceNumber(), t))
                     {
-                        savedSecret = new ClipItem { Text = t };
-                        savedSecret.ProtectUntil(_protectedCopy.Expires);
+                        saved.Secret = new ClipItem { Text = t };
+                        saved.Secret.ProtectUntil(_protectedCopy.Expires);
                     }
                 }
-                else if (Clipboard.ContainsFileDropList()) { saved = new DataObject(); var f = Clipboard.GetFileDropList(); saved.SetFileDropList(f); savedKey = "files"; }
-                else if (Clipboard.ContainsImage()) { savedImage = Clipboard.GetImage(); if (savedImage != null) { saved = new DataObject(); saved.SetImage(savedImage); savedKey = "I:"; } }
+                else if (Clipboard.ContainsFileDropList()) { saved.Data = new DataObject(); saved.Data.SetFileDropList(Clipboard.GetFileDropList()); saved.Key = "files"; }
+                else if (Clipboard.ContainsImage()) { saved.Image = Clipboard.GetImage(); if (saved.Image != null) { saved.Data = new DataObject(); saved.Data.SetImage(saved.Image); saved.Key = "I:"; } }
             }
-            catch { saved = null; if (savedImage != null) { savedImage.Dispose(); savedImage = null; } }
+            catch { saved.Data = null; saved.Dispose(); }
+            return saved;
+        }
+
+        void PasteTransient(string text, int cursorBack = 0)
+        {
+            // Duas colagens seguidas: a área de transferência ainda tem o texto temporário anterior,
+            // então o conteúdo original continua sendo o que foi guardado da primeira vez.
+            var pending = _pendingRestore;
+            var saved = pending != null && Native.GetClipboardSequenceNumber() == pending.Transient ? pending : SnapshotClipboard();
             try
             {
                 var data = new DataObject();
                 data.SetText(text, TextDataFormat.UnicodeText);
                 SetClipboard(data, ClipItem.TextKey(text));
-                transientSequence = Native.GetClipboardSequenceNumber();
+                saved.Transient = Native.GetClipboardSequenceNumber();
             }
-            catch { if (savedImage != null) savedImage.Dispose(); return; }
+            catch { if (saved != pending) saved.Dispose(); return; }
+            if (pending != null && pending != saved) pending.Dispose();
+            _pendingRestore = saved.Data != null ? saved : null;
+            int count = ++_transientCount;
             Delay(40, () =>
             {
                 Native.SendCtrlV();
                 if (cursorBack > 0) Delay(55, () => Native.SendKey(0x25 /* VK_LEFT */, false, cursorBack));
-                if (saved != null)
+                if (saved.Data != null)
                     Delay(700, () =>
                     {
+                        if (count != _transientCount) return; // uma colagem mais nova fará a restauração
                         try
                         {
-                            if (!CanRestore(transientSequence, Native.GetClipboardSequenceNumber(), savedSecret, DateTime.Now)) return;
+                            if (!CanRestore(saved.Transient, Native.GetClipboardSequenceNumber(), saved.Secret, DateTime.Now)) return;
                             _restoring = true;
-                            SetClipboard(saved, savedKey == "files" ? null : savedKey, savedSecret);
+                            SetClipboard(saved.Data, saved.Key == "files" ? null : saved.Key, saved.Secret);
                         }
                         catch { }
-                        finally { if (savedImage != null) savedImage.Dispose(); Delay(300, () => _restoring = false); }
+                        finally { saved.Dispose(); _pendingRestore = null; Delay(300, () => _restoring = false); }
                     });
             });
         }
@@ -995,6 +1031,7 @@ namespace ClclModerno
         // ---------------- Colar o item anterior (Alt+Shift+V) ----------------
         int _prevIdx;
         DateTime _prevLast;
+        uint _prevSeq; // sequência da área de transferência após a última colagem do ciclo
         readonly System.Windows.Forms.Timer _prevRestore = new System.Windows.Forms.Timer { Interval = 3500 };
 
         void PastePrevious()
@@ -1008,6 +1045,7 @@ namespace ClclModerno
             var item = list[_prevIdx];
             if (!item.CanCopy(DateTime.Now)) return;
             try { SetClipboardItem(item); } catch { return; }
+            _prevSeq = Native.GetClipboardSequenceNumber();
             Delay(cycling ? 90 : 40, Native.SendCtrlV);
             Toast.Show(_prevIdx == 1 ? I18n.T("Colado o item anterior") : I18n.F("Colado o {0}º item", _prevIdx + 1), I18n.F("{0}   ·   aperte de novo para voltar mais um", item.Preview));
             _prevLast = DateTime.Now;
@@ -1018,8 +1056,8 @@ namespace ClclModerno
         {
             _prevRestore.Stop();
             _prevIdx = 0;
-            // volta a área de transferência para o item mais recente
-            if (_store.History.Count > 0)
+            // volta a área de transferência para o item mais recente, se nada foi copiado nesse intervalo
+            if (_store.History.Count > 0 && Native.GetClipboardSequenceNumber() == _prevSeq)
             {
                 var top = _store.History[0];
                 if (!top.CanCopy(DateTime.Now)) return;
@@ -1306,6 +1344,13 @@ namespace ClclModerno
 
         string _ignoreAppsRaw;
         HashSet<string> _ignoreAppsSet;
+        /// <summary>Nome de processo sem a extensão, em qualquer caixa (".exe", ".EXE").</summary>
+        internal static string StripExe(string name)
+        {
+            name = (name ?? "").Trim();
+            return name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name.Substring(0, name.Length - 4).Trim() : name;
+        }
+
         HashSet<string> GetIgnoreApps()
         {
             string raw = _store.Settings.IgnoreApps ?? "";
@@ -1316,7 +1361,7 @@ namespace ClclModerno
                 var parts = raw.Split(';');
                 for (int i = 0; i < parts.Length; i++)
                 {
-                    string p = parts[i].Trim();
+                    string p = StripExe(parts[i]);
                     if (p.Length > 0) set.Add(p);
                 }
             }

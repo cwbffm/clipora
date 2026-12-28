@@ -1,6 +1,14 @@
 CLIPORA · NOTAS DA VERSÃO (CHANGELOG)
 =====================================
 
+Versão 1.0.157
+--------------
+• Histórico preservado quando o arquivo de configurações está danificado ou bloqueado.
+• A pausa temporizada continua contando depois de reiniciar o app.
+• Alt+Shift+V e colagens seguidas de modelos não sobrescrevem mais o que você copiou.
+• Tokens longos voltam a ser tratados como conteúdo sensível.
+• Correções no editor de itens (textos longos), abreviações com Ctrl+Backspace, emojis na busca, apps ignorados, atalhos de modelos e fontes ao mudar a escala do monitor.
+
 Versão 1.0.156
 --------------
 • Menu rápido: “Mais histórico”, Modelos e Emojis abrem sem cobrir o menu nem passar para o outro monitor; quando falta espaço, o “Mais histórico” fica mais estreito.

@@ -13,8 +13,8 @@ using System.Linq;
 [assembly: AssemblyCompany("Clipora")]
 [assembly: AssemblyCopyright("Copyright © 2026 Clipora")]
 [assembly: AssemblyDescription("Clipora · Gerenciador de área de transferência e captura de tela")]
-[assembly: AssemblyVersion("1.0.156.0")]
-[assembly: AssemblyFileVersion("1.0.156.0")]
+[assembly: AssemblyVersion("1.0.157.0")]
+[assembly: AssemblyFileVersion("1.0.157.0")]
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 
 namespace ClclModerno
@@ -304,6 +304,49 @@ namespace ClclModerno
             check("Segredo OTP 6 dígitos no navegador", Secrets.IsSecret("123456", "Google Chrome"));
             check("Não-segredo 6 dígitos sem contexto", !Secrets.IsSecret("123456", "Excel"));
             check("Segredo JWT", Secrets.IsSecret("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U", ""));
+            check("Segredo JWT longo (mais de 300 caracteres)", Secrets.IsSecret("eyJhbGciOiJIUzI1NiJ9.eyJ" + new string('a', 600) + ".dozjgNryP4J3jVmNHl0w5N", ""));
+            {
+                var fontBefore = WStyle.Font(19f, true);
+                float oldScale = Theme.Scale;
+                Theme.Scale = oldScale + 0.5f;
+                WStyle.Font(19f, true);
+                bool alive = true;
+                try { fontBefore.GetHeight(); } catch (ArgumentException) { alive = false; }
+                Theme.Scale = oldScale;
+                check("Fonte em uso não é descartada ao mudar a escala", alive);
+            }
+            foreach (var damage in new[] { "lixo", "vazio", "travado" })
+            {
+                var dir = Path.Combine(Path.GetTempPath(), "clipora-cfg-" + Guid.NewGuid().ToString("N"));
+                var first = new Store(dir);
+                first.Settings.MaxItems = 200;
+                for (int n = 0; n < 100; n++) first.History.Add(new ClipItem { Text = "item " + n });
+                first.SaveSettings(); first.PrepareHistorySave()();
+                var ini = Path.Combine(dir, "config.ini");
+                if (damage == "lixo") File.WriteAllBytes(ini, new byte[] { 1, 2, 3, 4, 5 });
+                if (damage == "vazio") File.WriteAllBytes(ini, new byte[0]);
+                var held = damage == "travado" ? File.Open(ini, FileMode.Open, FileAccess.Read, FileShare.None) : null;
+                var second = new Store(dir);
+                second.Load();
+                if (held != null) held.Dispose();
+                second.Trim();
+                check("config.ini " + damage + " não apaga o histórico", second.History.Count == 100);
+                if (damage != "travado")
+                {
+                    second.SaveSettings(); second.PrepareHistorySave()();
+                    var third = new Store(dir);
+                    third.Load(); third.Trim();
+                    check("config.ini " + damage + " volta a ser salvo sem cortar o histórico",
+                        third.History.Count == 100 && Directory.GetFiles(dir, "config.ini.danificado-*").Length == 1);
+                    third.Settings.PausedUntil = DateTime.UtcNow.AddMinutes(15).Ticks;
+                    third.SaveSettings();
+                    var fourth = new Store(dir);
+                    fourth.Load();
+                    check("Fim da pausa temporizada sobrevive à reabertura (" + damage + ")", fourth.Settings.PausedUntil == third.Settings.PausedUntil);
+                }
+                try { Directory.Delete(dir, true); } catch (IOException) { }
+            }
+            check("Apps ignorados: .exe em qualquer caixa", App.StripExe(" notepad.EXE ") == "notepad" && App.StripExe("a.executor") == "a.executor");
             check("Segredo GitHub PAT", Secrets.IsSecret("ghp_" + new string('A', 32), ""));
             check("Segredo AWS Key", Secrets.IsSecret("AKIAIOSFODNN7EXAMPLE", ""));
             check("Não-segredo frase comum", !Secrets.IsSecret("Olá, tudo bem?", ""));

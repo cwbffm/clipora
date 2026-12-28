@@ -404,14 +404,14 @@ namespace ClclModerno
             if (IsBrowsingHistoryFolder) return;
             if (HasMulti)
             {
-                var pinnable = MultiItems().Where(x => !x.Sensitive).ToList();
+                var pinnable = MultiItems().Where(x => !x.Sensitive && !(x is EmojiResult)).ToList();
                 bool all = pinnable.All(x => x.Pinned);
                 foreach (var x in pinnable) x.Pinned = !all;
                 Changed();
                 return;
             }
             var it = _history.SelectedItem as ClipItem;
-            if (it == null || it.Sensitive) return;
+            if (it == null || it.Sensitive || it is EmojiResult) return;
             it.Pinned = !it.Pinned;
             Changed();
         }
@@ -477,7 +477,8 @@ namespace ClclModerno
                 if (IsBrowsingHistoryFolder) return;
                 if (HasMulti)
                 {
-                    var many = MultiItems();
+                    var many = MultiItems().Where(x => !(x is EmojiResult)).ToList();
+                    if (many.Count == 0) return;
                     if (!Confirm(I18n.F("Excluir os {0} itens selecionados?", many.Count))) return;
                     var removed = new List<KeyValuePair<int, ClipItem>>();
                     foreach (var x in many)
@@ -493,7 +494,7 @@ namespace ClclModerno
                     return;
                 }
                 var it = _history.SelectedItem as ClipItem;
-                if (it == null) return;
+                if (it == null || it is EmojiResult) return;
                 int idx = _history.SelectedIndex;
                 int storeIdx = _store.History.IndexOf(it);
                 if (storeIdx >= 0) PushUndoDelete(new List<KeyValuePair<int, ClipItem>> { new KeyValuePair<int, ClipItem>(storeIdx, it) });
